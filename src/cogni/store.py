@@ -7,11 +7,13 @@ ordinary code review.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import math
 import os
 import re
 import secrets
+import stat
 import tempfile
 from collections import Counter
 from dataclasses import dataclass, field
@@ -27,6 +29,7 @@ WIDE_CITATION = 8  # lines; wider citations raise false alarms noticeably
 MAX_TEXT = 2000
 MAX_CITATION = 80  # lines; beyond this almost any edit would mark it outdated
 MEMORY_ID = re.compile(r"[0-9a-f]{4,32}")
+MAX_FILE = 500_000  # bytes; far more than a memory needs
 SEVERITY = {VERIFIED: 0, MOVED: 1, CHANGED: 2, MISSING: 3}
 
 
@@ -43,14 +46,14 @@ def find_root(start: Path | None = None) -> Path:
 
     $COGNI_ROOT wins. Otherwise search upwards for .cogni or .git, starting from
     $CLAUDE_PROJECT_DIR (set by Claude Code for MCP servers) or the current folder.
+    The nearest one wins, so a checkout nested inside another has its own memory.
     """
     if os.environ.get("COGNI_ROOT"):
         return Path(os.environ["COGNI_ROOT"]).resolve()
     here = Path(start or os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()).resolve()
-    for marker in (".cogni", ".git"):
-        for folder in (here, *here.parents):
-            if (folder / marker).exists() and folder != Path.home():
-                return folder
+    for folder in (here, *here.parents):
+        if folder != Path.home() and any((folder / m).exists() for m in (".cogni", ".git")):
+            return folder
     return here
 
 
@@ -95,11 +98,15 @@ def parse_citation(tree: WorkTree, citation: str) -> Anchor:
         anchor = capture(path, source, start, end, tree=tree, only=only)
     except ValueError as error:
         raise CogniError(str(error)) from None
-    # Cited lines and referenced constants are written to disk and often committed.
+    _refuse_secrets(anchor, citation)
+    return anchor
+
+
+def _refuse_secrets(anchor: Anchor, citation: str) -> None:
+    """Cited lines and referenced constants are written to disk and often committed."""
     kind = find_secret("\n".join([anchor.text, *anchor.readable.values()]))
     if kind:
         raise CogniError(f"{citation} would copy what looks like {kind} into .cogni/")
-    return anchor
 
 
 def _locate(path: str, source: str, symbol: str, param: str | None) -> tuple[str, int, int]:
@@ -166,14 +173,14 @@ class Memory:
 
     @classmethod
     def from_dict(cls, data: dict) -> Memory:
-        return cls(
-            data["id"],
-            data["text"],
-            [Anchor.from_dict(a) for a in data.get("anchors", [])],
-            data.get("created", ""),
-            data.get("updated", ""),
-            data.get("history", []),
-        )
+        text, created, updated = data["text"], data.get("created", ""), data.get("updated", "")
+        history = data.get("history", [])
+        if not all(isinstance(v, str) for v in (data["id"], text, created, updated)):
+            raise ValueError("a field that should be text is not")
+        if not isinstance(history, list):
+            raise ValueError("history is not a list")
+        anchors = [Anchor.from_dict(a) for a in data.get("anchors", [])]
+        return cls(data["id"], text, anchors, created, updated, history)
 
 
 @dataclass
@@ -187,10 +194,14 @@ class Checked:
         return self.status in (CHANGED, MISSING)
 
 
+CJK = re.compile(r"[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]")
+
+
 def tokenize(text: str) -> list[str]:
     """Split prose and identifiers: `getUserID` and `get_user_id` both match "user"."""
     words = []
-    for raw in re.findall(r"[A-Za-z0-9_]+", text):
+    words += CJK.findall(text)  # written without spaces, so search by character
+    for raw in re.findall(r"[^\W]+", CJK.sub(" ", text)):
         parts = re.findall(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+|\d+", raw)
         words.append(raw.lower())
         if len(parts) > 1 or (parts and parts[0].lower() != raw.lower()):
@@ -234,14 +245,16 @@ class Store:
         match the file it came from, or it could point anywhere on disk.
         """
         memories, damaged = [], []
+        self._inside_root()
         for path in sorted(self.folder.glob("*.json")):
             try:
+                info = path.lstat()
+                if not stat.S_ISREG(info.st_mode) or info.st_size > MAX_FILE:
+                    raise ValueError("not an ordinary, small file")
                 memory = Memory.from_dict(json.loads(path.read_text(encoding="utf-8")))
                 if memory.id != path.stem or not MEMORY_ID.fullmatch(memory.id):
                     raise ValueError("id does not match the file name")
-                if not isinstance(memory.text, str):
-                    raise ValueError("text is not a string")
-            except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            except (OSError, ValueError, KeyError, TypeError, AttributeError, RecursionError):
                 damaged.append(path.name)  # one bad file must not take down the rest
                 continue
             memories.append(memory)
@@ -251,9 +264,14 @@ class Store:
         return self.load()[0]
 
     def get(self, memory_id: str) -> Memory:
-        for memory in self.all():
+        memories, damaged = self.load()
+        for memory in memories:
             if memory.id == memory_id:
                 return memory
+        if f"{memory_id}.json" in damaged:
+            raise CogniError(
+                f"cannot read .cogni/memories/{memory_id}.json (a merge conflict?); fix the file"
+            )
         raise CogniError(f"no memory with id {memory_id!r}")
 
     def verify(self, memory: Memory, tree: WorkTree | None = None) -> Checked:
@@ -284,12 +302,45 @@ class Store:
 
     # -- writing -------------------------------------------------------------
 
-    def _save(self, memory: Memory) -> None:
+    def _inside_root(self) -> None:
+        """A symlinked store would read and write some other project's notes."""
+        if not self.folder.resolve().is_relative_to(self.root):
+            raise CogniError(f"{self.folder} points outside {self.root}; remove that link")
+
+    def _prepare(self) -> None:
+        self._inside_root()
         self.folder.mkdir(parents=True, exist_ok=True)
+        ignore = self.folder.parent / ".gitignore"
+        if not ignore.exists():
+            ignore.write_text("*.tmp\nlock\n", encoding="utf-8")
+
+    @contextlib.contextmanager
+    def _locked(self):
+        """One writer at a time for changes to existing memories."""
+        self._prepare()
+        with open(self.folder.parent / "lock", "a+b") as handle:
+            try:
+                import fcntl
+
+                fcntl.flock(handle, fcntl.LOCK_EX)  # released when the file closes
+            except ImportError:  # Windows
+                import msvcrt
+
+                handle.seek(0)
+                msvcrt.locking(handle.fileno(), msvcrt.LK_LOCK, 1)  # type: ignore[attr-defined]
+            yield
+
+    def _save(self, memory: Memory) -> None:
+        for anchor in memory.anchors:
+            _refuse_secrets(anchor, anchor.path)
+        self._prepare()
         handle, temp = tempfile.mkstemp(dir=self.folder, suffix=".tmp")
         with os.fdopen(handle, "w", encoding="utf-8") as out:
             json.dump(memory.to_dict(), out, indent=2)
             out.write("\n")
+        mask = os.umask(0)
+        os.umask(mask)
+        os.chmod(temp, 0o666 & ~mask)  # mkstemp makes files only the owner can read
         os.replace(temp, self.folder / f"{memory.id}.json")
 
     @staticmethod
@@ -320,9 +371,12 @@ class Store:
 
     def update(self, memory_id: str, text: str, citations: list[str] | None = None) -> Memory:
         """Replace what a memory says, keeping the old version as history."""
-        memory = self.get(memory_id)
+        with self._locked():
+            return self._update(self.get(memory_id), text, citations)
+
+    def _update(self, memory: Memory, text: str, citations: list[str] | None) -> Memory:
         tree = self.tree()
-        if citations is None:
+        if not citations:  # nothing new given: never drop the evidence silently
             anchors = self._reanchor(memory, tree)
         else:
             anchors = [parse_citation(tree, c) for c in citations]
@@ -339,25 +393,37 @@ class Store:
 
     def confirm(self, memory_id: str, citations: list[str] | None = None) -> Memory:
         """Someone checked the memory is still true: record the code as it is now."""
-        return self.update(memory_id, self.get(memory_id).text, citations)
+        with self._locked():
+            memory = self.get(memory_id)
+            return self._update(memory, memory.text, citations)
 
     def _reanchor(self, memory: Memory, tree: WorkTree) -> list[Anchor]:
         anchors = []
         for old, verdict in zip(memory.anchors, self.verify(memory, tree).verdicts):
+            changed = CogniError(
+                f"the code cited at {old.path}:{old.start} has changed, "
+                "so give new citations (for example file.py::name)"
+            )
             if not verdict.trusted or verdict.lines is None:
-                raise CogniError(
-                    f"the code cited at {old.path}:{old.start} has changed, "
-                    "so give new citations (for example file.py::name)"
-                )
+                raise changed
             source = tree.read(verdict.path)
             if source is None:
                 raise CogniError(f"cannot read {verdict.path}")
             # Prefer the exact cited text: with repeated statements, the span of
-            # the matching facts can be wider than what was originally cited.
-            lines = find_lines(source, old.text, old.start) or verdict.lines
-            anchors.append(capture(verdict.path, source, *lines, tree=tree, only=_only(old)))
+            # the matching facts can be wider than what was originally cited. But
+            # an identical line elsewhere in the file is not the cited line.
+            for lines in (find_lines(source, old.text, old.start), verdict.lines):
+                if lines is None:
+                    continue
+                anchor = capture(verdict.path, source, *lines, tree=tree, only=_only(old))
+                if not Counter(old.facts) - Counter(anchor.facts):
+                    anchors.append(anchor)
+                    break
+            else:
+                raise changed
         return anchors
 
     def forget(self, memory_id: str) -> None:
-        self.get(memory_id)
-        (self.folder / f"{memory_id}.json").unlink()
+        with self._locked():
+            self.get(memory_id)
+            (self.folder / f"{memory_id}.json").unlink()

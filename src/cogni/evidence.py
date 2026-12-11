@@ -456,7 +456,39 @@ def _defines(key: str) -> bool:
 
 def squash(text: str) -> str:
     """Whitespace-insensitive form used by the plain-text fallback."""
-    return "\n".join(" ".join(line.split()) for line in text.splitlines() if line.strip())
+    return "\n".join(" ".join(line.split()) for line in split_lines(text) if line.strip())
+
+
+def _check_types(data: dict) -> None:
+    """Memory files can come from anyone's repository, so check what is in them."""
+
+    def strings(value, length: int) -> bool:
+        return (
+            isinstance(value, (list, tuple))
+            and len(value) == length
+            and all(isinstance(v, str) for v in value)
+        )
+
+    for name in ("path", "symbol", "text", "file_hash", "symbol_hash", "ast_hash", "shape"):
+        if name in data and not isinstance(data[name], str):
+            raise ValueError(f"{name} is not text")
+    for name in ("start", "end"):
+        if name in data and type(data[name]) is not int:
+            raise ValueError(f"{name} is not a number")
+    for name in ("path", "symbol"):  # shown on their own lines in the output
+        if not data.get(name, "").isprintable():
+            raise ValueError(f"{name} contains control characters")
+    for name, length in (("facts", 2), ("deps", 2), ("reads", 3)):
+        if not all(strings(item, length) for item in data.get(name, [])):
+            raise ValueError(f"{name} is malformed")
+    if not all(p.isprintable() for p, _ in data.get("deps", [])):
+        raise ValueError("a path contains control characters")
+    for scope, key, guards in data.get("guards", []):
+        if not (strings([scope, key], 2) and strings(guards, len(guards))):
+            raise ValueError("guards is malformed")
+    readable = data.get("readable", {})
+    if not isinstance(readable, dict) or not strings(list(readable.values()), len(readable)):
+        raise ValueError("readable is malformed")
 
 
 @dataclass
@@ -488,6 +520,7 @@ class Anchor:
     def from_dict(cls, data: dict) -> Anchor:
         # Ignore fields added by newer versions instead of dropping the memory.
         data = {k: v for k, v in data.items() if k in cls.__dataclass_fields__}
+        _check_types(data)
         data["facts"] = [tuple(f) for f in data.get("facts", [])]
         data["deps"] = [tuple(d) for d in data.get("deps", [])]
         data["reads"] = [tuple(r) for r in data.get("reads", [])]

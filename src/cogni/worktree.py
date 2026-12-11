@@ -33,6 +33,13 @@ SKIP_DIRS = {
 SECRET_PATTERNS = (
     ".env",
     ".env.*",
+    "*.env",
+    ".envrc",
+    "secrets.toml",
+    ".git-credentials",
+    ".pgpass",
+    "id_ecdsa*",
+    "id_dsa*",
     "*.pem",
     "*.key",
     "*.p12",
@@ -55,7 +62,17 @@ SECRET_PATTERNS = (
 # Well-known token shapes. This catches the obvious cases, not every secret.
 SECRET_VALUES = (
     ("a private key", re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----")),
-    ("an AWS access key", re.compile(r"\bAKIA[0-9A-Z]{16}\b")),
+    ("an AWS access key", re.compile(r"\b(AKIA|ASIA)[0-9A-Z]{16}\b")),
+    ("a Stripe key", re.compile(r"\b[sr]k_live_[0-9A-Za-z]{16,}")),
+    ("an npm token", re.compile(r"\bnpm_[A-Za-z0-9]{36}")),
+    ("a signed token", re.compile(r"\beyJ[\w-]{10,}\.eyJ[\w-]{10,}\.[\w-]{10,}")),
+    (  # user:password@host, unless the password is an obvious placeholder
+        "a password in a URL",
+        re.compile(
+            r"\b[a-z][a-z0-9+.-]*://[^/\s:@'\"]*:"
+            r"(?!(?:pass|password|passwd|secret|changeme|x+|\*+)@)[^/\s@'\"{}$<>%]{4,}@"
+        ),
+    ),
     ("a GitHub token", re.compile(r"\b(gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{40,})")),
     ("an API key", re.compile(r"\bsk-[A-Za-z0-9_-]{24,}")),
     ("a Slack token", re.compile(r"\bxox[abprs]-[A-Za-z0-9-]{20,}")),
@@ -98,9 +115,19 @@ class WorkTree:
             full = self.root / self.relative(path)
             if not full.is_file() or full.stat().st_size > MAX_BYTES:
                 return None
-            return full.read_text(encoding="utf-8", errors="replace")
-        except (UnsafePath, OSError):
+            data = full.read_bytes()
+        except (UnsafePath, OSError, RuntimeError, ValueError):  # RuntimeError: link loop
             return None
+        try:
+            return data.decode("utf-8")
+        except UnicodeDecodeError:  # keep every byte distinct, so edits still show
+            return data.decode("latin-1")
+
+    def too_large(self, path: str) -> bool:
+        try:
+            return (self.root / self.relative(path)).stat().st_size > MAX_BYTES
+        except (UnsafePath, OSError, RuntimeError, ValueError):
+            return False
 
     def code_files(self, like: str) -> list[str]:
         suffixes = TYPESCRIPT if like.endswith(TYPESCRIPT) else (".py",)
@@ -113,6 +140,8 @@ class WorkTree:
             out = subprocess.run(
                 [
                     "git",
+                    "-c",
+                    "core.fsmonitor=false",  # a repository must not choose what we run
                     "-C",
                     str(self.root),
                     "ls-files",

@@ -247,6 +247,10 @@ def _check_facts(anchor: Anchor, tree: Tree, follow_moves: bool) -> Verdict:
     if follow_moves and (source is None or (gone and MODULE not in scopes)):
         # Cheap text filter before parsing every file in the repository.
         names = [s.rsplit(".", 1)[-1] for s in scopes if s]
+        for scope, key in anchor.facts:  # `NAME = ...` at the top level of a file
+            label = key.split(" = ", 1)[0]
+            if scope == MODULE and " = " in key and label.isidentifier() and label != "type":
+                names.append(label)
         homes = []
         for path in tree.code_files(anchor.path):
             if path == anchor.path:

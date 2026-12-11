@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
+from pathlib import Path
 
 from . import __version__, render
-from .store import CogniError, Store
+from .store import UNCITED, CogniError, Store
 
 
 def parser() -> argparse.ArgumentParser:
@@ -47,28 +49,62 @@ def parser() -> argparse.ArgumentParser:
     return top
 
 
+def from_here(store: Store, citations: list[str] | None) -> list[str] | None:
+    """On the command line, paths are relative to the folder you are in."""
+    if citations is None:
+        return None
+    result = []
+    for citation in citations:
+        split = re.search(r"::|:\d|#L", citation)
+        at = split.start() if split else len(citation)
+        path, rest = citation[:at].strip(), citation[at:].strip()
+        full = Path.cwd() / path
+        if path and full.is_file() and full.resolve().is_relative_to(store.root):
+            path = full.resolve().relative_to(store.root).as_posix()
+        result.append(path + rest)
+    return result
+
+
 def run_check(store: Store, as_json: bool) -> int:
     results = store.verify_all()
     outdated = [r for r in results if r.outdated]
+    unchecked = sum(r.status == UNCITED for r in results)
     damaged = store.load()[1]
-    for name in damaged:  # a silent skip would let CI pass with memories missing
-        print(f"cogni: cannot read .cogni/memories/{name}", file=sys.stderr)
+    if damaged:  # a silent skip would let CI pass with memories missing
+        print(render.unreadable(damaged), file=sys.stderr)
     if as_json:
-        print(
-            json.dumps(
-                [{"id": r.memory.id, "status": r.status, "text": r.memory.text} for r in results],
-                indent=2,
-            )
-        )
+        report = [
+            {
+                "id": r.memory.id,
+                "status": r.status,
+                "text": r.memory.text,
+                "evidence": [
+                    {
+                        "path": v.path,
+                        "lines": v.lines,
+                        "status": v.status,
+                        "reasons": [anchor.describe(key) for _, key in v.lost],
+                    }
+                    for anchor, v in zip(r.memory.anchors, r.verdicts)
+                ],
+            }
+            for r in results
+        ]
+        print(json.dumps(report, indent=2))
     else:
         tree = store.tree()
         for item in outdated:
             print(render.checked(item, tree), end="\n\n")
-        print(f"{len(results)} memories checked, {len(outdated)} outdated.")
+        count = f"{len(results)} {'memory' if len(results) == 1 else 'memories'}"
+        verified = len(results) - len(outdated) - unchecked
+        print(f"{count}: {verified} verified, {len(outdated)} outdated, {unchecked} cite no code.")
     return 1 if outdated or damaged else 0
 
 
 def main(argv: list[str] | None = None) -> int:
+    for stream in (sys.stdout, sys.stderr):  # old Windows consoles cannot print everything
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(errors="replace")
     args = parser().parse_args(argv)
     if args.command == "demo":
         from .demo import run
@@ -80,20 +116,23 @@ def main(argv: list[str] | None = None) -> int:
 
         serve()
         return 0
-    store = Store()
     try:
+        store = Store()
         if args.command == "add":
-            print(render.saved(store.remember(args.text, args.cite)))
+            print(render.saved(store.remember(args.text, from_here(store, args.cite))))
         elif args.command == "recall":
             tree = store.tree()
             results = store.recall(" ".join(args.query), args.limit)
             print("\n\n".join(render.checked(r, tree) for r in results) or "No matching memories.")
+            damaged = store.load()[1]
+            if damaged:
+                print(render.unreadable(damaged), file=sys.stderr)
         elif args.command == "check":
             return run_check(store, args.json)
         elif args.command == "confirm":
-            print(render.saved(store.confirm(args.id, args.cite)))
+            print(render.saved(store.confirm(args.id, from_here(store, args.cite))))
         elif args.command == "update":
-            print(render.saved(store.update(args.id, args.text, args.cite)))
+            print(render.saved(store.update(args.id, args.text, from_here(store, args.cite))))
         elif args.command == "forget":
             store.forget(args.id)
             print(f"Deleted {args.id}.")

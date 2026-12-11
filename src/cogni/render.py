@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-import re
+import difflib
+import unicodedata
 
 from .detectors import MOVED
 from .evidence import parse_file, split_lines
@@ -17,7 +18,19 @@ LABELS = {
     UNCITED: "UNCHECKED: no code cited",
 }
 SNIPPET_LINES = 15
-CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f\u200b-\u200f\u2028-\u202e\u2066-\u2069]")
+DIFF_LINES = 30
+# Control, invisible formatting, unpaired surrogate and separator characters.
+HIDDEN = {"Cc", "Cf", "Cs", "Zl", "Zp"}
+UNDER = "  (it used to run under: "
+
+
+def visible(text: str) -> str:
+    return "".join(c for c in text if c in "\n\t" or unicodedata.category(c) not in HIDDEN)
+
+
+def one_line(text: str, limit: int = 200) -> str:
+    """For paths and names, which appear inside Cogni's own lines."""
+    return " ".join(visible(text).split())[:limit]
 
 
 def inert(text: str, indent: str = "  ") -> str:
@@ -27,7 +40,7 @@ def inert(text: str, indent: str = "  ") -> str:
     means a memory cannot forge a "VERIFIED" header. Control and direction
     characters are removed.
     """
-    lines = CONTROL.sub("", text.replace("\r\n", "\n").replace("\r", "\n")).split("\n")
+    lines = visible(text.replace("\r\n", "\n").replace("\r", "\n")).split("\n")
     return "\n".join(indent + line for line in lines)
 
 
@@ -72,31 +85,63 @@ def replacement(tree: WorkTree, anchor, path: str, scope: str, key: str) -> str 
     return None
 
 
+def lost_fact(text: str, place: str) -> list[str]:
+    statement, under, conditions = text.partition(UNDER)
+    if not under:
+        return [inert(f"no longer found{place}: {one_line(statement, 100)}", "    ")]
+    return [
+        inert(f"now runs under different conditions{place}: {one_line(statement, 100)}", "    "),
+        inert(f"it used to run under: {one_line(conditions.removesuffix(')'), 160)}", "    "),
+    ]
+
+
+def comparison(before: str, now: str, symbol: str) -> list[str]:
+    """The code then and now. Long blocks are shown as a diff, because their
+    first lines are usually identical."""
+    old, new = before.splitlines(), now.splitlines()
+    if max(len(old), len(new)) <= SNIPPET_LINES:
+        return ["    when it was written:", clip(before), f"    {symbol} now:", clip(now)]
+    diff = list(difflib.unified_diff(old, new, lineterm="", n=2))[2:]
+    if len(diff) > DIFF_LINES:
+        diff = diff[:DIFF_LINES] + [f"... {len(diff) - DIFF_LINES} more lines"]
+    return [f"    how {symbol} differs from when it was written:", inert("\n".join(diff), "      ")]
+
+
 def checked(item: Checked, tree: WorkTree) -> str:
     memory = item.memory
     out = [f"[{memory.id}] {LABELS[item.status]}", inert(memory.text)]
     for anchor, verdict in zip(memory.anchors, item.verdicts):
         lines = verdict.lines or (anchor.start, anchor.end)
-        where = f"{verdict.path}:{lines[0]}" + (f"-{lines[1]}" if lines[1] != lines[0] else "")
+        where = f"{one_line(verdict.path)}:{lines[0]}"
+        where += f"-{lines[1]}" if lines[1] != lines[0] else ""
         if verdict.trusted:
-            note = f" (was in {anchor.path})" if verdict.status == MOVED else ""
+            note = f" (was in {one_line(anchor.path)})" if verdict.status == MOVED else ""
             out.append(f"  evidence: {where}{note}")
             continue
-        out.append(f"  evidence: {anchor.path}:{anchor.start} {verdict.status}")
-        out.append("    when it was written:")
-        out.append(clip(anchor.text))
+        out.append(f"  evidence: {one_line(anchor.path)}:{anchor.start} {verdict.status}")
+        if tree.too_large(anchor.path):
+            out.append("    the file is now over 1 MB, which is too large to check")
+            continue
         for scope, key in verdict.lost[:4]:
-            place = f" in {scope}" if scope else ""
-            lost = " ".join(anchor.describe(key).split())[:100]
-            out.append(inert(f"no longer found{place}: {lost}", "    "))
+            place = f" in {one_line(scope)}" if scope else ""
+            out += lost_fact(anchor.describe(key), place)
             today = replacement(tree, anchor, verdict.path, scope, key)
             if today:
-                out.append(inert(f"it is now: {' '.join(today.split())[:100]}", "    "))
+                out.append(inert(f"it is now: {one_line(today, 100)}", "    "))
         code = current_code(tree, verdict.path, anchor.symbol, (verdict.lines or lines)[0])
         if code:
-            out.append(f"    {anchor.symbol} now:")
-            out.append(clip(code))
+            out += comparison(anchor.text, code, one_line(anchor.symbol))
+        else:
+            out += ["    when it was written:", clip(anchor.text)]
     return "\n".join(out)
+
+
+def unreadable(names: list[str]) -> str:
+    """Silence would make a memory with a merge conflict simply disappear."""
+    return "\n".join(
+        f"Warning: cannot read .cogni/memories/{one_line(name)} (a merge conflict?)"
+        for name in names[:10]
+    )
 
 
 def saved(memory: Memory) -> str:
@@ -105,12 +150,12 @@ def saved(memory: Memory) -> str:
         out.append("No code was cited, so Cogni cannot tell if this ever goes out of date.")
     for anchor in memory.anchors:
         size = anchor.end - anchor.start + 1
-        out.append(f"  watching {anchor.path}:{anchor.start}-{anchor.end}")
+        out.append(f"  watching {one_line(anchor.path)}:{anchor.start}-{anchor.end}")
         for path, key in anchor.deps:
-            out.append(f"  also watching {anchor.describe(key)} in {path}")
+            out.append(f"  also watching {one_line(anchor.describe(key))} in {one_line(path)}")
         if size > WIDE_CITATION:
             out.append(
-                f"  Tip: that is {size} lines. Any edit inside them marks this outdated. "
-                "Cite only the lines that prove the fact."
+                f"  Tip: that is {size} lines. A change to any statement in them marks this "
+                "outdated, even one your fact does not depend on. Cite only what proves it."
             )
     return "\n".join(out)
