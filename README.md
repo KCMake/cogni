@@ -140,10 +140,9 @@ candidate matches and resembles the original.
 **VERIFIED is not proof.** It means the cited facts are still there. Cogni still
 says VERIFIED when:
 
-- **a guard clause above the cited line is changed or removed.** Cite
-  `db.delete(user.id)`, delete the `if not user.is_admin: raise` before it, and the
-  memory stays VERIFIED. Cite the check itself if the check is the point
-- an early `return`, `break` or `continue` is added above the cited line
+- a check above the cited line is removed, changed or added. Cogni then says so
+  (see below) but does not call the memory outdated, because the cited code is
+  unchanged. Cite the check itself if the check is the point
 - statements are reordered, or another line reassigns or overrides the value
   (including a local variable with the same name as a constant)
 - a `raise` is wrapped in `with contextlib.suppress(...)`
@@ -158,6 +157,22 @@ says VERIFIED when:
 - a decorator is added when only a parameter was cited
 - the cited code was deleted but an identical copy already existed elsewhere
   (reported as moved)
+
+**Cautions.** If you cite `db.delete(user.id)` and someone removes the
+`if not user.is_admin: raise` above it, the answer is
+
+```
+[3f2a9c10] VERIFIED WITH A CAUTION: the cited code is unchanged, a check before it is not.
+  only admins can delete a user
+  evidence: users.py:2
+    no longer before it: if not user.is_admin
+```
+
+It covers an early `if` that returns, raises, breaks or continues, and a Python
+`assert`, in the same function. It appeared on about 0.5% of verified Python
+memories and 0.3% of TypeScript ones in the unseen test (1 to 2% of those citing a
+statement), and never changes which memories are flagged. In a sample from the
+development projects the changes were real, such as a new argument check.
 
 It can say OUTDATED for something still true after a rename, an unrelated edit to
 a cited object or import list, or a refactor that keeps the behaviour.

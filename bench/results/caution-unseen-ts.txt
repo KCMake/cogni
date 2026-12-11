@@ -1,0 +1,21 @@
+typeorm: 14 of 4515 (0.3%)
+drizzle-orm: 17 of 2625 (0.6%)
+rxjs: 4 of 4354 (0.1%)
+mobx: 11 of 2829 (0.4%)
+socket.io: 2 of 1675 (0.1%)
+
+Verified memories that carried a caution:
+  exact: 48 of 15998 (0.3%)
+  padded: 41 of 15175 (0.3%)
+  whole-symbol: 22 of 13396 (0.2%)
+  by kind of claim, exact citations:
+    base: 0 of 1691 (0.0%)
+    calls: 16 of 1857 (0.9%)
+    constant: 0 of 1906 (0.0%)
+    default: 0 of 1661 (0.0%)
+    field: 0 of 1924 (0.0%)
+    indirect-default: 0 of 25 (0.0%)
+    method: 0 of 2016 (0.0%)
+    param: 0 of 2014 (0.0%)
+    raises: 8 of 1529 (0.5%)
+    raises-when: 24 of 1375 (1.7%)

@@ -1,0 +1,18 @@
+click: 74 of 3242 (2.3%)
+requests: 12 of 3688 (0.3%)
+jinja: 17 of 3859 (0.4%)
+
+Verified memories that carried a caution:
+  exact: 103 of 10789 (1.0%)
+  padded: 127 of 9951 (1.3%)
+  whole-symbol: 52 of 8300 (0.6%)
+  by kind of claim, exact citations:
+    base: 0 of 1319 (0.0%)
+    calls: 19 of 1259 (1.5%)
+    constant: 25 of 1227 (2.0%)
+    default: 0 of 1375 (0.0%)
+    indirect-default: 0 of 516 (0.0%)
+    method: 0 of 1382 (0.0%)
+    param: 0 of 1343 (0.0%)
+    raises: 22 of 1163 (1.9%)
+    raises-when: 37 of 1205 (3.1%)

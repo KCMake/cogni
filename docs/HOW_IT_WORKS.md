@@ -57,8 +57,9 @@ callbacks (a change inside one should not flag the call around it) and timing (a
 The conditions that enclose the cited code must stay the same. A `with`, loop or
 `finally` may be added around it, but removing one flags the memory. A `raise`
 that becomes catchable by a surrounding `try` flags it too. Checks that come
-*before* the cited code without enclosing it, such as a guard clause that returns
-or raises early, are not tracked.
+*before* the cited code without enclosing it, such as `if not admin: raise`, do
+not make a memory outdated, because the cited code itself is as it was. If one is
+removed, changed or added, Cogni answers "verified with a caution" and names it.
 
 ## Where each piece lives
 

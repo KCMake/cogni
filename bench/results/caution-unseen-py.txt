@@ -1,0 +1,20 @@
+aiohttp: 33 of 4321 (0.8%)
+pydantic: 11 of 4299 (0.3%)
+scrapy: 20 of 4087 (0.5%)
+celery: 10 of 4399 (0.2%)
+black: 25 of 3793 (0.7%)
+
+Verified memories that carried a caution:
+  exact: 99 of 20899 (0.5%)
+  padded: 154 of 19983 (0.8%)
+  whole-symbol: 127 of 17852 (0.7%)
+  by kind of claim, exact citations:
+    base: 0 of 2574 (0.0%)
+    calls: 39 of 2488 (1.6%)
+    constant: 0 of 2608 (0.0%)
+    default: 0 of 2616 (0.0%)
+    indirect-default: 0 of 459 (0.0%)
+    method: 0 of 2622 (0.0%)
+    param: 0 of 2595 (0.0%)
+    raises: 31 of 2476 (1.3%)
+    raises-when: 29 of 2461 (1.2%)

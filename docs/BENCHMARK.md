@@ -148,6 +148,26 @@ above. Those situations are rare among sampled
 claims in real history. The evidence for version 2 is the test cases, and the
 benchmark's contribution is showing the fixes did not add noise.
 
+### Cautions
+
+An adversarial review found that removing an `if not admin: raise` above a cited
+statement left the memory VERIFIED. Flagging it would raise false alarms for claims
+that are still true, so it became a caution instead: the memory stays verified and
+the answer names the early check that changed. Replaying history, the caution
+appeared on this share of verified memories (`bench/results/caution-*.txt`):
+
+| Projects | Exact citations | Whole function or class |
+|---|---|---|
+| Python, development | 1.0% | 0.6% |
+| TypeScript, development | 0.9% | 0.7% |
+| Python, unseen | 0.5% | 0.7% |
+| TypeScript, unseen | 0.3% | 0.2% |
+
+For claims about a statement (calls, raises) it was 1 to 3%. The unseen projects were
+run once, after the feature was written. The number of memories flagged outdated
+is identical to the frozen run, so the table above still applies. Whether a
+caution is *useful* to an agent has not been measured.
+
 ### Earlier results (version 1, on its own test sets)
 
 An earlier run on seven Python projects (`bench/results/second.*`) caught 99.8%
@@ -201,8 +221,8 @@ Their verdict files are not included in the repository.
 
 Says VERIFIED although the claim may be false:
 
-- a guard clause above the cited line changed or removed (`if not admin: raise`),
-  or an early `return`, `break` or `continue` added
+- a check above the cited line changed, removed or added (`if not admin: raise`).
+  This is reported as a caution, not as outdated
 - statements reordered; a value reassigned or overridden, including by a local
   with the same name as a constant
 - a `raise` wrapped in `with contextlib.suppress(...)`
