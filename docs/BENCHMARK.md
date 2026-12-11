@@ -60,7 +60,8 @@ A method tuned on the data it is scored on looks better than it is.
 |---|---|---|
 | Development | click, requests, jinja; hono, zod, tRPC | designing and debugging |
 | Version 1 tests | flask, httpx, rich, urllib3, starlette, attrs, marshmallow; werkzeug, tqdm, uvicorn, kombu, loguru, poetry-core; TanStack Query, Vue core, Nest, Redux Toolkit, Vite | since inspected, so no longer unseen |
-| **Version 2 test** | aiohttp, pydantic, scrapy, celery, black; TypeORM, Drizzle, RxJS, MobX, Socket.IO | named in a commit before being cloned ([plan](../bench/PREREGISTRATION-v2.md); a local commit, so it records the order of work but is not independent proof) |
+| **Version 2 test (set 1)** | aiohttp, pydantic, scrapy, celery, black; TypeORM, Drizzle, RxJS, MobX, Socket.IO | named in a commit before being cloned ([plan](../bench/PREREGISTRATION-v2.md); a local commit, so it records the order of work but is not independent proof) |
+| **Version 3 test (set 2)** | pytest, Sphinx, FastAPI, Django REST framework, Pillow; vitest, zustand, TanStack Table, Svelte, Nuxt | the same, for the current detector ([plan](../bench/PREREGISTRATION-v3.md)) |
 
 ## Results: version 2 on unseen projects
 
@@ -133,6 +134,43 @@ yielded claims from only 5 of its 8 starting commits.
   TypeScript) for about half a point more false alarms.
 - **Constant tracking** barely shows on these projects: facts that depend on a
   constant defined elsewhere were rare (7 outdated Python cases, 2 TypeScript).
+
+## Results: version 3 on a second set of unseen projects
+
+Version 3 follows constants a little further (base classes, `from m import *`,
+`import pkg.mod`, unpacked assignments, TypeScript `export * from`) and treats a
+raise inside `contextlib.suppress` as caught. It was frozen, the projects were named,
+and then each was run once with version 3 and with the previous version
+(`bench/results/unseen2-*`; rows are gzipped).
+
+**Version 3 and version 2 gave the same verdict on every one of the 110,000 checks**
+of set 2, and on every check of set 1 (rerun with version 3: 118,656 rows, no
+difference). So these changes are neither a gain nor a cost on real history. They
+matter only in the rare cases where a note depends on such a constant.
+
+Exact citations (caught / false alarms / warnings that were right), with 95%
+intervals from resampling projects and starting commits:
+
+| | Python | TypeScript |
+|---|---|---|
+| checks (outdated) | 21,900 (558) | 14,765 (1,044) |
+| **Cogni** | **96.4%** / **1.6%** / 61% | **99.6%** / **1.5%** / 83% |
+| interval | 92.0 to 99.8% / 0.9 to 2.6% | 99.1 to 100% / 1.2 to 1.9% |
+| search for the cited text | 83.3% / 5.4% / 29% | 89.5% / 4.5% / 60% |
+| the same, following moved files | 79.2% / 3.8% / 35% | 84.2% / 3.4% / 65% |
+
+| Citation | Python Cogni | Python text search | TypeScript Cogni | TypeScript text search |
+|---|---|---|---|---|
+| three extra lines each side | 94.8% / 5.7% | 97.5% / 11.6% | 99.8% / 6.4% | 96.0% / 12.4% |
+| whole function or class | 95.0% / 15.2% | 97.5% / 22.7% | 99.7% / 13.3% | 99.2% / 20.5% |
+
+By project (exact): Python caught 100% on Pillow and Django REST framework, 99.5%
+on pytest, 91.3% on Sphinx and 90.4% on FastAPI; TypeScript 98.6% on vitest and
+99.8 to 100% elsewhere. False alarms were 0.9 to 2.7% (Python) and 1.1 to 4.4%
+(TypeScript). Cogni missed 20 Python and 4 TypeScript outdated memories in total,
+spread over every kind of claim; the misses on Sphinx and FastAPI were not examined.
+Set 2 is easier for TypeScript and harder for Python than set 1 (99.5% caught),
+which is a reminder of how much the choice of projects matters.
 
 ## Version 1 and version 2
 
@@ -225,16 +263,16 @@ Says VERIFIED although the claim may be false:
   This is reported as a caution, not as outdated
 - statements reordered; a value reassigned or overridden, including by a local
   with the same name as a constant
-- a `raise` wrapped in `with contextlib.suppress(...)`
 - a statement or a required parameter added inside cited code
 - TypeScript `export`, `private` or `static` changed
 - a decorator added when only a parameter was cited
 - a type annotation changed outside a TypeScript interface or type alias
 - a helper function's behaviour changed
-- a constant that is not followed: inherited from a base class, reached through
-  `import pkg.module`, a star import, `export * from` or a TypeScript path alias,
-  an enum member, or assigned by unpacking
+- a constant that is not followed: reached through a TypeScript path alias, an
+  enum member, a base class in another package, or shadowed by a local variable
+  added above the cited line
 - an import redirected to a module outside the repository
+- a `raise` swallowed in a way other than `try/except` or `contextlib.suppress`
 - deleted code with an identical copy elsewhere, reported as moved
 
 Says OUTDATED although still true:

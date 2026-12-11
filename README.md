@@ -78,34 +78,44 @@ repository includes one: **StaleBench**. It takes facts from old commits of
 open-source projects, jumps forward 25 to 400 commits, works out which facts are
 still true, and asks each method which memories it would flag.
 
-These ten projects were named in a commit before they were downloaded, and the
-method was frozen first. Citing exactly the lines that prove each fact:
+Two sets of five projects per language were each named in a commit before they were
+downloaded, with the method frozen first. Citing exactly the lines that prove each
+fact:
 
 | Test set | Checks (outdated) | Method | Outdated caught | True wrongly flagged | Warnings that were right |
 |---|---|---|---|---|---|
-| Python: 5 projects | 21,868 (608) | **Cogni** | **99.5%** | **1.7%** | **62%** |
+| Python, set 1 (aiohttp, pydantic, scrapy, celery, black) | 21,868 (608) | **Cogni** | **99.5%** | **1.7%** | **62%** |
 | | | search for the cited text | 78.5% | 4.4% | 34% |
 | | | the same, following moved files | 77.5% | 4.4% | 33% |
-| TypeScript: 5 projects | 17,684 (1,228) | **Cogni** | **98.8%** | **2.9%** | **72%** |
+| Python, set 2 (pytest, sphinx, fastapi, DRF, Pillow) | 21,900 (558) | **Cogni** | **96.4%** | **1.6%** | **61%** |
+| | | search for the cited text | 83.3% | 5.4% | 29% |
+| | | the same, following moved files | 79.2% | 3.8% | 35% |
+| TypeScript, set 1 (TypeORM, Drizzle, RxJS, MobX, Socket.IO) | 17,684 (1,228) | **Cogni** | **98.8%** | **2.9%** | **72%** |
 | | | search for the cited text | 86.7% | 12.5% | 34% |
 | | | the same, following moved files | 83.6% | 6.5% | 49% |
+| TypeScript, set 2 (vitest, zustand, TanStack Table, Svelte, Nuxt) | 14,765 (1,044) | **Cogni** | **99.6%** | **1.5%** | **83%** |
+| | | search for the cited text | 89.5% | 4.5% | 60% |
+| | | the same, following moved files | 84.2% | 3.4% | 65% |
 
-![False alarm rate by method, Python test set](docs/false-alarms.svg)
+![False alarm rate by method, Python test set 1](docs/false-alarms.svg)
 
 Read these numbers with their limits:
 
-- **Even with exact citations, about 3 or 4 warnings in 10 are wrong**, because
-  most memories stay true. A warning means "re-read this", not "this is false".
+- **Even with exact citations, 2 to 4 warnings in 10 are wrong**, because most
+  memories stay true. A warning means "re-read this", not "this is false".
 - **Citation width matters as much as the method.** Wider citations make most
-  warnings wrong:
+  warnings wrong (false alarms, warnings right; set 1 / set 2):
 
-  | Citation | Python: false alarms, warnings right | TypeScript: false alarms, warnings right |
+  | Citation | Python | TypeScript |
   |---|---|---|
-  | exact lines | 1.7%, 62% | 2.9%, 72% |
-  | three extra lines each side | 6.0%, 32% | 7.9%, 48% |
-  | whole function or class | 16.0%, 15% | 18.6%, 29% |
+  | exact lines | 1.7% / 1.6%, 62% / 61% | 2.9% / 1.5%, 72% / 83% |
+  | three extra lines each side | 6.0% / 5.7%, 32% / 30% | 7.9% / 6.4%, 48% / 54% |
+  | whole function or class | 16.0% / 15.2%, 15% / 14% | 18.6% / 13.3%, 29% / 36% |
+
 - **It does not win everywhere.** On socket.io it caught 88.8%, slightly less than
-  text search (90.0%), with far fewer false alarms. On one earlier set of six
+  text search (90.0%), with far fewer false alarms. On fastapi and sphinx it caught
+  about 90%. With wide citations, text search caught more outdated Python memories
+  (97.5% against 94.8% on set 2) at twice the false alarms. On one earlier set of six
   Python projects, text search caught nearly as much (96.4% against 97.0%).
 - **Only structural facts are measured** (defaults, constants, parameters,
   methods, fields, base classes, calls, raises), not claims about behaviour.
@@ -145,14 +155,13 @@ says VERIFIED when:
   unchanged. Cite the check itself if the check is the point
 - statements are reordered, or another line reassigns or overrides the value
   (including a local variable with the same name as a constant)
-- a `raise` is wrapped in `with contextlib.suppress(...)`
 - a new statement or a new required parameter appears inside cited code
 - TypeScript `export`, `private` or `static` is added or removed
 - a type annotation changes (except inside TypeScript interfaces and type aliases)
 - a helper function it calls behaves differently
-- a constant is not followed: inherited from a base class, reached through
-  `import pkg.module`, `from module import *`, a TypeScript `export * from` or a
-  path alias such as `@/config`, an enum member, or assigned as `LO, HI = 1, 10`
+- a constant is not followed: reached through a TypeScript path alias such as
+  `@/config`, an enum member, a base class in another package, or shadowed by a
+  local variable added above the cited line
 - an import is redirected to a module outside the repository
 - a decorator is added when only a parameter was cited
 - the cited code was deleted but an identical copy already existed elsewhere

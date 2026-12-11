@@ -46,8 +46,9 @@ callbacks (a change inside one should not flag the call around it) and timing (a
    - the fact: `retries = 3`, inside `Client`
    - what it runs under: conditions, loops, `with` blocks, `finally`
    - the `UPPER_CASE` constants it reads, including those in the surrounding
-     conditions. It follows `from x import NAME`, `module.X` and `self.X` set in
-     the same class, but not every path (the
+     conditions. It follows `from x import NAME`, `from x import *`, `module.X`,
+     `self.X` (also through base classes) and TypeScript re-exports, but not every
+     path (the
      [known gaps](BENCHMARK.md#known-wrong-answers-in-the-detector))
    - a fingerprint of the enclosing class, to recognise it if it moves
 4. The anchor is saved as JSON in `.cogni/memories/<id>.json`.
