@@ -4,26 +4,26 @@
 <text x="20" y="52" font-size="12.5" fill="#52514e">Lower is better. On the right: share of truly outdated memories each method caught.</text>
 <text x="220" y="91" font-size="13" font-weight="400" text-anchor="end" fill="#0b0b0b">Hash the whole file</text>
 <path d="M232 77h334.0a4 4 0 0 1 4 4v12a4 4 0 0 1-4 4h-334.0z" fill="#b4b2aa"/>
-<text x="578.0" y="91" font-size="13" font-weight="400" fill="#0b0b0b">72.6%</text>
+<text x="578.0" y="91" font-size="13" font-weight="400" fill="#0b0b0b">59.7%</text>
 <text x="740" y="91" font-size="12.5" text-anchor="end" fill="#52514e">caught 100.0%</text>
 <text x="220" y="129" font-size="13" font-weight="400" text-anchor="end" fill="#0b0b0b">Compare the same line numbers</text>
-<path d="M232 115h257.5a4 4 0 0 1 4 4v12a4 4 0 0 1-4 4h-257.5z" fill="#b4b2aa"/>
-<text x="501.5" y="129" font-size="13" font-weight="400" fill="#0b0b0b">56.2%</text>
-<text x="740" y="129" font-size="12.5" text-anchor="end" fill="#52514e">caught 99.6%</text>
+<path d="M232 115h249.2a4 4 0 0 1 4 4v12a4 4 0 0 1-4 4h-249.2z" fill="#b4b2aa"/>
+<text x="493.2" y="129" font-size="13" font-weight="400" fill="#0b0b0b">44.8%</text>
+<text x="740" y="129" font-size="12.5" text-anchor="end" fill="#52514e">caught 99.7%</text>
 <text x="220" y="167" font-size="13" font-weight="400" text-anchor="end" fill="#0b0b0b">Hash the function or class</text>
-<path d="M232 153h150.9a4 4 0 0 1 4 4v12a4 4 0 0 1-4 4h-150.9z" fill="#b4b2aa"/>
-<text x="394.9" y="167" font-size="13" font-weight="400" fill="#0b0b0b">33.3%</text>
-<text x="740" y="167" font-size="12.5" text-anchor="end" fill="#52514e">caught 99.8%</text>
+<path d="M232 153h125.8a4 4 0 0 1 4 4v12a4 4 0 0 1-4 4h-125.8z" fill="#b4b2aa"/>
+<text x="369.8" y="167" font-size="13" font-weight="400" fill="#0b0b0b">22.9%</text>
+<text x="740" y="167" font-size="12.5" text-anchor="end" fill="#52514e">caught 100.0%</text>
 <text x="220" y="205" font-size="13" font-weight="400" text-anchor="end" fill="#0b0b0b">Hash its syntax tree</text>
-<path d="M232 191h121.5a4 4 0 0 1 4 4v12a4 4 0 0 1-4 4h-121.5z" fill="#b4b2aa"/>
-<text x="365.5" y="205" font-size="13" font-weight="400" fill="#0b0b0b">27.0%</text>
-<text x="740" y="205" font-size="12.5" text-anchor="end" fill="#52514e">caught 99.7%</text>
+<path d="M232 191h94.9a4 4 0 0 1 4 4v12a4 4 0 0 1-4 4h-94.9z" fill="#b4b2aa"/>
+<text x="338.9" y="205" font-size="13" font-weight="400" fill="#0b0b0b">17.5%</text>
+<text x="740" y="205" font-size="12.5" text-anchor="end" fill="#52514e">caught 100.0%</text>
 <text x="220" y="243" font-size="13" font-weight="400" text-anchor="end" fill="#0b0b0b">Search for the cited text</text>
-<path d="M232 229h39.7a4 4 0 0 1 4 4v12a4 4 0 0 1-4 4h-39.7z" fill="#b4b2aa"/>
-<text x="283.7" y="243" font-size="13" font-weight="400" fill="#0b0b0b">9.4%</text>
-<text x="740" y="243" font-size="12.5" text-anchor="end" fill="#52514e">caught 96.5%</text>
+<path d="M232 229h21.1a4 4 0 0 1 4 4v12a4 4 0 0 1-4 4h-21.1z" fill="#b4b2aa"/>
+<text x="265.1" y="243" font-size="13" font-weight="400" fill="#0b0b0b">4.4%</text>
+<text x="740" y="243" font-size="12.5" text-anchor="end" fill="#52514e">caught 78.5%</text>
 <text x="220" y="281" font-size="13" font-weight="600" text-anchor="end" fill="#0b0b0b">Cogni: check the facts</text>
-<path d="M232 267h7.9a4 4 0 0 1 4 4v12a4 4 0 0 1-4 4h-7.9z" fill="#2a78d6"/>
-<text x="251.9" y="281" font-size="13" font-weight="600" fill="#0b0b0b">2.5%</text>
-<text x="740" y="281" font-size="12.5" text-anchor="end" fill="#52514e">caught 97.2%</text>
+<path d="M232 267h5.7a4 4 0 0 1 4 4v12a4 4 0 0 1-4 4h-5.7z" fill="#2a78d6"/>
+<text x="249.7" y="281" font-size="13" font-weight="600" fill="#0b0b0b">1.7%</text>
+<text x="740" y="281" font-size="12.5" text-anchor="end" fill="#52514e">caught 99.5%</text>
 </svg>

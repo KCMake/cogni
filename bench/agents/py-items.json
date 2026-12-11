@@ -1,0 +1,205 @@
+{
+ "repo": "pallets/werkzeug",
+ "old": "eb7ab020b61d854197570f3c432ea04bf8a77102",
+ "new": "c9a84ab498a708d7104143339541c25913cd706b",
+ "items": [
+  {
+   "kind": "constant",
+   "path": "werkzeug/__init__.py",
+   "qual": "",
+   "fact": [
+    "__version__",
+    "'0.9-dev'"
+   ],
+   "start": 23,
+   "end": 23,
+   "n": 1,
+   "note": "The constant `__version__` is `'0.9-dev'`.",
+   "question": "What is the value of the constant `__version__`?",
+   "still_true": false,
+   "cited": "werkzeug/__init__.py:23",
+   "cogni": "changed"
+  },
+  {
+   "kind": "method",
+   "path": "werkzeug/serving.py",
+   "qual": "_SSLConnectionFix",
+   "fact": [
+    "shutdown"
+   ],
+   "start": 371,
+   "end": 371,
+   "n": 2,
+   "note": "`_SSLConnectionFix` has a method `shutdown`.",
+   "question": "Does `_SSLConnectionFix` have a method `shutdown`? Answer yes or no.",
+   "still_true": false,
+   "cited": "werkzeug/serving.py:371",
+   "cogni": "missing"
+  },
+  {
+   "kind": "raises",
+   "path": "werkzeug/contrib/wrappers.py",
+   "qual": "ProtobufRequestMixin.parse_protobuf",
+   "fact": [
+    "BadRequest"
+   ],
+   "start": 92,
+   "end": 92,
+   "n": 3,
+   "note": "`ProtobufRequestMixin.parse_protobuf` raises `BadRequest`.",
+   "question": "Does `ProtobufRequestMixin.parse_protobuf` raise `BadRequest`? Answer yes or no.",
+   "still_true": true,
+   "cited": "werkzeug/contrib/wrappers.py:92",
+   "cogni": "verified"
+  },
+  {
+   "kind": "default",
+   "path": "werkzeug/http.py",
+   "qual": "dump_cookie",
+   "fact": [
+    "path",
+    "'/'"
+   ],
+   "start": 845,
+   "end": 845,
+   "n": 4,
+   "note": "The parameter `path` of `dump_cookie` defaults to `'/'`.",
+   "question": "What is the default value of the parameter `path` of `dump_cookie`?",
+   "still_true": true,
+   "cited": "werkzeug/http.py:845",
+   "cogni": "verified"
+  },
+  {
+   "kind": "default",
+   "path": "werkzeug/_internal.py",
+   "qual": "_ExtendedMorsel.__init__",
+   "fact": [
+    "name",
+    "None"
+   ],
+   "start": 204,
+   "end": 204,
+   "n": 5,
+   "note": "The parameter `name` of `_ExtendedMorsel.__init__` defaults to `None`.",
+   "question": "What is the default value of the parameter `name` of `_ExtendedMorsel.__init__`?",
+   "still_true": false,
+   "cited": "werkzeug/_internal.py:204",
+   "cogni": "missing"
+  },
+  {
+   "kind": "default",
+   "path": "werkzeug/_internal.py",
+   "qual": "_ExtendedMorsel.__init__",
+   "fact": [
+    "value",
+    "None"
+   ],
+   "start": 204,
+   "end": 204,
+   "n": 6,
+   "note": "The parameter `value` of `_ExtendedMorsel.__init__` defaults to `None`.",
+   "question": "What is the default value of the parameter `value` of `_ExtendedMorsel.__init__`?",
+   "still_true": false,
+   "cited": "werkzeug/_internal.py:204",
+   "cogni": "missing"
+  },
+  {
+   "kind": "param",
+   "path": "werkzeug/contrib/kickstart.py",
+   "qual": "Application.__init__",
+   "fact": [
+    "processors"
+   ],
+   "start": 128,
+   "end": 128,
+   "n": 7,
+   "note": "`Application.__init__` accepts a parameter `processors`.",
+   "question": "Does `Application.__init__` accept a parameter `processors`? Answer yes or no.",
+   "still_true": false,
+   "cited": "werkzeug/contrib/kickstart.py:128",
+   "cogni": "missing"
+  },
+  {
+   "kind": "constant",
+   "path": "werkzeug/serving.py",
+   "qual": "ForkingWSGIServer",
+   "fact": [
+    "multiprocess",
+    "True"
+   ],
+   "start": 458,
+   "end": 458,
+   "n": 8,
+   "note": "`ForkingWSGIServer.multiprocess` is `True`.",
+   "question": "What is the value of `ForkingWSGIServer.multiprocess`?",
+   "still_true": true,
+   "cited": "werkzeug/serving.py:458",
+   "cogni": "verified"
+  },
+  {
+   "kind": "method",
+   "path": "werkzeug/contrib/cache.py",
+   "qual": "BaseCache",
+   "fact": [
+    "set_many"
+   ],
+   "start": 169,
+   "end": 169,
+   "n": 9,
+   "note": "`BaseCache` has a method `set_many`.",
+   "question": "Does `BaseCache` have a method `set_many`? Answer yes or no.",
+   "still_true": true,
+   "cited": "werkzeug/contrib/cache.py:169",
+   "cogni": "verified"
+  },
+  {
+   "kind": "param",
+   "path": "werkzeug/wsgi.py",
+   "qual": "extract_path_info._as_iri",
+   "fact": [
+    "obj"
+   ],
+   "start": 266,
+   "end": 266,
+   "n": 10,
+   "note": "`extract_path_info._as_iri` accepts a parameter `obj`.",
+   "question": "Does `extract_path_info._as_iri` accept a parameter `obj`? Answer yes or no.",
+   "still_true": false,
+   "cited": "werkzeug/wsgi.py:266",
+   "cogni": "missing"
+  },
+  {
+   "kind": "method",
+   "path": "werkzeug/routing.py",
+   "qual": "Rule",
+   "fact": [
+    "build_compare_key"
+   ],
+   "start": 791,
+   "end": 791,
+   "n": 11,
+   "note": "`Rule` has a method `build_compare_key`.",
+   "question": "Does `Rule` have a method `build_compare_key`? Answer yes or no.",
+   "still_true": true,
+   "cited": "werkzeug/routing.py:791",
+   "cogni": "verified"
+  },
+  {
+   "kind": "default",
+   "path": "werkzeug/urls.py",
+   "qual": "BytesURL.decode",
+   "fact": [
+    "errors",
+    "'replace'"
+   ],
+   "start": 267,
+   "end": 267,
+   "n": 12,
+   "note": "The parameter `errors` of `BytesURL.decode` defaults to `'replace'`.",
+   "question": "What is the default value of the parameter `errors` of `BytesURL.decode`?",
+   "still_true": true,
+   "cited": "werkzeug/urls.py:267",
+   "cogni": "verified"
+  }
+ ]
+}

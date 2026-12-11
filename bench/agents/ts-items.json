@@ -1,0 +1,203 @@
+{
+ "repo": "reduxjs/redux-toolkit",
+ "old": "4f55c3a42a6498024960f2e1aeb55489949df486",
+ "new": "a3860f15bd3a71e5cbfa2d36a017a6d83b2f5b64",
+ "items": [
+  {
+   "kind": "param",
+   "qual": "build",
+   "fact": [
+    "reducerPath"
+   ],
+   "start": 6,
+   "end": 6,
+   "path": "packages/toolkit/src/query/core/buildMiddleware/devMiddleware.ts",
+   "n": 1,
+   "note": "`build` accepts a parameter `reducerPath`.",
+   "question": "Does `build` accept a parameter `reducerPath`? Answer yes or no.",
+   "still_true": false,
+   "cited": "packages/toolkit/src/query/core/buildMiddleware/devMiddleware.ts:6",
+   "cogni": "missing"
+  },
+  {
+   "kind": "param",
+   "qual": "build",
+   "fact": [
+    "api"
+   ],
+   "start": 15,
+   "end": 15,
+   "path": "packages/toolkit/src/query/core/buildMiddleware/invalidationByTags.ts",
+   "n": 2,
+   "note": "`build` accepts a parameter `api`.",
+   "question": "Does `build` accept a parameter `api`? Answer yes or no.",
+   "still_true": false,
+   "cited": "packages/toolkit/src/query/core/buildMiddleware/invalidationByTags.ts:15",
+   "cogni": "missing"
+  },
+  {
+   "kind": "method",
+   "qual": "EndpointBuilder",
+   "fact": [
+    "query"
+   ],
+   "start": 417,
+   "end": 417,
+   "path": "packages/toolkit/src/query/endpointDefinitions.ts",
+   "n": 3,
+   "note": "`EndpointBuilder` has a method `query`.",
+   "question": "Does `EndpointBuilder` have a method `query`? Answer yes or no.",
+   "still_true": true,
+   "cited": "packages/toolkit/src/query/endpointDefinitions.ts:417",
+   "cogni": "changed"
+  },
+  {
+   "kind": "default",
+   "qual": "generateApi",
+   "fact": [
+    "apiImport",
+    "\"api\""
+   ],
+   "start": 83,
+   "end": 83,
+   "path": "packages/rtk-query-codegen-openapi/src/generate.ts",
+   "n": 4,
+   "note": "The parameter `apiImport` of `generateApi` defaults to `\"api\"`.",
+   "question": "What is the default value of the parameter `apiImport` of `generateApi`?",
+   "still_true": true,
+   "cited": "packages/rtk-query-codegen-openapi/src/generate.ts:83",
+   "cogni": "verified"
+  },
+  {
+   "kind": "constant",
+   "qual": "EXTENSION_TO_PARSER",
+   "fact": [
+    "scss",
+    "\"postcss\""
+   ],
+   "start": 14,
+   "end": 14,
+   "path": "packages/rtk-query-codegen-openapi/src/utils/prettier.ts",
+   "n": 5,
+   "note": "`EXTENSION_TO_PARSER.scss` is `\"postcss\"`.",
+   "question": "What is the value of `EXTENSION_TO_PARSER.scss`?",
+   "still_true": false,
+   "cited": "packages/rtk-query-codegen-openapi/src/utils/prettier.ts:14",
+   "cogni": "changed"
+  },
+  {
+   "kind": "raises",
+   "qual": "invariant",
+   "fact": [
+    "Error"
+   ],
+   "start": 25,
+   "end": 25,
+   "path": "packages/toolkit/src/immutableStateInvariantMiddleware.ts",
+   "n": 6,
+   "note": "`invariant` raises `Error`.",
+   "question": "Does `invariant` raise `Error`? Answer yes or no.",
+   "still_true": false,
+   "cited": "packages/toolkit/src/immutableStateInvariantMiddleware.ts:25",
+   "cogni": "missing"
+  },
+  {
+   "kind": "param",
+   "qual": "build",
+   "fact": [
+    "context"
+   ],
+   "start": 38,
+   "end": 38,
+   "path": "packages/toolkit/src/query/core/buildMiddleware/cacheCollection.ts",
+   "n": 7,
+   "note": "`build` accepts a parameter `context`.",
+   "question": "Does `build` accept a parameter `context`? Answer yes or no.",
+   "still_true": false,
+   "cited": "packages/toolkit/src/query/core/buildMiddleware/cacheCollection.ts:38",
+   "cogni": "missing"
+  },
+  {
+   "kind": "constant",
+   "qual": "EXTENSION_TO_PARSER",
+   "fact": [
+    "graphql",
+    "\"graphql\""
+   ],
+   "start": 12,
+   "end": 12,
+   "path": "packages/rtk-query-codegen-openapi/src/utils/prettier.ts",
+   "n": 8,
+   "note": "`EXTENSION_TO_PARSER.graphql` is `\"graphql\"`.",
+   "question": "What is the value of `EXTENSION_TO_PARSER.graphql`?",
+   "still_true": true,
+   "cited": "packages/rtk-query-codegen-openapi/src/utils/prettier.ts:12",
+   "cogni": "verified"
+  },
+  {
+   "kind": "method",
+   "qual": "EntityStateAdapter",
+   "fact": [
+    "removeOne"
+   ],
+   "start": 97,
+   "end": 97,
+   "path": "packages/toolkit/src/entities/models.ts",
+   "n": 9,
+   "note": "`EntityStateAdapter` has a method `removeOne`.",
+   "question": "Does `EntityStateAdapter` have a method `removeOne`? Answer yes or no.",
+   "still_true": true,
+   "cited": "packages/toolkit/src/entities/models.ts:97",
+   "cogni": "changed"
+  },
+  {
+   "kind": "method",
+   "qual": "MiddlewareArray",
+   "fact": [
+    "concat"
+   ],
+   "start": 42,
+   "end": 42,
+   "path": "packages/toolkit/src/utils.ts",
+   "n": 10,
+   "note": "`MiddlewareArray` has a method `concat`.",
+   "question": "Does `MiddlewareArray` have a method `concat`? Answer yes or no.",
+   "still_true": false,
+   "cited": "packages/toolkit/src/utils.ts:42",
+   "cogni": "missing"
+  },
+  {
+   "kind": "raises",
+   "qual": "validateActive",
+   "fact": [
+    "TaskAbortError"
+   ],
+   "start": 13,
+   "end": 13,
+   "path": "packages/toolkit/src/listenerMiddleware/task.ts",
+   "n": 11,
+   "note": "`validateActive` raises `TaskAbortError`.",
+   "question": "Does `validateActive` raise `TaskAbortError`? Answer yes or no.",
+   "still_true": true,
+   "cited": "packages/toolkit/src/listenerMiddleware/task.ts:13",
+   "cogni": "changed"
+  },
+  {
+   "kind": "constant",
+   "qual": "EXTENSION_TO_PARSER",
+   "fact": [
+    "flow",
+    "\"flow\""
+   ],
+   "start": 10,
+   "end": 10,
+   "path": "packages/rtk-query-codegen-openapi/src/utils/prettier.ts",
+   "n": 12,
+   "note": "`EXTENSION_TO_PARSER.flow` is `\"flow\"`.",
+   "question": "What is the value of `EXTENSION_TO_PARSER.flow`?",
+   "still_true": true,
+   "cited": "packages/rtk-query-codegen-openapi/src/utils/prettier.ts:10",
+   "cogni": "verified"
+  }
+ ]
+}

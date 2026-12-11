@@ -7,3 +7,6 @@ dist/
 *.rows.jsonl
 .pytest_cache/
 PROGRESS.md
+node_modules/
+package.json
+package-lock.json

@@ -4,20 +4,20 @@
 
 Agents that remember things about your codebase have a quiet failure: the code
 changes and the memory does not. A stale note is worse than no note, because the
-agent acts on it with confidence.
+agent may act on it with confidence.
 
 Cogni stores each memory with the lines that prove it. Before handing a memory
 back, it checks that the proof still holds. It understands Python and TypeScript,
 runs locally, calls no AI model and needs no API key.
 
 ```
-[e0f8c3fd] OUTDATED: the cited code changed. Do not rely on this.
+[73a999e7] OUTDATED: the cited code changed. Do not rely on this.
   Client.get times out after 30 seconds
   evidence: client.py:7 changed
-    when it was written:
-          def get(self, url, timeout=DEFAULT_TIMEOUT):
     no longer found: DEFAULT_TIMEOUT = 30
     it is now: DEFAULT_TIMEOUT = 5
+    when it was written:
+          def get(self, url, timeout=DEFAULT_TIMEOUT):
 ```
 
 The cited line above did not change. The constant it reads did.
@@ -27,14 +27,15 @@ The cited line above did not change. The constant it reads did.
 **In a browser:** open [docs/playground.html](docs/playground.html) and edit code to
 see what each method concludes.
 
-**Installed** (Python 3.10 or newer):
+**Installed** (Python 3.10 or newer). From this folder:
 
 ```bash
-pip install .        # from this folder
+pipx install .       # or: uv tool install .
 cogni demo           # ten-second tour in a temporary folder
 ```
 
-Use it with Claude Code, in any project:
+Either command puts `cogni` on your PATH, which the agent needs (run `pipx ensurepath`
+if your shell cannot find it). With Claude Code:
 
 ```bash
 claude mcp add --scope user cogni -- cogni mcp
@@ -48,60 +49,66 @@ Agents use memory more reliably when the project asks them to, so add this to yo
 Use the cogni tools. Call recall before working in an unfamiliar area, and remember
 non-obvious facts with the narrowest citation that proves them.
 ```
-You can also use it by hand:
+
+## By hand
 
 ```bash
 cogni add "Uploads are capped at 10 MB" -c "app/config.py::MAX_UPLOAD"
 cogni recall upload limit
-cogni check          # exit code 1 if any memory is outdated, so CI can run it
+cogni check                  # exit code 1 if any memory is outdated, for CI
+cogni confirm <id>           # still true: record the code as it is now
+cogni update <id> "..." -c app/config.py:12
+cogni forget <id>
 ```
+
+| Cite | Meaning |
+|---|---|
+| `app.py:12` or `app.py:12-14` | those lines |
+| `app.py::Client.retries` | one assignment |
+| `app.py::fetch(timeout)` | one parameter |
+| `api.ts::Client.fetch` | a whole function or class |
+
+A citation can cover at most 80 lines. Narrow ones raise far fewer false alarms.
 
 ## How well does it work?
 
 Several tools already invalidate memories when code changes. I could not find a
 public measurement of how *accurate* the different ways of doing that are, so this
-repository includes one: **StaleBench**.
+repository includes one: **StaleBench**. It takes facts from old commits of
+open-source projects, jumps forward 25 to 400 commits, works out which facts are
+still true, and asks each method which memories it would flag.
 
-It takes real facts from old commits of open-source projects, jumps forward 25 to
-400 commits, works out which facts are still true, and asks each method which
-memories it would flag.
+These ten projects were named in a commit before they were downloaded, and the
+method was frozen first. Citing exactly the lines that prove each fact:
 
-Each language was measured on projects that were not used to design the method:
-
-| Test set | Checks (outdated) | Method | Outdated memories caught | True memories wrongly flagged |
-|---|---|---|---|---|
-| Python: 6 projects | 20,241 (1,799) | **Cogni** | **97.2%** | **2.5%** |
-| | | search for the cited text | 96.5% | 9.4% |
-| TypeScript: 5 projects | 23,696 (632) | **Cogni** | **98.3%** | **1.1%** |
-| | | search for the cited text | 69.8% | 1.8% |
-
-95% intervals for Cogni: Python 94.3 to 99.4% caught and 1.9 to 3.2% wrongly
-flagged; TypeScript 97.1 to 99.5% and 0.7 to 1.7%.
+| Test set | Checks (outdated) | Method | Outdated caught | True wrongly flagged | Warnings that were right |
+|---|---|---|---|---|---|
+| Python: 5 projects | 21,868 (608) | **Cogni** | **99.5%** | **1.7%** | **62%** |
+| | | search for the cited text | 78.5% | 4.4% | 34% |
+| TypeScript: 5 projects | 17,684 (1,228) | **Cogni** | **98.8%** | **2.9%** | **72%** |
+| | | search for the cited text | 86.7% | 12.5% | 34% |
 
 ![False alarm rate by method, Python test set](docs/false-alarms.svg)
 
-Three things that came out of the Python study:
+Read these numbers with their limits:
 
-1. **Hashing the whole file is nearly useless as a signal.** It flagged 73% of
-   memories that were still true (43% on TypeScript).
-2. **How narrowly you cite matters about as much as the method.** Cogni's false
-   alarms were 2.5% when citing the exact lines, 9% with three extra lines on each
-   side, and 26% when citing the whole function.
-3. **Checking only the cited lines misses changes made elsewhere.** For defaults
-   written as named constants, tracking the constant raised the catch rate from
-   46% to 91% (33 outdated cases, so treat the exact figures loosely).
+- **About 3 or 4 warnings in 10 are wrong**, because most memories stay true. A
+  warning means "re-read this", not "this is false".
+- **Citation width matters as much as the method.** Cogni's false alarms on
+  Python go from 1.7% (exact lines) to 6.0% (three extra lines each side) and
+  16.0% (whole function or class). On TypeScript: 2.9%, 7.9%, 18.6%.
+- **It does not win everywhere.** On socket.io it caught 88.8%, slightly less than
+  text search (90.0%), with far fewer false alarms. On earlier test sets plain
+  text search was close to Cogni on Python catch rates.
+- **Only structural facts are measured** (defaults, constants, parameters,
+  methods, fields, base classes, calls, raises), not claims about behaviour.
+- The comparison methods are minimal versions of each idea written for this study,
+  not the existing tools themselves.
+- **No benefit to agents has been shown.** A [small pilot](bench/agents/RESULTS.md)
+  found none: agents that could cheaply re-read the code answered correctly with
+  or without notes.
 
-Read [docs/BENCHMARK.md](docs/BENCHMARK.md) for the method, full tables and
-limits. The most important limits:
-
-- The facts are structural (defaults, constants, methods, base classes, calls,
-  raises). Claims about runtime behaviour are not measured.
-- The comparison methods are my own minimal versions of each idea, not the
-  existing tools themselves.
-- Fact checking covers Python and TypeScript (`.ts`, `.tsx`, `.mts`, `.cts`).
-  JavaScript and other files fall back to text search.
-- Type annotations are ignored, so changing only a type does not flag a memory.
-  Interfaces and type aliases are the exception: there the types are the facts.
+[docs/BENCHMARK.md](docs/BENCHMARK.md) has the method, full tables and history.
 
 ## How it works
 
@@ -110,41 +117,61 @@ Instead of hashing text, Cogni reads the syntax tree and records small facts:
 | Cited code | What Cogni remembers |
 |---|---|
 | `retries: int = 3` | `retries = 3` inside `Client` |
-| `def get(url, timeout=T):` | the parameters and defaults of `get`, and the value of `T` |
-| `raise ValueError(...)` under `if x < 0:` | the statement and the condition it runs under |
+| `def get(url, timeout=TIMEOUT):` | the parameters, their order and defaults, and the value of `TIMEOUT` |
+| `raise ValueError(...)` under `if x < LIMIT:` | the statement, the condition it runs under, and the value of `LIMIT` |
 
 Python is read with its built-in `ast` module and TypeScript with
 [tree-sitter](https://tree-sitter.github.io/tree-sitter/). So comments, formatting,
-type hints and moved lines do not matter. A changed
-value, condition or referenced constant does. If a function moves to another file,
-Cogni follows it, but only if exactly one place matches and it resembles the
-original.
+type hints and moved lines do not matter. A changed value, condition or referenced
+constant does. If a function moves to another file, Cogni follows it when one
+candidate matches and resembles the original.
 
-[docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md) explains the whole thing in plain
-English.
+[docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md) explains the whole thing.
+
+## What it misses
+
+**VERIFIED is not proof.** It means the cited facts are still there. Cogni still
+says VERIFIED when:
+
+- statements are reordered, or a later line reassigns or overrides the value
+- an early `return` is added above the cited line
+- a new statement or a new required parameter appears inside cited code
+- TypeScript `export`, `private` or `static` is added or removed
+- a type annotation changes (except inside TypeScript interfaces and type aliases)
+- a helper function it calls behaves differently
+- a constant is reached through a TypeScript path alias such as `@/config`
+- the cited code was deleted but an identical copy already existed elsewhere
+  (reported as moved)
+
+It can say OUTDATED for something still true after a rename, an unrelated edit to
+a cited object or import list, or a refactor that keeps the behaviour.
+
+Files that are not Python or TypeScript (`.ts`, `.tsx`, `.mts`, `.cts`) are checked
+by searching for the cited text.
 
 ## Safety
 
 - Memories are plain JSON in `.cogni/`, one file each, so they show up in code
-  review and rarely conflict in git.
+  review and rarely conflict in git. A conflicted file is reported, not skipped.
 - They contain copies of the cited lines. Cogni refuses files outside the
   repository, files that usually hold secrets, and lines containing well-known key
   formats. That is a safety net, not a guarantee: check before committing `.cogni/`
   to a public repository.
 - `.cogni/` can arrive with a cloned repository, so it is treated as untrusted
-  input: crafted ids cannot touch other files, and memory text cannot forge a
-  VERIFIED label.
+  input: stored fields are validated, crafted ids cannot touch other files, and
+  stored text cannot forge a VERIFIED line.
 - Memory text still reaches your agent's context, so a hostile note can try to
   instruct it. Review `.cogni/` in repositories you did not write.
 
 ## Develop
 
 ```bash
+python -m venv .venv && . .venv/bin/activate
 pip install -e ".[dev]"
 pytest
 python playground/build.py        # after changing the detector
 python bench/stalebench.py path/to/a/python/clone
-npm install typescript@5            # the TypeScript answer key needs Node
+npm install --no-save typescript@5  # the TypeScript answer key needs Node
 NODE_PATH=node_modules python bench/stalebench_ts.py path/to/a/typescript/clone
 ```
 
@@ -156,7 +183,7 @@ stores citations and has the agent verify them before use.
 [Mnemolith](https://hnshowcase.com/post/50199581/mnemolith-ai-coding-memory-that-goes-stale-when-your-code-ch),
 [memreckon](https://github.com/ranadhir19/memreckon) and
 [Verified Repo Memory](https://github.com/cognitivemyriad/mcp-verified-repo-memory)
-are open-source takes on the same problem. Cogni's contribution is the
+are open-source takes on the same problem. What this project adds is the
 measurement and the method it led to.
 
 ## License

@@ -1,0 +1,77 @@
+Collated from the unseen-*.rows.jsonl files. caught / false alarms.
+Note: the first v1 Python run was killed for lack of memory while two ran at once; it was rerun alone, unchanged.
+
+py exact: 21868 checks, 608 outdated
+  v2         caught  99.5%  false  1.7%  precision 62.4%
+  v1         caught  99.5%  false  1.7%  precision 63.1%
+  text       caught  78.5%  false  4.4%  precision 33.6%
+  file-hash  caught 100.0%  false 59.7%  precision  4.6%
+  ast-hash   caught 100.0%  false 17.5%  precision 14.1%
+  v2 95% intervals: caught 98.9%-100.0%, false 1.3%-2.2%
+   aiohttp      n= 4471 out=  81 v2 100.0%/ 1.6%  v1 100.0%/ 1.5%  text  65.4%/ 6.4%
+   black        n= 4019 out= 143 v2 100.0%/ 2.1%  v1 100.0%/ 1.9%  text  72.7%/ 4.6%
+   celery       n= 4563 out= 113 v2  99.1%/ 1.2%  v1  99.1%/ 1.2%  text  71.7%/ 1.8%
+   pydantic     n= 4415 out=  60 v2 100.0%/ 1.3%  v1 100.0%/ 1.3%  text  90.0%/ 1.6%
+   scrapy       n= 4400 out= 211 v2  99.1%/ 2.5%  v1  99.1%/ 2.5%  text  87.7%/ 8.0%
+     kind base             out=  93 cogni 100.0%/ 0.3%  text 100.0%/ 1.0%
+     kind calls            out= 106 cogni 100.0%/ 3.2%  text  77.4%/ 3.6%
+     kind constant         out=  68 cogni  98.5%/ 0.0%  text  94.1%/ 1.7%
+     kind default          out=  50 cogni  98.0%/ 0.4%  text  86.0%/ 9.1%
+     kind indirect-default out=   7 cogni 100.0%/ 0.4%  text 100.0%/ 0.9%
+     kind method           out=  37 cogni  97.3%/ 0.6%  text  86.5%/ 5.8%
+     kind param            out=  62 cogni 100.0%/ 0.7%  text  90.3%/ 7.7%
+     kind raises           out=  70 cogni 100.0%/ 5.0%  text  52.9%/ 3.7%
+     kind raises-when      out= 115 cogni 100.0%/ 3.9%  text  54.8%/ 3.4%
+
+py padded: 21868 checks, 608 outdated
+  v2         caught  99.5%  false  6.0%  precision 32.1%
+  v1         caught  99.5%  false  6.1%  precision 31.7%
+  text       caught  94.4%  false 12.4%  precision 17.9%
+  file-hash  caught 100.0%  false 59.7%  precision  4.6%
+  ast-hash   caught 100.0%  false 36.9%  precision  7.2%
+
+py whole-symbol: 21868 checks, 608 outdated
+  v2         caught  99.5%  false 16.0%  precision 15.1%
+  v1         caught  99.5%  false 16.2%  precision 14.9%
+  text       caught  98.7%  false 23.5%  precision 10.7%
+  file-hash  caught 100.0%  false 59.7%  precision  4.6%
+  ast-hash   caught 100.0%  false 21.4%  precision 11.8%
+['exact', 'padded', 'whole-symbol']
+
+ts exact: 17684 checks, 1228 outdated
+  v2         caught  98.8%  false  2.9%  precision 71.9%
+  v1         caught  98.8%  false  3.0%  precision 71.4%
+  text       caught  86.7%  false 12.5%  precision 34.1%
+  file-hash  caught 100.0%  false 57.8%  precision 11.4%
+  ast-hash   caught 100.0%  false 24.4%  precision 23.4%
+  v2 95% intervals: caught 96.9%-99.9%, false 1.5%-5.1%
+   drizzle-orm  n= 3102 out= 344 v2  98.5%/ 5.0%  v1  98.5%/ 4.9%  text  71.5%/12.9%
+   mobx         n= 3368 out= 329 v2  99.7%/ 6.9%  v1  99.7%/ 7.1%  text  92.7%/23.9%
+   rxjs         n= 4714 out= 313 v2 100.0%/ 1.1%  v1 100.0%/ 1.1%  text  91.7%/ 9.6%
+   socket.io    n= 1775 out=  80 v2  88.8%/ 1.7%  v1  88.8%/ 1.7%  text  90.0%/18.5%
+   typeorm      n= 4725 out= 162 v2 100.0%/ 1.1%  v1 100.0%/ 1.3%  text  95.7%/ 5.3%
+     kind base             out= 151 cogni  99.3%/ 1.3%  text 100.0%/13.0%
+     kind calls            out= 146 cogni  99.3%/ 7.4%  text  86.3%/14.5%
+     kind constant         out= 133 cogni  97.7%/ 1.6%  text  97.7%/14.1%
+     kind default          out=  98 cogni  98.0%/ 0.9%  text  88.8%/11.8%
+     kind field            out= 206 cogni  99.0%/ 1.1%  text  93.7%/12.3%
+     kind indirect-default out=   2 cogni 100.0%/ 0.0%  text 100.0%/ 4.0%
+     kind method           out=  88 cogni  94.3%/ 2.5%  text  88.6%/14.2%
+     kind param            out=  97 cogni  99.0%/ 1.9%  text  79.4%/13.8%
+     kind raises           out= 128 cogni 100.0%/ 5.8%  text  86.7%/ 8.9%
+     kind raises-when      out= 179 cogni 100.0%/ 3.4%  text  61.5%/ 8.1%
+
+ts padded: 17684 checks, 1228 outdated
+  v2         caught  99.0%  false  7.9%  precision 48.5%
+  v1         caught  99.1%  false  7.9%  precision 48.2%
+  text       caught  96.9%  false 20.4%  precision 26.1%
+  file-hash  caught 100.0%  false 57.8%  precision 11.4%
+  ast-hash   caught 100.0%  false 40.6%  precision 15.5%
+
+ts whole-symbol: 17684 checks, 1228 outdated
+  v2         caught  99.7%  false 18.6%  precision 28.5%
+  v1         caught  99.7%  false 18.7%  precision 28.4%
+  text       caught  99.4%  false 31.9%  precision 18.9%
+  file-hash  caught 100.0%  false 57.8%  precision 11.4%
+  ast-hash   caught 100.0%  false 27.8%  precision 21.2%
+['exact', 'padded', 'whole-symbol']

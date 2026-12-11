@@ -14,11 +14,12 @@ model, tell whether the memory is still true?
 4. **Ground truth:** parse the later snapshot and test whether the claim still
    holds. If the file is gone, git's rename detection is used, then the same
    module under another root (`pkg/` to `src/pkg/`), then a unique definition of
-   the same name.
+   the same name. TypeScript claims are graded by `bench/ts_truth.js`, which uses
+   Microsoft's TypeScript compiler.
 5. **Detectors** receive only the citation recorded at step 2, never the claim.
 
-The ground-truth code in `bench/stalebench.py` does not import Cogni's parser, so
-the method being graded does not also write the answer key.
+Neither answer key imports Cogni's parser, so the method being graded does not
+also write the answer key.
 
 | Claim kind | Example | Cited |
 |---|---|---|
@@ -28,6 +29,7 @@ the method being graded does not also write the answer key.
 | constant | `Client.scheme` is `'https'` | the assignment |
 | method | `Client` defines `close` | the `def` line |
 | base | `Client` subclasses `Base` | the base name |
+| field | `User.role` is `string` (TypeScript types) | the property |
 | calls | `send` calls `self.sign` | the statement |
 | raises | `send` raises `TimeoutError` | the `raise` |
 | raises-when | `send` raises `ValueError` if `not url` | only the `raise` |
@@ -44,7 +46,7 @@ the method being graded does not also write the answer key.
 | line-search+moves | as above, but also searches other files if the file is gone |
 | symbol-hash | the enclosing function or class changed |
 | symbol-ast-hash | its syntax tree changed |
-| cogni | a cited fact, its condition, or a constant it reads is gone |
+| cogni | a cited fact, what it runs under, or a constant it reads is gone or different |
 | cogni-no-* | control: Cogni with one feature switched off |
 
 These are minimal implementations of each idea, written for this comparison. They
@@ -52,176 +54,177 @@ are **not** the existing tools that use similar ideas, which may do more.
 
 ## Which projects were used for what
 
-This matters because a method tuned on the same data it is scored on looks better
-than it is.
+A method tuned on the data it is scored on looks better than it is.
 
 | Set | Projects | Role |
 |---|---|---|
-| Development | click, requests, jinja | designing and debugging the method |
-| Second | flask, httpx, rich, urllib3, starlette, attrs, marshmallow | first held-out test; a later design change (condition tracking) means it is no longer unseen |
-| Final | werkzeug, tqdm, uvicorn, kombu, loguru, poetry-core | not run until the method was frozen |
+| Development | click, requests, jinja; hono, zod, tRPC | designing and debugging |
+| Version 1 tests | flask, httpx, rich, urllib3, starlette, attrs, marshmallow; werkzeug, tqdm, uvicorn, kombu, loguru, poetry-core; TanStack Query, Vue core, Nest, Redux Toolkit, Vite | since inspected, so no longer unseen |
+| **Version 2 test** | aiohttp, pydantic, scrapy, celery, black; TypeORM, Drizzle, RxJS, MobX, Socket.IO | named in a commit before being cloned ([plan](../bench/PREREGISTRATION-v2.md)) |
 
-The method was frozen at commit `0114369` and then run once on the final set,
-scoring 97.0% caught and 2.5% false alarms (`bench/results/final-frozen.md`).
+## Results: version 2 on unseen projects
 
-### Bugs found in the answer key
+Run once. The first run of version 1 on the Python projects was killed for lack of
+memory while two runs shared the machine; it was repeated alone, unchanged. Every
+file is in `bench/results/unseen-*`.
 
-Reading disagreements on the **development** projects later showed three cases
-where the benchmark itself was wrong:
+### Exact citations
 
-1. `u''` and `''` counted as different values, so dropping Python 2 prefixes
-   "falsified" true facts.
-2. A call in a `with` header (`with open(p) as f:`) was not seen as a call.
-3. Code moved into `src/` and heavily edited, with a namesake elsewhere, was
-   given up as lost.
-
-All three are fixed and tested (`tests/test_stalebench.py`). The detector was not
-changed for this. The frozen detector, regraded with the corrected key, scores
-**97.2% caught, 2.5% false alarms** (`bench/results/final-frozen-regraded.md`).
-The current detector, which has two later fixes (a false "moved" match found
-while reading final-set misses, and version-independent comparison), scores the
-same (`bench/results/final-after-fix.md`).
-
-The audit read a sample of disagreements, not all of them, so other errors in the
-key may remain.
-
-## Results, final set, current version
-
-Exact citations, 20,241 checks, 1,799 outdated:
-
-| Detector | Caught | False alarms | Precision |
-|---|---|---|---|
-| never-check | 0.0% | 0.0% | n/a |
-| file-deleted | 53.5% | 2.8% | 65.2% |
-| file-hash | 100.0% | 72.6% | 11.8% |
-| line-range | 99.6% | 56.2% | 14.7% |
-| line-search | 96.5% | 9.4% | 50.1% |
-| line-search+moves | 94.0% | 7.7% | 54.5% |
-| symbol-hash | 99.8% | 33.3% | 22.6% |
-| symbol-ast-hash | 99.7% | 27.0% | 26.5% |
-| cogni-no-moves | 100.0% | 6.7% | 59.2% |
-| cogni-no-deps | 96.4% | 2.5% | 78.9% |
-| cogni-no-guards | 95.9% | 1.7% | 84.7% |
-| **cogni** | **97.2%** | **2.5%** | **78.8%** |
-
-By citation width (Cogni): exact 2.5%, padded by three lines 9.4%, whole function
-or class 25.6% false alarms.
-
-By project:
-
-| Project | Outdated | Caught | False alarms | Text search false alarms |
+| Detector | Python caught | Python false alarms | TypeScript caught | TypeScript false alarms |
 |---|---|---|---|---|
-| kombu | 164 | 91.5% | 1.1% | 3.8% |
-| loguru | 69 | 100.0% | 3.1% | 2.9% |
-| poetry-core | 640 | 100.0% | 1.5% | 2.7% |
-| tqdm | 377 | 90.5% | 6.2% | 29.9% |
-| uvicorn | 131 | 100.0% | 3.0% | 10.5% |
-| werkzeug | 418 | 100.0% | 2.4% | 15.5% |
+| never-check | 0.0% | 0.0% | 0.0% | 0.0% |
+| file-deleted | 18.6% | 0.1% | 31.8% | 7.6% |
+| file-hash | 100.0% | 59.7% | 100.0% | 57.8% |
+| line-range | 99.7% | 44.8% | 99.4% | 43.6% |
+| line-search | 78.5% | 4.4% | 86.7% | 12.5% |
+| line-search+moves | 77.5% | 4.4% | 83.6% | 6.5% |
+| symbol-hash | 100.0% | 22.9% | 100.0% | 29.7% |
+| symbol-ast-hash | 100.0% | 17.5% | 100.0% | 24.4% |
+| cogni-no-moves | 100.0% | 2.2% | 99.6% | 9.5% |
+| cogni-no-deps | 99.2% | 1.7% | 98.8% | 2.9% |
+| cogni-no-guards | 92.8% | 1.1% | 94.5% | 2.4% |
+| **cogni** | **99.5%** | **1.7%** | **98.8%** | **2.9%** |
 
-## TypeScript
+Python: 21,868 checks, 608 outdated, precision 62%. TypeScript: 17,684 checks,
+1,228 outdated, precision 72%. 95% intervals (resampling by project and starting
+commit): Python 98.9 to 100% caught and 1.3 to 2.2% false alarms; TypeScript 96.9
+to 99.9% and 1.5 to 5.1%.
 
-Same design, with a separate answer key: Cogni reads TypeScript with tree-sitter,
-while `bench/ts_truth.js` grades it using Microsoft's TypeScript compiler.
+### By citation width
 
-| Set | Projects | Role |
-|---|---|---|
-| Development | hono, zod, tRPC | designing and debugging |
-| Test | TanStack Query, Vue core, Nest, Redux Toolkit, Vite | named in a commit before being cloned |
-
-The method was frozen at commit `9b3e7af`. The first test run scored 98.1% caught
-and 1.1% false alarms (`bench/results/ts-final-frozen.md`). That run logged errors
-from the answer key: a method named `constructor` or `toString` collided with a
-built-in JavaScript property and dropped its file from grading. With only the
-answer key fixed, the score is **98.3% caught, 1.1% false alarms**
-(`bench/results/ts-final.md`).
-
-Exact citations, 23,696 checks, 632 outdated:
-
-| Detector | Caught | False alarms | Precision |
-|---|---|---|---|
-| file-hash | 100.0% | 42.7% | 6.0% |
-| line-range | 97.3% | 30.0% | 8.2% |
-| line-search | 69.8% | 1.8% | 51.6% |
-| symbol-ast-hash | 98.6% | 14.2% | 16.0% |
-| cogni-no-deps | 96.8% | 1.1% | 70.8% |
-| **cogni** | **98.3%** | **1.1%** | **71.0%** |
-
-| Project | Outdated | Caught | False alarms | Text search false alarms |
+| Citation | Python Cogni | Python text search | TypeScript Cogni | TypeScript text search |
 |---|---|---|---|---|
-| core | 81 | 100.0% | 0.7% | 0.8% |
-| nest | 21 | 95.2% | 0.6% | 0.7% |
-| query | 48 | 95.8% | 0.2% | 0.6% |
-| redux-toolkit | 340 | 97.6% | 3.7% | 5.1% |
-| vite | 142 | 100.0% | 1.0% | 2.6% |
+| exact | 99.5% / 1.7% | 78.5% / 4.4% | 98.8% / 2.9% | 86.7% / 12.5% |
+| three extra lines each side | 99.5% / 6.0% | 94.4% / 12.4% | 99.0% / 7.9% | 96.9% / 20.4% |
+| whole function or class | 99.5% / 16.0% | 98.7% / 23.5% | 99.7% / 18.6% | 99.4% / 31.9% |
 
-How to read this:
+(caught / false alarms)
 
-- **Redux Toolkit supplies over half of the outdated cases.** Without it, Cogni
-  scores 99.0% / 0.6% and text search 77.7% / 1.2%.
-- **The gain differs from Python.** On Python, Cogni mainly raises fewer false
-  alarms than text search. On TypeScript, false alarms are close and the gain is
-  mainly in catches, especially changed conditions (36.7% to 100% on
-  `raises-when`).
-- **Precision is lower than on Python** because outdated memories were rarer
-  (2.7% of checks against 8.9%): about 3 in 10 TypeScript warnings are wrong.
-- **Wide citations are still noisy:** 4.0% false alarms with three extra lines,
-  11.3% when citing a whole function.
-- Disagreements on the test projects were not read by hand, so the answer key may
-  hold other errors. I wrote both keys, so they share my idea of what a fact is.
+### By project, exact citations
 
-## The trade-offs, stated plainly
+| Project | Outdated | Version 2 | Version 1 | Text search |
+|---|---|---|---|---|
+| aiohttp | 81 | 100% / 1.6% | 100% / 1.5% | 65.4% / 6.4% |
+| black | 143 | 100% / 2.1% | 100% / 1.9% | 72.7% / 4.6% |
+| celery | 113 | 99.1% / 1.2% | 99.1% / 1.2% | 71.7% / 1.8% |
+| pydantic | 60 | 100% / 1.3% | 100% / 1.3% | 90.0% / 1.6% |
+| scrapy | 211 | 99.1% / 2.5% | 99.1% / 2.5% | 87.7% / 8.0% |
+| Drizzle | 344 | 98.5% / 5.0% | 98.5% / 4.9% | 71.5% / 12.9% |
+| MobX | 329 | 99.7% / 6.9% | 99.7% / 7.1% | 92.7% / 23.9% |
+| RxJS | 313 | 100% / 1.1% | 100% / 1.1% | 91.7% / 9.6% |
+| Socket.IO | 80 | 88.8% / 1.7% | 88.8% / 1.7% | 90.0% / 18.5% |
+| TypeORM | 162 | 100% / 1.1% | 100% / 1.3% | 95.7% / 5.3% |
 
-For the Python test set:
+Drizzle has only 585 first-parent commits, so it has fewer checks.
 
+### Where Cogni does worse
 
-- **Following moved code costs catches.** Without it, Cogni caught 100% but raised
-  6.7% false alarms instead of 2.5%.
-- **Condition tracking costs a little noise** (1.7% to 2.5%) and lifts the catch
-  rate on `raises-when` claims from 90% to 100%.
-- **Plain text search is a respectable baseline:** 96.5% caught. Cogni's advantage
-  is mainly far fewer false alarms, and it is not uniform (on loguru the two are
-  about equal).
+- Socket.IO catch rate is slightly below text search.
+- On Python `raises` and `raises-when` claims it raises more false alarms than
+  text search (5.0% and 3.9% against 3.7% and 3.4%), while catching all outdated
+  ones where text search catches about half.
+
+### What each feature buys
+
+- **Following moved code** cuts TypeScript false alarms from 9.5% to 2.9%, and
+  costs a little catch rate (99.6% to 98.8%).
+- **Condition tracking** lifts catches (92.8% to 99.5% Python, 94.5% to 98.8%
+  TypeScript) for about half a point more false alarms.
+- **Constant tracking** barely shows on these projects: facts that depend on a
+  constant defined elsewhere were rare (7 outdated Python cases, 2 TypeScript).
+
+## Version 1 and version 2
+
+An adversarial review of version 1 wrote small programs where it said VERIFIED for
+a claim that had become false: a new `if` around the cited statement, a removed
+lock, a changed limit in the condition above a `raise`, constants read as
+`self.X`, swapped parameters, a removed TypeScript decorator, and more. It also
+found formatter changes that raised false alarms. Version 2 fixes most of them,
+with tests in `tests/test_adversarial.py`; the rest are listed under limits.
+
+**StaleBench does not see the difference.** Versions 1 and 2 score almost the same
+above, and on the development projects. Those situations are rare among sampled
+claims in real history. The evidence for version 2 is the test cases, and the
+benchmark's contribution is showing the fixes did not add noise.
+
+### Earlier results (version 1, on its own test sets)
+
+| Set | First run | After answer-key fixes | After also removing leftover test code |
+|---|---|---|---|
+| Python, 6 projects | 97.0% / 2.5% | 97.2% / 2.5% | 97.0% / 2.6% (text search 96.4% / 9.4%) |
+| TypeScript, 5 projects | 98.1% / 1.1% | 98.3% / 1.1% | 99.0% / 1.1% (text search 69.9% / 1.9%) |
+
+Answer-key bugs found along the way: `u''` and `''` counted as different values; a
+call in a `with` header was missed; code moved into `src/` was given up as lost;
+methods named `constructor` or `toString` collided with JavaScript built-ins;
+`x as T` and `10_000` counted as changes. Some project test folders
+(`testsuite/`, `t/`, `integration/`, `sample/`) were being treated as library code.
+
+## How far to trust the answer key
+
+- A blind reader checked 41 disagreements from the version 1 TypeScript test set.
+  All 26 sampled false alarms were real: the claim was still true. Of seven
+  "misses", it judged six still true, some of which were answer-key bugs.
+- A second blind reader judged 56 claims for the agent experiment. It confirmed all
+  28 the key called true. Of those the key called outdated, it agreed on 10 of 14
+  Python claims (4 unsure) and 6 of 14 TypeScript claims (3 still true, 5 unsure).
+- So "outdated" is the soft label, especially in TypeScript: after a rename or
+  refactor, whether a note is still true is often a judgement call. Catch rates
+  are measured against a key that is strict about names.
+- Disagreements on the version 2 projects have not been read by hand.
+- The same author (with an AI assistant) wrote the detector and both keys, so they
+  share one idea of what a fact is. The keys use different parsers from the
+  detector for TypeScript, and separate code for Python.
 
 ## Limits
 
-1. **Structural claims only.** "This function is thread-safe" or "retries use
-   backoff" cannot be checked this way and are not measured.
-2. **High catch rates are partly built in.** If the cited statement is unchanged,
-   a fact read from that statement is usually still true. The benchmark mostly
-   separates methods by false alarms; the `indirect-default` and `raises-when`
-   kinds exist to test facts that depend on something outside the cited lines.
-3. **Mature, well-maintained open-source projects only.**
-4. **Citations are generated, not written by an agent.** Real agents will cite
-   less precisely, which is why the padded and whole-symbol rows exist.
-5. **Not measured:** whether an agent using Cogni finishes tasks better. That is
-   the most valuable next experiment.
+1. **Structural claims only.** "This function is thread-safe" cannot be checked
+   this way and is not measured.
+2. **High catch rates are partly built in.** If the cited statement is unchanged, a
+   fact read from it is usually still true.
+3. **Mature open-source library code only.**
+4. **Citations are generated, not written by an agent.** Real agents will cite less
+   precisely, which is why the width table exists.
+5. **No benefit to agents shown.** See the [pilot](../bench/agents/RESULTS.md).
 
-## Known misses in the detector itself
+## Known wrong answers in the detector
 
-- An early `return` added above the cited line (the line stays, but is no longer
-  reached).
-- A decorator added to a function when only a parameter was cited.
-- A value changed through an attribute or at runtime, not by editing the
-  assignment.
-- Dependencies other than constants, for example a helper function.
-- In TypeScript, a changed type annotation outside an interface or type alias.
+Says VERIFIED although the claim may be false:
+
+- statements reordered; a value reassigned or overridden later
+- an early `return` added above the cited line
+- a statement or a required parameter added inside cited code
+- TypeScript `export`, `private` or `static` changed
+- a decorator added when only a parameter was cited
+- a type annotation changed outside a TypeScript interface or type alias
+- a helper function's behaviour changed
+- a constant reached through a TypeScript path alias
+- deleted code with an identical copy elsewhere, reported as moved
+
+Says OUTDATED although still true:
+
+- a renamed function that otherwise does the same
+- unrelated additions to a cited object literal, store or import list
+- a constant moved to another module and imported back, when the constant itself
+  was cited
+- a dataclass field whose type changed
 
 ## Reproduce
 
+Each result file records the exact commit of every project under `config.heads`.
+
 ```bash
-git clone https://github.com/pallets/werkzeug.git   # and the others
-python bench/stalebench.py werkzeug tqdm uvicorn kombu loguru poetry-core \
-    --out results.json
+git clone https://github.com/aio-libs/aiohttp.git   # and the others, at those commits
+python bench/stalebench.py aiohttp pydantic scrapy celery black --out results.json
 python bench/report.py results.rows.jsonl
 ```
 
-For TypeScript (needs Node and `npm install typescript@5`):
+For TypeScript (needs Node and `npm install --no-save typescript@5`):
 
 ```bash
-git clone https://github.com/vitejs/vite.git        # and the others
-NODE_PATH=node_modules python bench/stalebench_ts.py query core nest redux-toolkit vite \
+git clone https://github.com/typeorm/typeorm.git    # and the others
+NODE_PATH=node_modules python bench/stalebench_ts.py typeorm drizzle-orm rxjs mobx socket.io \
     --out results-ts.json
 ```
 
-Sampling is seeded. Exact numbers depend on each project's latest commit, which is
-recorded under `config.heads` in the JSON results.
+Sampling is seeded.
