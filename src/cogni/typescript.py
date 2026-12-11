@@ -1,0 +1,633 @@
+"""The same facts as `evidence.py` records for Python, taken from TypeScript.
+
+Parsing is done by tree-sitter. As with Python, formatting, comments, quote style
+and type annotations on code are ignored. Inside `interface`, `type` and `enum`
+declarations the types *are* the content, so there they are kept.
+"""
+
+from __future__ import annotations
+
+import functools
+import re
+
+import tree_sitter_typescript
+from tree_sitter import Language, Node, Parser
+
+from .evidence import MODULE, Parsed, Unit, digest, is_constant_name
+
+_TS = Parser(Language(tree_sitter_typescript.language_typescript()))
+_TSX = Parser(Language(tree_sitter_typescript.language_tsx()))
+
+# Nodes that only say something about types, or nothing at all.
+NOISE = {
+    "comment",
+    "type_annotation",
+    "type_arguments",
+    "type_parameters",
+    "accessibility_modifier",
+    "override_modifier",
+}
+PUNCTUATION = {";", ",", "(", ")", "{", "}"}
+# `x as T`, `x!`, `x satisfies T`, `(x)`: the value is still just x.
+WRAPPERS = {
+    "as_expression",
+    "satisfies_expression",
+    "non_null_expression",
+    "parenthesized_expression",
+    "type_assertion",
+}
+FUNCTION_VALUES = {"arrow_function", "function_expression", "generator_function"}
+LITERALS = {"string", "number", "true", "false", "null", "template_string", "regex"}
+
+
+def _text(node: Node | None) -> str:
+    return "" if node is None or node.text is None else node.text.decode("utf-8", "replace")
+
+
+def _show(node: Node | None) -> str:
+    return " ".join(_text(node).split())[:200]
+
+
+def _kids(node: Node) -> list[Node]:
+    return [c for c in node.named_children if c.type != "comment"]
+
+
+def _unwrap(node: Node | None) -> Node | None:
+    while node is not None and node.type in WRAPPERS:
+        kids = _kids(node)
+        if not kids:
+            break
+        node = kids[-1] if node.type == "type_assertion" else kids[0]
+    return node
+
+
+def _canonical(node: Node, keep_types: bool, out: list[str]) -> None:
+    kind = node.type
+    if kind == "comment" or (kind in NOISE and not keep_types):
+        return
+    if kind in WRAPPERS and not keep_types:
+        inner = _unwrap(node)
+        if inner is not None and inner != node:
+            _canonical(inner, keep_types, out)
+            return
+    if kind == "string":  # 'a' and "a" are the same value
+        out.append("str:" + "".join(_text(c) for c in node.named_children))
+        return
+    if not node.is_named:
+        if kind not in PUNCTUATION:
+            out.append(kind)
+        return
+    if node.child_count == 0:
+        out.append(f"{kind}:{_text(node)}")
+        return
+    out.append(kind + "(")
+    for child in node.children:
+        _canonical(child, keep_types, out)
+    out.append(")")
+
+
+def mark(*nodes: Node | None, keep_types: bool = False) -> str:
+    out: list[str] = []
+    for node in nodes:
+        if node is not None:
+            _canonical(node, keep_types, out)
+        out.append("|")
+    return "#" + digest(" ".join(out))
+
+
+def _refs(*nodes: Node | None) -> tuple[str, ...]:
+    """Names that are read. Only module constants among them end up mattering."""
+    names: set[str] = set()
+    stack = [n for n in nodes if n is not None]
+    while stack:
+        node = stack.pop()
+        if node.type in ("identifier", "shorthand_property_identifier"):
+            names.add(_text(node))
+        elif node.type not in NOISE:
+            stack.extend(node.named_children)
+    return tuple(sorted(names))
+
+
+class _Collector:
+    def __init__(self) -> None:
+        self.units: list[Unit] = []
+        self.scopes: dict[str, tuple[int, int]] = {}
+        self.guards: tuple[str, ...] = ()
+        self.constants: dict[str, str] = {}
+        self.imports: dict[str, tuple[int, str, str]] = {}
+        self.readable: dict[str, str] = {}
+
+    # -- bookkeeping ---------------------------------------------------------
+
+    def add(
+        self,
+        scope: str,
+        node: Node,
+        key: str,
+        show: str,
+        end: Node | None = None,
+        refs: tuple[str, ...] = (),
+    ) -> None:
+        first = node.start_point.row + 1
+        last = (end or node).end_point.row + 1
+        self.units.append(Unit(scope, first, max(first, last), key, refs, self.guards, show))
+
+    def scope(self, parent: str, name: str, node: Node) -> str:
+        full = f"{parent}.{name}" if parent else name
+        first, last = node.start_point.row + 1, node.end_point.row + 1
+        if full in self.scopes:  # overloads share a name: widen the span
+            a, b = self.scopes[full]
+            first, last = min(a, first), max(b, last)
+        self.scopes[full] = (first, last)
+        return full
+
+    def header(self, scope: str, node: Node, key: str) -> None:
+        row = node.start_point.row + 1
+        self.units.append(Unit(scope, row, row, key, show=key))
+
+    def isolated(self, statements: list[Node], scope: str) -> None:
+        outer, self.guards = self.guards, ()  # conditions do not cross into a function
+        self.statements(statements, scope)
+        self.guards = outer
+
+    def guarded(self, guard: str, node: Node | None, scope: str) -> None:
+        if node is None:
+            return
+        outer = self.guards
+        self.guards = outer + (guard,)
+        self.statement(node, scope)
+        self.guards = outer
+
+    # -- statements ----------------------------------------------------------
+
+    def statements(self, nodes: list[Node], scope: str) -> None:
+        decorators: list[Node] = []
+        for node in nodes:
+            if node.type == "decorator":
+                decorators.append(node)
+                continue
+            self.statement(node, scope, decorators)
+            decorators = []
+
+    def statement(self, node: Node, scope: str, decorators: list[Node] | None = None) -> None:
+        kind = node.type
+        decorators = list(decorators or [])
+        if kind == "export_statement":
+            self.export(node, scope, decorators)
+        elif kind in (
+            "function_declaration",
+            "generator_function_declaration",
+            "function_signature",
+            "method_definition",
+            "method_signature",
+            "abstract_method_signature",
+        ):
+            name = _text(node.child_by_field_name("name")) or "default"
+            self.function(scope, name, node, node, decorators)
+        elif kind in ("class_declaration", "abstract_class_declaration"):
+            name = _text(node.child_by_field_name("name")) or "default"
+            self.klass(scope, name, node, node, decorators)
+        elif kind == "interface_declaration":
+            self.interface(node, scope)
+        elif kind == "type_alias_declaration":
+            self.type_alias(node, scope)
+        elif kind == "enum_declaration":
+            self.enum(node, scope)
+        elif kind in ("lexical_declaration", "variable_declaration"):
+            constant = _text(node.children[0]) == "const"
+            for declarator in _kids(node):
+                if declarator.type == "variable_declarator":
+                    self.declarator(declarator, node, scope, constant)
+        elif kind in ("public_field_definition", "field_definition"):
+            self.field(node, scope, decorators)
+        elif kind == "ambient_declaration" or kind in ("internal_module", "module"):
+            self.namespace(node, scope)
+        elif kind == "statement_block":
+            self.statements(_kids(node), scope)
+        elif kind == "if_statement":
+            self.if_(node, scope)
+        elif kind in ("while_statement", "do_statement"):
+            test = _unwrap(node.child_by_field_name("condition"))
+            key = f"while {mark(test)}"
+            self.add(scope, node, key, f"while ({_show(test)})", test, _refs(test))
+            self.guarded(key, node.child_by_field_name("body"), scope)
+        elif kind in ("for_statement", "for_in_statement"):
+            body = node.child_by_field_name("body")
+            head = [c for c in node.children if c != body]
+            key = f"for {mark(*head)}"
+            show = " ".join(_show(c) for c in head if c.is_named)
+            last = head[-1] if head else node
+            self.add(scope, node, key, f"for ({show})", last, _refs(*head))
+            if body is not None:
+                self.statement(body, scope)
+        elif kind == "try_statement":
+            self.try_(node, scope)
+        elif kind == "switch_statement":
+            self.switch(node, scope)
+        elif kind == "labeled_statement":
+            body = node.child_by_field_name("body")
+            if body is not None:
+                self.statement(body, scope)
+        elif kind == "import_statement":
+            self.import_(node, scope)
+        elif kind not in ("comment", "empty_statement", "hash_bang_line"):
+            if kind == "expression_statement" and _kids(node):
+                inner = _kids(node)[0]
+                if inner.type == "internal_module":
+                    self.namespace(inner, scope)
+                    return
+                if _kids(node)[0].type == "string":  # "use strict" and friends
+                    return
+            self.add(scope, node, mark(node), _show(node), refs=_refs(node))
+
+    def export(self, node: Node, scope: str, decorators: list[Node]) -> None:
+        decorators += [c for c in node.named_children if c.type == "decorator"]
+        declaration = node.child_by_field_name("declaration")
+        if declaration is not None:
+            self.statement(declaration, scope, decorators)
+            return
+        value = node.child_by_field_name("value")
+        if value is not None:  # export default <expression>
+            inner = _unwrap(value)
+            if inner is not None and inner.type in FUNCTION_VALUES:
+                self.function(scope, "default", inner, node, decorators)
+            elif inner is not None and inner.type == "class":
+                self.klass(scope, "default", inner, node, decorators)
+            else:
+                self.add(scope, node, f"default = {mark(value)}", _show(node), refs=_refs(value))
+            return
+        source = node.child_by_field_name("source")
+        for clause in _kids(node):
+            if clause.type != "export_clause":
+                continue
+            for spec in _kids(clause):
+                name = _text(spec.child_by_field_name("name"))
+                alias = _text(spec.child_by_field_name("alias")) or name
+                if source is not None:  # a re-export: constants can be followed
+                    self.imports[alias] = (0, _string(source), name)
+        self.add(scope, node, mark(node), _show(node))
+
+    def import_(self, node: Node, scope: str) -> None:
+        source = node.child_by_field_name("source")
+        if source is None:
+            return
+        module = _string(source)
+        for clause in _kids(node):
+            if clause.type != "import_clause":
+                continue
+            for part in _kids(clause):
+                if part.type == "named_imports":
+                    for spec in _kids(part):
+                        name = _text(spec.child_by_field_name("name"))
+                        alias = _text(spec.child_by_field_name("alias")) or name
+                        self.imports[alias] = (0, module, name)
+        self.add(scope, node, mark(node), _show(node))
+
+    def namespace(self, node: Node, scope: str) -> None:
+        if node.type == "ambient_declaration":
+            self.statements(_kids(node), scope)
+            return
+        name = _string(node.child_by_field_name("name"))
+        body = node.child_by_field_name("body")
+        inner = self.scope(scope, name, node)
+        self.header(inner, node, "namespace")
+        if body is not None:
+            self.isolated(_kids(body), inner)
+
+    def if_(self, node: Node, scope: str) -> None:
+        test = _unwrap(node.child_by_field_name("condition"))
+        key = f"if {mark(test)}"
+        self.add(scope, node, key, f"if ({_show(test)})", test, _refs(test))
+        self.guarded(key, node.child_by_field_name("consequence"), scope)
+        other = node.child_by_field_name("alternative")
+        if other is not None:  # an else_clause wrapping a block or another if
+            for child in _kids(other):
+                self.guarded(f"else of {key}", child, scope)
+
+    def try_(self, node: Node, scope: str) -> None:
+        body = node.child_by_field_name("body")
+        if body is not None:
+            self.statement(body, scope)
+        handler = node.child_by_field_name("handler")
+        if handler is not None:
+            self.add(scope, handler, "except catch", "catch", handler.child(0))
+            self.guarded("except catch", handler.child_by_field_name("body"), scope)
+        final = node.child_by_field_name("finalizer")
+        if final is not None:
+            self.statements(_kids(final), scope)
+
+    def switch(self, node: Node, scope: str) -> None:
+        value = _unwrap(node.child_by_field_name("value"))
+        self.add(
+            scope, node, f"switch {mark(value)}", f"switch ({_show(value)})", value, _refs(value)
+        )
+        body = node.child_by_field_name("body")
+        for case in _kids(body) if body is not None else []:
+            test = case.child_by_field_name("value")
+            key = f"case {mark(value, test)}" if test is not None else f"default of {mark(value)}"
+            show = f"case {_show(test)}" if test is not None else "default"
+            self.add(scope, case, key, show, test or case.child(0), _refs(test))
+            self.readable[key] = show
+            outer = self.guards
+            self.guards = outer + (key,)
+            self.statements([c for c in _kids(case) if c != test], scope)
+            self.guards = outer
+
+    # -- declarations --------------------------------------------------------
+
+    def declarator(self, node: Node, statement: Node, scope: str, constant: bool) -> None:
+        target = node.child_by_field_name("name")
+        raw = node.child_by_field_name("value")
+        value = _unwrap(raw)
+        if target is None:
+            return
+        if target.type != "identifier":  # destructuring
+            self.add(scope, node, mark(target, raw), _show(node), refs=_refs(raw))
+            return
+        name = _text(target)
+        if value is not None and value.type in FUNCTION_VALUES:
+            self.function(scope, name, value, statement, [])
+        elif value is not None and value.type == "class":
+            self.klass(scope, name, value, statement, [])
+        elif raw is None:
+            self.add(scope, node, f"let {name}", _show(node))
+        else:
+            key, show = f"{name} = {mark(raw)}", f"{name} = {_show(raw)}"
+            self.readable[key] = show
+            if scope == MODULE and constant and (is_constant_name(name) or _is_literal(value)):
+                self.constants[name] = key
+            if value is not None and value.type == "object" and _kids(value):
+                # `const config = { ... }` is a scope, so one property can be cited.
+                inner = self.scope(scope, name, statement)
+                self.header(inner, node, "object")
+                self.properties(value, inner)
+            else:
+                self.add(scope, node, key, show, refs=_refs(raw))
+
+    def properties(self, node: Node, scope: str) -> None:
+        for item in _kids(node):
+            if item.type == "pair":
+                name = _string(item.child_by_field_name("key"))
+                raw = item.child_by_field_name("value")
+                value = _unwrap(raw)
+                if value is not None and value.type in FUNCTION_VALUES:
+                    self.function(scope, name, value, item, [])
+                elif value is not None and value.type == "object" and _kids(value):
+                    inner = self.scope(scope, name, item)
+                    self.header(inner, item, "object")
+                    self.properties(value, inner)
+                else:
+                    self.add(
+                        scope,
+                        item,
+                        f"{name} = {mark(raw)}",
+                        f"{name} = {_show(raw)}",
+                        refs=_refs(raw),
+                    )
+            elif item.type == "method_definition":
+                self.statement(item, scope)
+            else:
+                self.add(scope, item, mark(item), _show(item), refs=_refs(item))
+
+    def field(self, node: Node, scope: str, decorators: list[Node]) -> None:
+        name = _text(node.child_by_field_name("name"))
+        raw = node.child_by_field_name("value")
+        value = _unwrap(raw)
+        decorators += [c for c in node.named_children if c.type == "decorator"]
+        for decorator in decorators:
+            self.add(scope, decorator, f"@{name} {mark(decorator)}", _show(decorator))
+        if value is not None and value.type in FUNCTION_VALUES:
+            self.function(scope, name, value, node, [])
+        elif raw is None:
+            self.add(scope, node, f"field {name}", f"field {name}")
+        else:
+            self.add(
+                scope, node, f"{name} = {mark(raw)}", f"{name} = {_show(raw)}", refs=_refs(raw)
+            )
+
+    def function(
+        self, parent: str, name: str, fn: Node, outer: Node, decorators: list[Node]
+    ) -> None:
+        scope = self.scope(parent, name, outer)
+        decorators = decorators + [c for c in fn.named_children if c.type == "decorator"]
+        for decorator in decorators:
+            self.add(scope, decorator, f"@{mark(decorator)}", _show(decorator))
+        flags = sorted({c.type for c in fn.children if c.type in ("async", "static", "get", "set")})
+        self.header(scope, outer, " ".join(["def", *flags]))
+        single = fn.child_by_field_name("parameter")  # x => x
+        if single is not None:
+            self.add(scope, single, f"param {_text(single)}", f"param {_text(single)}")
+        params = fn.child_by_field_name("parameters")
+        for param in _kids(params) if params is not None else []:
+            self.parameter(scope, param)
+        body = fn.child_by_field_name("body")
+        if body is None:
+            return
+        if body.type == "statement_block":
+            self.isolated(_kids(body), scope)
+        else:  # expression-bodied arrow: `=> value` is a return
+            saved, self.guards = self.guards, ()
+            self.add(
+                scope,
+                body,
+                f"return {mark(_unwrap(body))}",
+                f"return {_show(body)}",
+                refs=_refs(body),
+            )
+            self.guards = saved
+
+    def parameter(self, scope: str, node: Node) -> None:
+        if node.type not in ("required_parameter", "optional_parameter"):
+            return
+        pattern = node.child_by_field_name("pattern")
+        default = node.child_by_field_name("value")
+        if pattern is None or pattern.type == "this":
+            return
+        if pattern.type == "rest_pattern":
+            name = _text(_kids(pattern)[0]) if _kids(pattern) else ""
+            self.add(scope, node, f"vararg {name}", f"vararg {name}")
+        elif pattern.type == "object_pattern":  # ({ a, b = 3 }: Props)
+            for item in _kids(pattern):
+                self.destructured(scope, item)
+        else:
+            name = _text(pattern) if pattern.type == "identifier" else mark(pattern)
+            key = show = f"param {name}"
+            if default is not None:
+                key += f"={mark(default)}"
+                show += f"={_show(default)}"
+            self.add(scope, node, key, show, refs=_refs(default))
+
+    def destructured(self, scope: str, item: Node) -> None:
+        default = None
+        if item.type == "object_assignment_pattern":
+            name = _text(item.child_by_field_name("left"))
+            default = item.child_by_field_name("right")
+        elif item.type == "pair_pattern":
+            name = _string(item.child_by_field_name("key"))
+            value = item.child_by_field_name("value")
+            if value is not None and value.type == "assignment_pattern":
+                default = value.child_by_field_name("right")
+        elif item.type == "rest_pattern":
+            name = _text(_kids(item)[0]) if _kids(item) else ""
+        else:
+            name = _text(item)
+        key = show = f"param {name}"
+        if default is not None:
+            key += f"={mark(default)}"
+            show += f"={_show(default)}"
+        self.add(scope, item, key, show, refs=_refs(default))
+
+    def klass(
+        self, parent: str, name: str, node: Node, outer: Node, decorators: list[Node]
+    ) -> None:
+        scope = self.scope(parent, name, outer)
+        for decorator in decorators + [c for c in node.named_children if c.type == "decorator"]:
+            self.add(scope, decorator, f"@{mark(decorator)}", _show(decorator))
+        self.header(scope, outer, "class")
+        for child in _kids(node):
+            if child.type != "class_heritage":
+                continue
+            for clause in _kids(child):
+                if clause.type == "extends_clause":
+                    base = clause.child_by_field_name("value")
+                    self.add(
+                        scope,
+                        clause,
+                        f"base {mark(base)}",
+                        f"extends {_show(base)}",
+                        refs=_refs(base),
+                    )
+        body = node.child_by_field_name("body")
+        if body is not None:
+            self.isolated(_kids(body), scope)
+
+    def members(self, scope: str, body: Node) -> None:
+        """Properties of an interface or object type; here types are the content."""
+        for item in _kids(body):
+            name_node = item.child_by_field_name("name")
+            if item.type == "property_signature" and name_node is not None:
+                name = _string(name_node)
+                self.add(scope, item, f"{name} = {mark(item, keep_types=True)}", _show(item))
+            elif item.type == "method_signature" and name_node is not None:
+                inner = self.scope(scope, _string(name_node), item)
+                self.add(inner, item, f"signature {mark(item, keep_types=True)}", _show(item))
+            else:
+                self.add(scope, item, mark(item, keep_types=True), _show(item))
+
+    def interface(self, node: Node, parent: str) -> None:
+        scope = self.scope(parent, _text(node.child_by_field_name("name")), node)
+        self.header(scope, node, "interface")
+        for child in _kids(node):
+            if child.type == "extends_type_clause":
+                for base in _kids(child):
+                    self.add(
+                        scope, base, f"base {mark(base, keep_types=True)}", f"extends {_show(base)}"
+                    )
+        body = node.child_by_field_name("body")
+        if body is not None:
+            self.members(scope, body)
+
+    def type_alias(self, node: Node, parent: str) -> None:
+        name = _text(node.child_by_field_name("name"))
+        value = node.child_by_field_name("value")
+        if value is not None and value.type == "object_type":
+            scope = self.scope(parent, name, node)
+            self.header(scope, node, "interface")  # an object type is an interface
+            self.members(scope, value)
+            return
+        scope = self.scope(parent, name, node)
+        key = f"type = {mark(value, keep_types=True)}"
+        self.add(scope, node, key, _show(node))
+
+    def enum(self, node: Node, parent: str) -> None:
+        scope = self.scope(parent, _text(node.child_by_field_name("name")), node)
+        self.header(scope, node, "enum")
+        body = node.child_by_field_name("body")
+        base, offset = "", 0  # an unnumbered member is one more than the one before
+        for item in _kids(body) if body is not None else []:
+            if item.type == "enum_assignment":
+                name = _string(item.child_by_field_name("name"))
+                raw = item.child_by_field_name("value")
+                self.add(
+                    scope, item, f"{name} = {mark(raw)}", f"{name} = {_show(raw)}", refs=_refs(raw)
+                )
+                text = _text(raw)
+                base, offset = ("", int(text) + 1) if text.isdigit() else (f"{mark(raw)}+", 1)
+            else:
+                value = f"{base}{offset}"
+                self.add(
+                    scope,
+                    item,
+                    f"{_string(item)} = auto {value}",
+                    f"{_string(item)} = {value if not base else 'previous + 1'}",
+                )
+                offset += 1
+
+
+def _string(node: Node | None) -> str:
+    """The text of a name or a string literal, without quotes."""
+    if node is not None and node.type == "string":
+        return "".join(_text(c) for c in node.named_children)
+    return _text(node)
+
+
+def _is_literal(node: Node | None) -> bool:
+    if node is None:
+        return False
+    if node.type == "template_string":
+        return not any(c.type == "template_substitution" for c in node.named_children)
+    if node.type in LITERALS:
+        return True
+    if node.type == "unary_expression":
+        return _is_literal(node.child_by_field_name("argument"))
+    if node.type in ("array", "object"):
+        return all(
+            _is_literal(_unwrap(c.child_by_field_name("value") if c.type == "pair" else c))
+            for c in _kids(node)
+        )
+    return False
+
+
+# Valid TypeScript that this grammar rejects. All of it is about types, which are
+# ignored anyway. Applied only after a failed parse; line numbers do not change.
+GRAMMAR_GAPS = (
+    (re.compile(r"\bexport type \*"), "export      *"),
+    (re.compile(r"(?<=[<,])(\s*)(?:in out|in|out)(?=\s+[A-Za-z_$])"), r"\1"),  # variance
+    (  # variance on its own line, possibly after a comment
+        re.compile(
+            r"^([ \t]*)(?:in out|in|out)(?=\s+[A-Za-z_$][\w$]*(?:\s+extends\b|\s*[=,>]))", re.M
+        ),
+        r"\1",
+    ),
+    (re.compile(r"^([ \t]+)(<)(?=\s*$|\s*[A-Z$_]\w*(?:\s+extends\b|\s*[,>=]))", re.M), r"\1;<"),
+)
+
+
+def _tree(source: str, tsx: bool):
+    parser = _TSX if tsx else _TS
+    clean = source.removeprefix("\ufeff").replace("\r\n", "\n").replace("\r", "\n")
+    tree = parser.parse(clean.encode("utf-8", "replace"))
+    if not tree.root_node.has_error:
+        return tree
+    for pattern, replacement in GRAMMAR_GAPS:
+        clean = pattern.sub(replacement, clean)
+        tree = parser.parse(clean.encode("utf-8", "replace"))
+        if not tree.root_node.has_error:
+            return tree
+    return None
+
+
+@functools.lru_cache(maxsize=4096)
+def parse(source: str, tsx: bool = False) -> Parsed | None:
+    """Parse TypeScript source; None if the grammar cannot read all of it."""
+    tree = _tree(source, tsx)
+    if tree is None:
+        return None
+    collector = _Collector()
+    try:
+        collector.statements(_kids(tree.root_node), MODULE)
+    except RecursionError:
+        return None
+    parsed = Parsed(collector.units, collector.scopes, collector.constants, collector.imports)
+    parsed.readable = {u.key: u.show for u in collector.units} | collector.readable
+    return parsed

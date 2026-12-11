@@ -13,11 +13,26 @@ from __future__ import annotations
 import ast
 import functools
 import hashlib
+import posixpath
 import warnings
 from dataclasses import asdict, dataclass, field
 from typing import cast
 
 MODULE = ""  # scope name for code that is not inside any function or class
+
+PYTHON = (".py", ".pyi")
+TYPESCRIPT = (".ts", ".tsx", ".mts", ".cts")
+
+
+def parse_file(path: str, source: str) -> Parsed | None:
+    """Facts for a file in a supported language, or None."""
+    if path.endswith(PYTHON):
+        return parse(source)
+    if path.endswith(TYPESCRIPT):
+        from . import typescript  # loaded only when a TypeScript file is involved
+
+        return typescript.parse(source, path.endswith(".tsx"))
+    return None
 
 
 def split_lines(source: str) -> list[str]:
@@ -259,6 +274,8 @@ def parse(source: str) -> Parsed | None:
 
 def import_target(tree, from_path: str, level: int, dotted: str) -> str | None:
     """The repository file behind `from <dotted> import ...`, if it is ours."""
+    if from_path.endswith(TYPESCRIPT):
+        return _typescript_target(tree, from_path, dotted)
     tail = dotted.split(".") if dotted else []
     if level:
         base = from_path.split("/")[:-1]
@@ -273,6 +290,19 @@ def import_target(tree, from_path: str, level: int, dotted: str) -> str | None:
     return None
 
 
+def _typescript_target(tree, from_path: str, specifier: str) -> str | None:
+    """The file behind `import ... from "./x"`. Package imports are not followed."""
+    if not specifier.startswith("."):
+        return None
+    base = posixpath.normpath(posixpath.join(posixpath.dirname(from_path), specifier))
+    if base.endswith((".js", ".jsx", ".mjs", ".cjs")):  # ESM-style TypeScript
+        base = base.rsplit(".", 1)[0]
+    candidates = [base] if base.endswith(TYPESCRIPT) else []
+    candidates += [f"{base}{suffix}" for suffix in TYPESCRIPT]
+    candidates += [posixpath.join(base, "index.ts"), posixpath.join(base, "index.tsx")]
+    return next((c for c in candidates if tree.read(c) is not None), None)
+
+
 def find_constant(tree, path: str, parsed: Parsed, name: str, hops: int = 3):
     """Where a constant is defined: (path, fact key), following imports."""
     if name in parsed.constants:
@@ -284,7 +314,7 @@ def find_constant(tree, path: str, parsed: Parsed, name: str, hops: int = 3):
     if target is None:
         return None
     source = tree.read(target)
-    other = None if source is None else parse(source)
+    other = None if source is None else parse_file(target, source)
     return None if other is None else find_constant(tree, target, other, original, hops - 1)
 
 
@@ -385,7 +415,7 @@ def capture(
     if not "".join(lines[start - 1 : end]).strip():
         raise ValueError(f"{path}:{start}-{end} is blank; cite the lines that hold the fact")
     anchor = Anchor(path, start, end, "\n".join(lines[start - 1 : end]), file_hash=digest(source))
-    parsed = parse(source) if path.endswith((".py", ".pyi")) else None
+    parsed = parse_file(path, source)
     if parsed is None:
         return anchor
     anchor.symbol = innermost_symbol(parsed, start, end)
@@ -412,9 +442,9 @@ def capture(
         if found and not (found[0] == path and (MODULE, found[1]) in anchor.facts):
             deps.add(found)
             if tree is not None and found[0] != path:
-                other = parse(tree.read(found[0]) or "")
+                other = parse_file(found[0], tree.read(found[0]) or "")
                 if other is not None:
-                    readable[found[1]] = other.readable[found[1]]
+                    readable[found[1]] = other.readable.get(found[1], found[1])
     anchor.deps = sorted(deps)
     used = {k for _, k in anchor.facts} | {k for _, k in anchor.deps}
     used |= {g.removeprefix("else of ") for _, _, guards in anchor.guards for g in guards}

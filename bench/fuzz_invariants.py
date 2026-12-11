@@ -25,8 +25,8 @@ class Shifted:
         source = self.tree.read(path)
         return f"# new comment\n\n{source}" if path == self.path else source
 
-    def python_files(self):
-        return self.tree.python_files()
+    def code_files(self, like):
+        return self.tree.code_files(like)
 
 
 def main(roots, per_repo=1500):
@@ -35,7 +35,7 @@ def main(roots, per_repo=1500):
     examples = []
     for root in roots:
         tree = WorkTree(root)
-        files = tree.python_files()
+        files = tree.code_files("x.py")
         for _ in range(per_repo):
             path = rng.choice(files)
             source = tree.read(path)

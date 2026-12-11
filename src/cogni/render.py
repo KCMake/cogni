@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 
 from .detectors import MOVED
-from .evidence import parse, split_lines
+from .evidence import parse_file, split_lines
 from .store import UNCITED, WIDE_CITATION, Checked, Memory
 from .worktree import WorkTree
 
@@ -42,7 +42,7 @@ def current_code(tree: WorkTree, path: str, symbol: str, near: int) -> str | Non
     source = tree.read(path)
     if source is None or not symbol:
         return None
-    parsed = parse(source)
+    parsed = parse_file(path, source)
     if parsed is None or symbol not in parsed.scopes:
         return None
     first, last = parsed.scopes[symbol]
@@ -65,7 +65,7 @@ def replacement(tree: WorkTree, anchor, path: str, scope: str, key: str) -> str 
         paths = [path if p == anchor.path else p for p, k in anchor.deps if k == key]
     for candidate in paths:
         source = tree.read(candidate)
-        parsed = None if source is None else parse(source)
+        parsed = None if source is None else parse_file(candidate, source)
         for unit in parsed.units if parsed else []:
             if unit.scope == scope and unit.key.startswith(label):
                 return unit.show

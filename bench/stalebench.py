@@ -89,6 +89,9 @@ class CommitTree:
         sha = self.files.get(path)
         return None if sha is None else self.repo.blob(sha)
 
+    def code_files(self, like: str) -> list[str]:
+        return self._library
+
     def python_files(self) -> list[str]:
         return self._library
 

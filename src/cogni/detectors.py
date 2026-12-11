@@ -17,9 +17,10 @@ from typing import Protocol
 
 from .evidence import (
     MODULE,
+    TYPESCRIPT,
     Anchor,
     digest,
-    parse,
+    parse_file,
     shape_of,
     split_lines,
     squash,
@@ -33,7 +34,9 @@ class Tree(Protocol):
 
     def read(self, path: str) -> str | None: ...
 
-    def python_files(self) -> Iterable[str]: ...
+    def code_files(self, like: str) -> Iterable[str]:
+        """Source files in the same language as the path `like`."""
+        ...
 
 
 VERIFIED, MOVED, CHANGED, MISSING = "verified", "moved", "changed", "missing"
@@ -64,9 +67,9 @@ def find_lines(source: str, cited: str, near: int = 1) -> tuple[int, int] | None
     return min(spans, key=lambda span: abs(span[0] - near), default=None)
 
 
-def _facts_in(source: str, anchor: Anchor):
+def _facts_in(path: str, source: str, anchor: Anchor):
     """Return (lost facts, line span of the found ones) for a candidate file."""
-    parsed = parse(source)
+    parsed = parse_file(path, source)
     if parsed is None:
         return tuple(anchor.facts), None
     wanted = set(anchor.facts)
@@ -88,11 +91,11 @@ def _facts_in(source: str, anchor: Anchor):
 MIN_RESEMBLANCE = 0.4
 
 
-def _resembles(source: str, anchor: Anchor) -> bool:
+def _resembles(path: str, source: str, anchor: Anchor) -> bool:
     """Guard against unrelated code that merely shares a name, like `Channel`."""
     if not anchor.shape:
         return True
-    parsed = parse(source)
+    parsed = parse_file(path, source)
     if parsed is None:
         return False
     found = shape_of(parsed, anchor.symbol.split(".")[0])
@@ -112,18 +115,19 @@ def _lost_deps(anchor: Anchor, tree: Tree, home: str) -> tuple:
     lost = []
     for path, key in anchor.deps:
         # A constant defined beside the cited code travels with it.
-        source = tree.read(home if path == anchor.path else path)
-        parsed = None if source is None else parse(source)
+        where = home if path == anchor.path else path
+        source = tree.read(where)
+        parsed = None if source is None else parse_file(where, source)
         name = key.split(" = ", 1)[0]
         if parsed is not None:
             if parsed.constants.get(name) != key:
                 lost.append((MODULE, key))
             continue
         homes = []
-        for other_path in tree.python_files():
+        for other_path in tree.code_files(path):
             other = tree.read(other_path)
             if other is not None and name in other:
-                found = parse(other)
+                found = parse_file(other_path, other)
                 if found is not None and found.constants.get(name) == key:
                     homes.append((other_path, None))
         if len(_prefer_same_name(path, homes)) != 1:
@@ -134,7 +138,7 @@ def _lost_deps(anchor: Anchor, tree: Tree, home: str) -> tuple:
 def _lost_guards(anchor: Anchor, tree: Tree, home: str) -> tuple:
     """Cited statements that now run under different conditions."""
     source = tree.read(home)
-    parsed = None if source is None else parse(source)
+    parsed = None if source is None else parse_file(home, source)
     if parsed is None:
         return ()
     have = {(u.scope, u.key, u.guards) for u in parsed.units}
@@ -186,33 +190,39 @@ def _check_facts(anchor: Anchor, tree: Tree, follow_moves: bool) -> Verdict:
     scopes = {scope for scope, _ in anchor.facts}
     lost, span = tuple(anchor.facts), None
     if source is not None:
-        lost, span = _facts_in(source, anchor)
+        lost, span = _facts_in(anchor.path, source, anchor)
         if not lost:
             return Verdict(VERIFIED, anchor.path, span)
 
     # Maybe the code was moved to another file. Only follow it if the whole
     # function or class is gone from here, and exactly one other file has it.
-    here = parse(source) if source is not None else None
+    here = parse_file(anchor.path, source) if source is not None else None
     if source is not None and here is None:  # the file no longer parses
+        # A broken Python file is a real change. An unreadable TypeScript file is
+        # more likely syntax the grammar does not know, so compare the text.
+        if anchor.path.endswith(TYPESCRIPT):
+            span = find_lines(source, anchor.text, anchor.start)
+            if span is not None:
+                return Verdict(VERIFIED, anchor.path, span)
         return Verdict(CHANGED, anchor.path, None, lost)
     gone = here is None or any(s != MODULE and s not in here.scopes for s in scopes)
     if follow_moves and (source is None or (gone and MODULE not in scopes)):
         # Cheap text filter before parsing every file in the repository.
         names = [s.rsplit(".", 1)[-1] for s in scopes if s]
         homes = []
-        for path in tree.python_files():
+        for path in tree.code_files(anchor.path):
             if path == anchor.path:
                 continue
             other = tree.read(path)
             if other is None or any(n not in other for n in names):
                 continue
-            other_lost, other_span = _facts_in(other, anchor)
+            other_lost, other_span = _facts_in(path, other, anchor)
             if not other_lost:
                 homes.append((path, other_span))
         # Two checks, both of which can only reject: one candidate, and it must
         # look like the original. When in doubt, ask for the code to be re-read.
         homes = _prefer_same_name(anchor.path, homes)
-        if len(homes) == 1 and _resembles(tree.read(homes[0][0]) or "", anchor):
+        if len(homes) == 1 and _resembles(homes[0][0], tree.read(homes[0][0]) or "", anchor):
             return Verdict(MOVED, homes[0][0], homes[0][1])
 
     if source is None or (gone and span is None):
@@ -256,7 +266,7 @@ def lines_search_moves(anchor: Anchor, tree: Tree) -> bool:
     if tree.read(anchor.path) is not None:
         return True
     homes = []
-    for path in tree.python_files():
+    for path in tree.code_files(anchor.path):
         other = tree.read(path)
         if other is not None and find_lines(other, anchor.text):
             homes.append((path, None))
@@ -267,7 +277,7 @@ def _symbol_hash(anchor: Anchor, tree: Tree, normalised: bool) -> bool:
     source = tree.read(anchor.path)
     if source is None:
         return True
-    parsed = parse(source)
+    parsed = parse_file(anchor.path, source)
     if parsed is None:
         return True
     if normalised:

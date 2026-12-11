@@ -125,7 +125,7 @@ from cogni.evidence import capture
 class One:
     def __init__(self, text): self.text = text
     def read(self, path): return self.text if path == "app.py" else None
-    def python_files(self): return ["app.py"]
+    def code_files(self, like): return ["app.py"]
 
 SHOWN = [("Hash the whole file", "file-hash"), ("Compare the same line numbers", "line-range"),
          ("Search for the cited text", "line-search"), ("Hash the function or class", "symbol-hash")]

@@ -14,8 +14,9 @@ class DictTree:
     def read(self, path):
         return self.files.get(path)
 
-    def python_files(self):
-        return sorted(p for p in self.files if p.endswith(".py"))
+    def code_files(self, like):
+        suffix = ".py" if like.endswith(".py") else (".ts", ".tsx")
+        return sorted(p for p in self.files if p.endswith(suffix))
 
 
 @pytest.fixture

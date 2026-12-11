@@ -19,7 +19,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from .detectors import CHANGED, MISSING, MOVED, VERIFIED, Verdict, check, find_lines
-from .evidence import Anchor, capture, param_name, parse
+from .evidence import Anchor, capture, param_name, parse_file
 from .worktree import WorkTree, find_secret
 
 UNCITED = "uncited"
@@ -65,7 +65,7 @@ def parse_citation(tree: WorkTree, citation: str) -> Anchor:
     if "::" in text:
         raw_path, symbol = text.split("::", 1)
         symbol = symbol.replace("::", ".")
-        match = re.fullmatch(r"([\w.]+)(?:\((\w+)\))?", symbol)
+        match = re.fullmatch(r"([\w.$#]+)(?:\(([\w$]+)\))?", symbol)
         if not match:
             raise CogniError(f"cannot read {citation!r}; try file.py::Class.method(param)")
         symbol, param = match.groups()
@@ -104,9 +104,9 @@ def parse_citation(tree: WorkTree, citation: str) -> Anchor:
 
 def _locate(path: str, source: str, symbol: str, param: str | None) -> tuple[str, int, int]:
     """(full name, first line, last line) of what `symbol` refers to."""
-    parsed = parse(source)
+    parsed = parse_file(path, source)
     if parsed is None:
-        raise CogniError(f"{path} is not valid Python, so cite line numbers instead")
+        raise CogniError(f"cannot read the structure of {path}, so cite line numbers instead")
     scope, _, name = symbol.rpartition(".")  # an assignment such as Class.attr
     assigned = [u for u in parsed.units if u.scope == scope and u.key.startswith(f"{name} = ")]
     if symbol not in parsed.scopes and not (assigned and param is None):

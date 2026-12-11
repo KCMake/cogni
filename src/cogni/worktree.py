@@ -13,6 +13,8 @@ import re
 import subprocess
 from pathlib import Path
 
+from .evidence import TYPESCRIPT
+
 MAX_BYTES = 1_000_000
 MAX_FILES = 20_000  # stop walking if pointed at something enormous
 SKIP_DIRS = {
@@ -77,7 +79,7 @@ def looks_secret(path: str) -> bool:
 class WorkTree:
     def __init__(self, root: Path):
         self.root = Path(root).resolve()
-        self._files: list[str] | None = None
+        self._files: dict[tuple[str, ...], list[str]] = {}
 
     def relative(self, path: str) -> str:
         """Normalise a user-supplied path to a repository-relative one."""
@@ -100,12 +102,13 @@ class WorkTree:
         except (UnsafePath, OSError):
             return None
 
-    def python_files(self) -> list[str]:
-        if self._files is None:
-            self._files = self._list_python()
-        return self._files
+    def code_files(self, like: str) -> list[str]:
+        suffixes = TYPESCRIPT if like.endswith(TYPESCRIPT) else (".py",)
+        if suffixes not in self._files:
+            self._files[suffixes] = self._list(suffixes)
+        return self._files[suffixes]
 
-    def _list_python(self) -> list[str]:
+    def _list(self, suffixes: tuple[str, ...]) -> list[str]:
         try:  # respects .gitignore when this is a git repository
             out = subprocess.run(
                 [
@@ -118,7 +121,7 @@ class WorkTree:
                     "--others",
                     "--exclude-standard",
                     "--",
-                    "*.py",
+                    *(f"*{suffix}" for suffix in suffixes),
                 ],
                 check=True,
                 capture_output=True,
@@ -133,7 +136,7 @@ class WorkTree:
                 found += [
                     Path(folder, f).relative_to(self.root).as_posix()
                     for f in files
-                    if f.endswith(".py")
+                    if f.endswith(suffixes)
                 ]
                 if len(found) > MAX_FILES:
                     break
