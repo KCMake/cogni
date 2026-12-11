@@ -45,7 +45,8 @@ def checked(item: Checked, tree: WorkTree) -> str:
         out.append("    when it was written:")
         out.append(clip(anchor.text))
         for scope, key in verdict.lost[:4]:
-            out.append(f"    no longer found{f' in {scope}' if scope else ''}: {key[:100]}")
+            place = f" in {scope}" if scope else ""
+            out.append(f"    no longer found{place}: {anchor.describe(key)[:100]}")
         code = current_code(tree, verdict.path, anchor.symbol)
         if code:
             out.append(f"    {anchor.symbol} now:")
@@ -61,7 +62,7 @@ def saved(memory: Memory) -> str:
         size = anchor.end - anchor.start + 1
         out.append(f"  watching {anchor.path}:{anchor.start}-{anchor.end}")
         for path, key in anchor.deps:
-            out.append(f"  also watching {key} in {path}")
+            out.append(f"  also watching {anchor.describe(key)} in {path}")
         if size > WIDE_CITATION:
             out.append(
                 f"  Tip: that is {size} lines. Any edit inside them marks this outdated. "

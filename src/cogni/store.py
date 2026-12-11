@@ -33,14 +33,18 @@ class CogniError(Exception):
 
 
 def now() -> str:
-    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
 
 
 def find_root(start: Path | None = None) -> Path:
-    """The repository to use: $COGNI_ROOT, else the nearest .cogni or .git."""
+    """The repository to use.
+
+    $COGNI_ROOT wins. Otherwise search upwards for .cogni or .git, starting from
+    $CLAUDE_PROJECT_DIR (set by Claude Code for MCP servers) or the current folder.
+    """
     if os.environ.get("COGNI_ROOT"):
         return Path(os.environ["COGNI_ROOT"]).resolve()
-    here = Path(start or os.getcwd()).resolve()
+    here = Path(start or os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()).resolve()
     for marker in (".cogni", ".git"):
         for folder in (here, *here.parents):
             if (folder / marker).exists() and folder != Path.home():

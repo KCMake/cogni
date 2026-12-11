@@ -109,3 +109,13 @@ def test_cli_check_fails_ci_when_outdated(repo, capsys):
     assert main(["check", "--json"]) == 1
     assert json.loads(capsys.readouterr().out)[0]["status"] == "changed"
     assert main(["add", "x", "-c", "nope"]) == 2
+
+
+def test_uses_the_project_folder_claude_code_provides(tmp_path, monkeypatch):
+    project, elsewhere = tmp_path / "project", tmp_path / "elsewhere"
+    (project / ".git").mkdir(parents=True)
+    elsewhere.mkdir()
+    monkeypatch.delenv("COGNI_ROOT", raising=False)
+    monkeypatch.setenv("CLAUDE_PROJECT_DIR", str(project))
+    monkeypatch.chdir(elsewhere)
+    assert Store().root == project.resolve()

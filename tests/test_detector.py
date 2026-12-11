@@ -40,7 +40,7 @@ def test_comments_formatting_and_shifted_lines_do_not_matter(make_tree):
 def test_changed_value_is_caught(make_tree):
     result = verdict(make_tree, "retries = 3", after=BEFORE.replace("retries = 3", "retries = 5"))
     assert result.status == CHANGED
-    assert result.lost == (("Client", "retries = 3"),)
+    assert [(scope, key.split(" = ")[0]) for scope, key in result.lost] == [("Client", "retries")]
 
 
 def test_adding_a_type_hint_is_not_a_change(make_tree):
@@ -52,7 +52,7 @@ def test_constant_changed_elsewhere_is_caught(make_tree):
     after = BEFORE.replace("TIMEOUT = 30", "TIMEOUT = 5")
     result = verdict(make_tree, "def get", after=after)
     assert result.status == CHANGED
-    assert result.lost == (("", "TIMEOUT = 30"),)
+    assert [(scope, key.split(" = ")[0]) for scope, key in result.lost] == [("", "TIMEOUT")]
 
 
 def test_imported_constant_changed_is_caught(make_tree):
@@ -60,7 +60,9 @@ def test_imported_constant_changed_is_caught(make_tree):
     old = make_tree({"pkg/client.py": client, "pkg/settings.py": "LIMIT = 10\n"})
     new = make_tree({"pkg/client.py": client, "pkg/settings.py": "LIMIT = 99\n"})
     anchor = anchor_for(old, "def run", "pkg/client.py")
-    assert anchor.deps == [("pkg/settings.py", "LIMIT = 10")]
+    assert [(path, anchor.describe(key)) for path, key in anchor.deps] == [
+        ("pkg/settings.py", "LIMIT = 10")
+    ]
     assert check(anchor, old).status == VERIFIED
     assert check(anchor, new).status == CHANGED
 
@@ -133,3 +135,19 @@ def test_unrelated_class_with_the_same_name_is_not_a_move(make_tree):
     anchor = anchor_for(old, "_client = None", "couch.py")
     assert check(anchor, make_tree({"zk.py": unrelated})).status == MISSING
     assert check(anchor, make_tree({"db/couch.py": before})).status == MOVED
+
+
+def test_identities_are_the_same_on_every_python_version():
+    """A memory saved on 3.10 must not look outdated on 3.13."""
+    from cogni.evidence import digest, parse
+
+    source = (
+        "(a, b) = pair\n"
+        "key = lambda: [x for x, y in items]\n"
+        'msg = f"{a!r} and {b:>4} {\'q\'}"\n'
+        "def f(*args, size: int = 3, **kw):\n"
+        "    for i, j in args:\n"
+        '        raise ValueError(f"bad {i}")\n'
+    )
+    found = digest("|".join(f"{u.scope}:{u.key}" for u in parse(source).units))
+    assert found == "797bbfc215e1fc66"

@@ -40,9 +40,10 @@ class Unit:
     scope: str  # dotted name, e.g. "Client.send"; "" for module level
     start: int
     end: int
-    key: str  # normalised source, independent of formatting and comments
+    key: str  # identity, independent of formatting, comments and Python version
     refs: tuple[str, ...] = ()  # CONSTANT_STYLE names this piece reads
     guards: tuple[str, ...] = ()  # `if` / `except` conditions it runs under
+    show: str = ""  # readable form, for messages only
 
 
 @dataclass
@@ -51,6 +52,7 @@ class Parsed:
     scopes: dict[str, tuple[int, int]]  # name -> (first line, last line)
     constants: dict[str, str] = field(default_factory=dict)  # NAME -> its fact key
     imports: dict[str, tuple[int, str, str]] = field(default_factory=dict)
+    readable: dict[str, str] = field(default_factory=dict)  # key -> readable form
 
     def keys(self, scope: str) -> set[str]:
         return {u.key for u in self.units if u.scope == scope}
@@ -66,6 +68,32 @@ def _is_docstring(node: ast.stmt) -> bool:
 
 def _src(node: ast.AST | None) -> str:
     return "" if node is None else ast.unparse(node)
+
+
+# Fields that carry no meaning here, or that only some Python versions produce.
+IGNORED_FIELDS = {"ctx", "kind", "type_comment"}
+
+
+def canonical(value) -> str:
+    """The structure of a piece of code, identical on every Python version.
+
+    `ast.unparse` is not: 3.10 and 3.12 print the same tuple or lambda differently.
+    """
+    if isinstance(value, ast.AST):
+        parts = []
+        for name in value._fields:
+            child = getattr(value, name, None)
+            if name not in IGNORED_FIELDS and child is not None and child != []:
+                parts.append(f"{name}={canonical(child)}")
+        return f"{type(value).__name__}({','.join(parts)})"
+    if isinstance(value, list):
+        return f"[{','.join(canonical(v) for v in value)}]"
+    return repr(value)
+
+
+def mark(*nodes) -> str:
+    """Short stable identifier for some syntax nodes."""
+    return "#" + digest("|".join(canonical(n) for n in nodes))
 
 
 def is_constant_name(name: str) -> bool:
@@ -110,9 +138,9 @@ class _Collector:
         self.body(statements, scope)
         self.guards = outer
 
-    def add(self, scope: str, node, key: str, end_node=None, refs=()) -> None:
+    def add(self, scope: str, node, key: str, show: str, end_node=None, refs=()) -> None:
         end = getattr(end_node or node, "end_lineno", None) or node.lineno
-        self.units.append(Unit(scope, node.lineno, end, key, refs, self.guards))
+        self.units.append(Unit(scope, node.lineno, end, key, refs, self.guards, show))
 
     def body(self, statements: list[ast.stmt], scope: str) -> None:
         for node in statements:
@@ -123,36 +151,54 @@ class _Collector:
             self.definition(node, scope)
         elif isinstance(node, (ast.If, ast.While)):
             word = "if" if isinstance(node, ast.If) else "while"
-            test = _src(node.test)
-            self.add(scope, node, f"{word} {test}", node.test, _refs(node.test))
-            self.guarded(f"{word} {test}", node.body, scope)
-            self.guarded(f"else of {word} {test}", node.orelse, scope)
+            key = f"{word} {mark(node.test)}"
+            show = f"{word} {_src(node.test)}"
+            self.add(scope, node, key, show, node.test, _refs(node.test))
+            self.guarded(key, node.body, scope)
+            self.guarded(f"else of {key}", node.orelse, scope)
         elif isinstance(node, (ast.For, ast.AsyncFor)):
-            key = f"for {_src(node.target)} in {_src(node.iter)}"
-            self.add(scope, node, key, node.iter, _refs(node.iter))
+            key = f"for {mark(node.target, node.iter)}"
+            show = f"for {_src(node.target)} in {_src(node.iter)}"
+            self.add(scope, node, key, show, node.iter, _refs(node.iter))
             self.body(node.body, scope)
             self.body(node.orelse, scope)
         elif isinstance(node, (ast.With, ast.AsyncWith)):
             for item in node.items:
-                self.add(scope, node, f"with {_src(item.context_expr)}", item.context_expr)
+                expr = item.context_expr
+                self.add(scope, node, f"with {mark(expr)}", f"with {_src(expr)}", expr)
             self.body(node.body, scope)
         elif isinstance(node, ast.Try) or type(node).__name__ == "TryStar":
             self.body(node.body, scope)
             for handler in node.handlers:
-                self.add(scope, handler, f"except {_src(handler.type)}", handler.type or handler)
-                self.guarded(f"except {_src(handler.type)}", handler.body, scope)
+                key = f"except {mark(handler.type)}"
+                show = f"except {_src(handler.type)}"
+                self.add(scope, handler, key, show, handler.type or handler)
+                self.guarded(key, handler.body, scope)
             self.body(node.orelse, scope)
             self.body(node.finalbody, scope)
         elif isinstance(node, ast.Match):
-            self.add(scope, node, f"match {_src(node.subject)}", node.subject)
+            subject = node.subject
+            self.add(scope, node, f"match {mark(subject)}", f"match {_src(subject)}", subject)
             for case in node.cases:
                 self.body(case.body, scope)
-        elif isinstance(node, ast.AnnAssign) and node.value is not None:
-            # Same rule as parameters: adding a type hint is not a change.
-            key = f"{_src(node.target)} = {_src(node.value)}"
-            self.add(scope, node, key, refs=_refs(node.value))
         elif not _is_docstring(node):
-            self.add(scope, node, _src(node), refs=_refs(node))
+            self.simple(node, scope)
+
+    def simple(self, node: ast.stmt, scope: str) -> None:
+        target = value = None
+        if isinstance(node, ast.Assign) and len(node.targets) == 1:
+            target, value = node.targets[0], node.value
+        elif isinstance(node, ast.AnnAssign):
+            # Same rule as parameters: adding a type hint is not a change.
+            target, value = node.target, node.value
+        if isinstance(target, ast.Name) and value is not None:
+            show = f"{target.id} = {_src(value)}"
+            self.add(scope, node, f"{target.id} = {mark(value)}", show, refs=_refs(value))
+        elif isinstance(node, ast.AnnAssign) and value is not None:
+            show = f"{_src(target)} = {_src(value)}"
+            self.add(scope, node, mark(target, value), show, refs=_refs(value))
+        else:
+            self.add(scope, node, mark(node), _src(node), refs=_refs(node))
 
     def definition(self, node, parent: str) -> None:
         name = f"{parent}.{node.name}" if parent else node.name
@@ -164,20 +210,21 @@ class _Collector:
         else:
             self.scopes[name] = (first, node.end_lineno)
         for deco in node.decorator_list:
-            self.add(name, deco, f"@{_src(deco)}")
+            self.add(name, deco, f"@{mark(deco)}", f"@{_src(deco)}")
         if isinstance(node, ast.ClassDef):
-            self.units.append(Unit(name, node.lineno, node.lineno, "class"))
+            self.units.append(Unit(name, node.lineno, node.lineno, "class", show="class"))
             for base in node.bases:
-                self.add(name, base, f"base {_src(base)}")
+                self.add(name, base, f"base {mark(base)}", f"base {_src(base)}")
         else:
-            self.units.append(Unit(name, node.lineno, node.lineno, "def"))
+            self.units.append(Unit(name, node.lineno, node.lineno, "def", show="def"))
             for kind, arg, default in _params(node):
                 # Type annotations are left out on purpose: typing clean-ups
                 # rarely change what a function does.
-                key = f"{kind} {arg.arg}"
+                key = show = f"{kind} {arg.arg}"
                 if default is not None:
-                    key += f"={_src(default)}"
-                self.add(name, arg, key, default or arg, _refs(default))
+                    key += f"={mark(default)}"
+                    show += f"={_src(default)}"
+                self.add(name, arg, key, show, default or arg, _refs(default))
         outer, self.guards = self.guards, ()  # conditions do not cross into a def
         self.body(node.body, name)
         self.guards = outer
@@ -195,6 +242,7 @@ def parse(source: str) -> Parsed | None:
     except (SyntaxError, ValueError, RecursionError):
         return None
     parsed = Parsed(collector.units, collector.scopes)
+    parsed.readable = {u.key: u.show for u in collector.units}
     for unit in collector.units:
         name = unit.key.split(" = ", 1)[0]
         if unit.scope == MODULE and " = " in unit.key and is_constant_name(name):
@@ -257,6 +305,10 @@ class Anchor:
     deps: list[tuple[str, str]] = field(default_factory=list)  # (path, key) elsewhere
     guards: list[tuple[str, str, list[str]]] = field(default_factory=list)
     shape: str = ""  # hashes of the enclosing code, used to recognise a move
+    readable: dict[str, str] = field(default_factory=dict)  # for messages only
+
+    def describe(self, key: str) -> str:
+        return self.readable.get(key, key)
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -334,6 +386,7 @@ def capture(path: str, source: str, start: int, end: int, tree=None) -> Anchor:
     anchor.guards = [(s, k, list(g)) for s, k, g in anchor.guards]
     if anchor.symbol:
         anchor.shape = " ".join(sorted(shape_of(parsed, anchor.symbol.split(".")[0]))[:300])
+    readable = dict(parsed.readable)
     deps = set()
     for name in {r for u in cited for r in u.refs}:
         if tree is not None:
@@ -342,7 +395,12 @@ def capture(path: str, source: str, start: int, end: int, tree=None) -> Anchor:
             found = (path, parsed.constants[name]) if name in parsed.constants else None
         if found and not (found[0] == path and (MODULE, found[1]) in anchor.facts):
             deps.add(found)
+            if tree is not None and found[0] != path:
+                readable[found[1]] = parse(tree.read(found[0])).readable[found[1]]
     anchor.deps = sorted(deps)
+    used = {k for _, k in anchor.facts} | {k for _, k in anchor.deps}
+    used |= {g.removeprefix("else of ") for _, _, guards in anchor.guards for g in guards}
+    anchor.readable = {k: readable[k] for k in sorted(used) if readable.get(k, k) != k}
     anchor.symbol_text_hash = digest(symbol_text(source, parsed, anchor.symbol) or "")
     anchor.symbol_ast_hash = digest(symbol_ast_form(parsed, anchor.symbol))
     return anchor

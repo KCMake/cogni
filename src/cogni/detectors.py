@@ -132,8 +132,12 @@ def _lost_guards(anchor: Anchor, tree: Tree, home: str) -> tuple:
     if parsed is None:
         return ()
     have = {(u.scope, u.key, u.guards) for u in parsed.units}
+    def condition(guard: str) -> str:
+        plain = guard.removeprefix("else of ")
+        return ("else of " if plain != guard else "") + anchor.describe(plain)
+
     return tuple(
-        (scope, f"{key}  (under: {' / '.join(guards)})")
+        (scope, f"{anchor.describe(key)}  (under: {' / '.join(map(condition, guards))})")
         for scope, key, guards in anchor.guards
         if (scope, key, tuple(guards)) not in have
     )
@@ -192,10 +196,12 @@ def _check_facts(anchor: Anchor, tree: Tree, follow_moves: bool) -> Verdict:
             if other is None or any(n not in other for n in names):
                 continue
             other_lost, other_span = _facts_in(other, anchor)
-            if not other_lost and _resembles(other, anchor):
+            if not other_lost:
                 homes.append((path, other_span))
+        # Two checks, both of which can only reject: one candidate, and it must
+        # look like the original. When in doubt, ask for the code to be re-read.
         homes = _prefer_same_name(anchor.path, homes)
-        if len(homes) == 1:
+        if len(homes) == 1 and _resembles(tree.read(homes[0][0]), anchor):
             return Verdict(MOVED, homes[0][0], homes[0][1])
 
     if source is None or (gone and span is None):
