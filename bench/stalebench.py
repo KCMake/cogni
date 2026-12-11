@@ -31,7 +31,8 @@ from cogni.detectors import DETECTORS  # noqa: E402
 from cogni.evidence import capture  # noqa: E402
 
 CITATION_STYLES = ("exact", "padded", "whole-symbol")
-EXCLUDED_PARTS = {"tests", "test", "docs", "examples", "benchmarks", "scripts"}
+# "testsuite" (werkzeug, flask, jinja) and "t" (kombu) are test folders too.
+EXCLUDED_PARTS = {"tests", "test", "testsuite", "t", "docs", "examples", "benchmarks", "scripts"}
 
 
 def split_like_editor(source: str) -> list[str]:

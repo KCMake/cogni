@@ -27,10 +27,23 @@ function unwrap(node) {
   return node;
 }
 
+function isTypeWrapper(node) {
+  return (
+    ts.isAsExpression(node) ||
+    ts.isNonNullExpression(node) ||
+    ts.isTypeAssertionExpression(node) ||
+    Boolean(ts.isSatisfiesExpression && ts.isSatisfiesExpression(node))
+  );
+}
+
 // The tokens of a piece of code: no comments, layout, quote style or trailing commas.
 function norm(node) {
   const out = [];
   const visit = (n) => {
+    // `x as T`, `x satisfies T`, `x!` and brackets around those are the same value.
+    // Other brackets stay: they can change what an expression means.
+    if (isTypeWrapper(n)) return visit(n.expression);
+    if (ts.isParenthesizedExpression(n) && isTypeWrapper(n.expression)) return visit(n.expression);
     if (n.kind >= ts.SyntaxKind.FirstJSDocNode && n.kind <= ts.SyntaxKind.LastJSDocNode) return;
     if (ts.isStringLiteral(n)) return out.push(JSON.stringify(n.text));
     const kids = n.getChildren(sf);

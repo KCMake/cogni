@@ -27,7 +27,8 @@ GENERATED_DIRS = {"dist", "deno_dist", "deno", "build", "lib-dist"}
 EXCLUDED_DIRS = (
     sb.EXCLUDED_PARTS
     | GENERATED_DIRS
-    | {"__tests__", "__mocks__", "www", "e2e", "fixtures", "playground", "bench"}
+    | {"__tests__", "__mocks__", "__testfixtures__", "www", "e2e", "fixtures", "playground"}
+    | {"bench", "integration", "sample"}
 )
 EXCLUDED_ENDINGS = (
     ".d.ts",
@@ -67,7 +68,9 @@ class Compiler:
 
 def is_library(path: str) -> bool:
     parts = Path(path).parts
-    return not (EXCLUDED_DIRS & set(parts[:-1])) and not path.endswith(EXCLUDED_ENDINGS)
+    if EXCLUDED_DIRS & set(parts[:-1]) or path.endswith(EXCLUDED_ENDINGS):
+        return False
+    return not any(p.startswith("template-") for p in parts[:-1])  # project starters
 
 
 class CommitTree(sb.CommitTree):
