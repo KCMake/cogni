@@ -95,7 +95,9 @@ class CommitTree:
 
 def is_library(path: str) -> bool:
     parts = Path(path).parts
-    return not (EXCLUDED_PARTS & set(parts[:-1])) and not parts[-1].startswith(("test_", "conftest"))
+    return not (EXCLUDED_PARTS & set(parts[:-1])) and not parts[-1].startswith(
+        ("test_", "conftest")
+    )
 
 
 # ------------------------------------------------------------------ claims ---
@@ -211,7 +213,9 @@ def facts_of(node, kind: str) -> set:
                 out.add((ast.unparse(exc),))
         return out
     if kind == "calls" and isinstance(node, DEFS[:2]):
-        return {(call_name(n),) for c in children(node) if not isinstance(c, DEFS) for n in own_calls(c)}
+        return {
+            (call_name(n),) for c in children(node) if not isinstance(c, DEFS) for n in own_calls(c)
+        }
     return set()
 
 
@@ -234,7 +238,9 @@ def source_file(tree, from_path: str, level: int, dotted: str) -> str | None:
 
 def same_module(paths: list[str], original: str) -> list[str]:
     """Narrow candidates to the same module under another root (pkg/ -> src/pkg/)."""
-    exact = [p for p in paths if f"/{p}".endswith(f"/{original}") or f"/{original}".endswith(f"/{p}")]
+    exact = [
+        p for p in paths if f"/{p}".endswith(f"/{original}") or f"/{original}".endswith(f"/{p}")
+    ]
     return exact if len(exact) == 1 else paths
 
 
@@ -289,8 +295,14 @@ def generate(tree: CommitTree) -> list[dict]:
 
     def add(kind, path, qual, fact, node):
         claims.append(
-            {"kind": kind, "path": path, "qual": qual, "fact": fact,
-             "start": node.lineno, "end": node.end_lineno}
+            {
+                "kind": kind,
+                "path": path,
+                "qual": qual,
+                "fact": fact,
+                "start": node.lineno,
+                "end": node.end_lineno,
+            }
         )
 
     for path in tree.python_files():
@@ -319,10 +331,16 @@ def generate(tree: CommitTree) -> list[dict]:
                         # Cites only the `raise` line; the claim includes the condition.
                         for inner in c.body:
                             if isinstance(inner, ast.Raise) and inner.exc is not None:
-                                exc = (inner.exc.func if isinstance(inner.exc, ast.Call)
-                                       else inner.exc)
-                                add("raises-when", path, qual,
-                                    (ast.unparse(exc), ast.unparse(c.test)), inner)
+                                exc = (
+                                    inner.exc.func if isinstance(inner.exc, ast.Call) else inner.exc
+                                )
+                                add(
+                                    "raises-when",
+                                    path,
+                                    qual,
+                                    (ast.unparse(exc), ast.unparse(c.test)),
+                                    inner,
+                                )
                     elif isinstance(c, (ast.Assign, ast.Expr, ast.Return, ast.AnnAssign)):
                         for call in own_calls(c):
                             name = call_name(call)
@@ -334,16 +352,27 @@ def generate(tree: CommitTree) -> list[dict]:
                 for c in children(node):
                     if isinstance(c, (ast.Assign, ast.AnnAssign)) and c.value is not None:
                         target = c.targets[0] if isinstance(c, ast.Assign) else c.target
-                        if (isinstance(target, ast.Name) and is_literal(c.value)
-                                and constants.get(target.id) == ast.unparse(c.value)):
+                        if (
+                            isinstance(target, ast.Name)
+                            and is_literal(c.value)
+                            and constants.get(target.id) == ast.unparse(c.value)
+                        ):
                             add("constant", path, qual, (target.id, ast.unparse(c.value)), c)
                 if isinstance(node, ast.ClassDef):
                     for base in node.bases:
                         add("base", path, qual, (ast.unparse(base),), base)
                     for c in children(node):
                         if isinstance(c, DEFS[:2]) and not c.name.startswith("__"):
-                            claims.append({"kind": "method", "path": path, "qual": qual,
-                                           "fact": (c.name,), "start": c.lineno, "end": c.lineno})
+                            claims.append(
+                                {
+                                    "kind": "method",
+                                    "path": path,
+                                    "qual": qual,
+                                    "fact": (c.name,),
+                                    "start": c.lineno,
+                                    "end": c.lineno,
+                                }
+                            )
     return claims
 
 
@@ -386,8 +415,11 @@ class Truth:
         if not nodes:
             return None
         if claim["kind"] == "indirect-default":
-            return any(tuple(claim["fact"]) in effective_defaults(self.tree, path, n)
-                       for n in nodes if isinstance(n, DEFS[:2]))
+            return any(
+                tuple(claim["fact"]) in effective_defaults(self.tree, path, n)
+                for n in nodes
+                if isinstance(n, DEFS[:2])
+            )
         if claim["kind"] == "raises-when":
             return any(tuple(claim["fact"]) in guarded_raises(n) for n in nodes)
         return any(tuple(claim["fact"]) in facts_of(n, claim["kind"]) for n in nodes)
@@ -405,8 +437,11 @@ class Truth:
         if claim["qual"]:
             homes = sorted(set(self.index().get(claim["qual"], [])))
         else:  # module constant whose file is gone: look for the same name
-            homes = [p for p in self.tree.python_files()
-                     if self.tree.read(claim["path"]) is None and self.holds_at(claim, p)]
+            homes = [
+                p
+                for p in self.tree.python_files()
+                if self.tree.read(claim["path"]) is None and self.holds_at(claim, p)
+            ]
         homes = same_module(homes, claim["path"])
         moved = len(homes) == 1 and bool(self.holds_at(claim, homes[0]))
         return moved, False
@@ -442,7 +477,9 @@ def run_repo(path: Path, bases: int, horizons: list[int], per_kind: int, seed: i
         for i, claim in enumerate(claims):
             source = old.read(claim["path"])
             for style in CITATION_STYLES:
-                anchors[i, style] = capture(claim["path"], source, *cite(claim, source, style), tree=old)
+                anchors[i, style] = capture(
+                    claim["path"], source, *cite(claim, source, style), tree=old
+                )
         for horizon in horizons:
             if start + horizon >= len(history):
                 continue
@@ -452,12 +489,18 @@ def run_repo(path: Path, bases: int, horizons: list[int], per_kind: int, seed: i
                 true_moved, true_strict = truth(claim)
                 for style in CITATION_STYLES:
                     anchor = anchors[i, style]
-                    rows.append({
-                        "repo": path.name, "base": history[start][:10], "horizon": horizon,
-                        "kind": claim["kind"], "style": style,
-                        "true": true_moved, "true_strict": true_strict,
-                        "flag": {n: d(anchor, new) for n, d in DETECTORS.items()},
-                    })
+                    rows.append(
+                        {
+                            "repo": path.name,
+                            "base": history[start][:10],
+                            "horizon": horizon,
+                            "kind": claim["kind"],
+                            "style": style,
+                            "true": true_moved,
+                            "true_strict": true_strict,
+                            "flag": {n: d(anchor, new) for n, d in DETECTORS.items()},
+                        }
+                    )
     return rows
 
 
@@ -473,18 +516,28 @@ def score(rows: list[dict], name: str, truth_key: str = "true") -> dict:
     false_alarm = fp / (fp + tn) if fp + tn else float("nan")
     precision = tp / (tp + fp) if tp + fp else float("nan")
     f1 = 2 * tp / (2 * tp + fp + fn) if tp else 0.0
-    return {"caught": recall, "false_alarm": false_alarm, "precision": precision, "f1": f1,
-            "balanced_accuracy": (recall + 1 - false_alarm) / 2,
-            "n": len(rows), "stale": tp + fn}
+    return {
+        "caught": recall,
+        "false_alarm": false_alarm,
+        "precision": precision,
+        "f1": f1,
+        "balanced_accuracy": (recall + 1 - false_alarm) / 2,
+        "n": len(rows),
+        "stale": tp + fn,
+    }
 
 
 def table(rows: list[dict], truth_key: str = "true") -> str:
-    out = ["| Detector | Outdated memories caught | False alarms on true memories | Precision | F1 |",
-           "|---|---|---|---|---|"]
+    out = [
+        "| Detector | Outdated memories caught | False alarms on true memories | Precision | F1 |",
+        "|---|---|---|---|---|",
+    ]
     for name in DETECTORS:
         s = score(rows, name, truth_key)
         precision = "n/a" if s["precision"] != s["precision"] else f"{s['precision']:.1%}"
-        out.append(f"| {name} | {s['caught']:.1%} | {s['false_alarm']:.1%} | {precision} | {s['f1']:.2f} |")
+        out.append(
+            f"| {name} | {s['caught']:.1%} | {s['false_alarm']:.1%} | {precision} | {s['f1']:.2f} |"
+        )
     return "\n".join(out)
 
 
@@ -520,10 +573,17 @@ def main() -> None:
 
     if args.out:
         summary = {
-            "config": {"bases": args.bases, "horizons": args.horizons,
-                       "per_kind": args.per_kind, "seed": args.seed, "heads": heads},
-            "scores": {style: {n: score([r for r in rows if r["style"] == style], n)
-                               for n in DETECTORS} for style in CITATION_STYLES},
+            "config": {
+                "bases": args.bases,
+                "horizons": args.horizons,
+                "per_kind": args.per_kind,
+                "seed": args.seed,
+                "heads": heads,
+            },
+            "scores": {
+                style: {n: score([r for r in rows if r["style"] == style], n) for n in DETECTORS}
+                for style in CITATION_STYLES
+            },
         }
         args.out.parent.mkdir(parents=True, exist_ok=True)
         args.out.write_text(json.dumps(summary, indent=2) + "\n")

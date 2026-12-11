@@ -32,7 +32,9 @@ def test_untouched_code_is_verified(make_tree):
 
 def test_comments_formatting_and_shifted_lines_do_not_matter(make_tree):
     after = BEFORE.replace("retries = 3", "# a new comment\n        retries   =   3  # why")
-    result = verdict(make_tree, "retries = 3", after="import os\n" + __import__("textwrap").dedent(after))
+    result = verdict(
+        make_tree, "retries = 3", after="import os\n" + __import__("textwrap").dedent(after)
+    )
     assert result.status == VERIFIED
     assert result.lines != (4, 4)  # the new position is reported
 
@@ -44,7 +46,9 @@ def test_changed_value_is_caught(make_tree):
 
 
 def test_adding_a_type_hint_is_not_a_change(make_tree):
-    after = BEFORE.replace("retries = 3", "retries: int = 3").replace("url, timeout=TIMEOUT", "url: str, timeout=TIMEOUT")
+    after = BEFORE.replace("retries = 3", "retries: int = 3").replace(
+        "url, timeout=TIMEOUT", "url: str, timeout=TIMEOUT"
+    )
     assert verdict(make_tree, "retries = 3", after=after).status == VERIFIED
 
 
@@ -93,7 +97,9 @@ def test_deleting_one_of_two_identical_lines_is_caught(make_tree):
 def test_non_python_files_fall_back_to_text_search(make_tree):
     old = make_tree({"app.toml": "[server]\nport = 8000\n"})
     anchor = capture("app.toml", old.read("app.toml"), 2, 2)
-    assert check(anchor, make_tree({"app.toml": "# x\n[server]\nport   = 8000\n"})).status == VERIFIED
+    assert (
+        check(anchor, make_tree({"app.toml": "# x\n[server]\nport   = 8000\n"})).status == VERIFIED
+    )
     assert check(anchor, make_tree({"app.toml": "[server]\nport = 9000\n"})).status == CHANGED
     assert check(anchor, make_tree({})).status == MISSING
 
@@ -144,7 +150,7 @@ def test_identities_are_the_same_on_every_python_version():
     source = (
         "(a, b) = pair\n"
         "key = lambda: [x for x, y in items]\n"
-        'msg = f"{a!r} and {b:>4} {\'q\'}"\n'
+        "msg = f\"{a!r} and {b:>4} {'q'}\"\n"
         "def f(*args, size: int = 3, **kw):\n"
         "    for i, j in args:\n"
         '        raise ValueError(f"bad {i}")\n'

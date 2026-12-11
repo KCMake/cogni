@@ -8,7 +8,7 @@ from pathlib import Path
 from . import render
 from .store import Store
 
-BEFORE = '''DEFAULT_TIMEOUT = 30
+BEFORE = """DEFAULT_TIMEOUT = 30
 
 
 class Client:
@@ -16,7 +16,7 @@ class Client:
 
     def get(self, url, timeout=DEFAULT_TIMEOUT):
         return send(url, timeout)
-'''
+"""
 
 # Someone reformats, adds comments and type hints, and changes one constant.
 AFTER = '''"""HTTP client."""

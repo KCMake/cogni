@@ -91,7 +91,7 @@ def parse_citation(tree: WorkTree, citation: str) -> Anchor:
             "Cite the few lines that prove the fact, for example one method or assignment."
         )
     try:
-        only = (symbol, param) if param else None
+        only = (symbol, param) if symbol and param else None
         anchor = capture(path, source, start, end, tree=tree, only=only)
     except ValueError as error:
         raise CogniError(str(error)) from None
@@ -155,14 +155,25 @@ class Memory:
     history: list[dict] = field(default_factory=list)
 
     def to_dict(self) -> dict:
-        return {"id": self.id, "text": self.text, "created": self.created,
-                "updated": self.updated, "anchors": [a.to_dict() for a in self.anchors],
-                "history": self.history}
+        return {
+            "id": self.id,
+            "text": self.text,
+            "created": self.created,
+            "updated": self.updated,
+            "anchors": [a.to_dict() for a in self.anchors],
+            "history": self.history,
+        }
 
     @classmethod
-    def from_dict(cls, data: dict) -> "Memory":
-        return cls(data["id"], data["text"], [Anchor.from_dict(a) for a in data.get("anchors", [])],
-                   data.get("created", ""), data.get("updated", ""), data.get("history", []))
+    def from_dict(cls, data: dict) -> Memory:
+        return cls(
+            data["id"],
+            data["text"],
+            [Anchor.from_dict(a) for a in data.get("anchors", [])],
+            data.get("created", ""),
+            data.get("updated", ""),
+            data.get("history", []),
+        )
 
 
 @dataclass
@@ -299,7 +310,9 @@ class Store:
         text = self._clean(text)
         for existing in self.all():  # agents often re-learn the same thing
             same_text = " ".join(existing.text.lower().split()) == " ".join(text.lower().split())
-            if same_text and list(map(_evidence, existing.anchors)) == list(map(_evidence, anchors)):
+            if same_text and list(map(_evidence, existing.anchors)) == list(
+                map(_evidence, anchors)
+            ):
                 return existing
         memory = Memory(secrets.token_hex(4), text, anchors)
         self._save(memory)
@@ -313,8 +326,13 @@ class Store:
             anchors = self._reanchor(memory, tree)
         else:
             anchors = [parse_citation(tree, c) for c in citations]
-        memory.history.append({"text": memory.text, "replaced": now(),
-                               "cited": [f"{a.path}:{a.start}-{a.end}" for a in memory.anchors]})
+        memory.history.append(
+            {
+                "text": memory.text,
+                "replaced": now(),
+                "cited": [f"{a.path}:{a.start}-{a.end}" for a in memory.anchors],
+            }
+        )
         memory.text, memory.anchors, memory.updated = self._clean(text), anchors, now()
         self._save(memory)
         return memory
@@ -332,6 +350,8 @@ class Store:
                     "so give new citations (for example file.py::name)"
                 )
             source = tree.read(verdict.path)
+            if source is None:
+                raise CogniError(f"cannot read {verdict.path}")
             # Prefer the exact cited text: with repeated statements, the span of
             # the matching facts can be wider than what was originally cited.
             lines = find_lines(source, old.text, old.start) or verdict.lines

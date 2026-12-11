@@ -19,8 +19,13 @@ def parser() -> argparse.ArgumentParser:
 
     add = commands.add_parser("add", help="save a fact")
     add.add_argument("text")
-    add.add_argument("-c", "--cite", action="append", default=[],
-                     help="file.py:10-12, file.py::name or file.py::func(param); repeatable")
+    add.add_argument(
+        "-c",
+        "--cite",
+        action="append",
+        default=[],
+        help="file.py:10-12, file.py::name or file.py::func(param); repeatable",
+    )
 
     recall = commands.add_parser("recall", help="search memories and check them")
     recall.add_argument("query", nargs="*")
@@ -49,8 +54,12 @@ def run_check(store: Store, as_json: bool) -> int:
     for name in damaged:  # a silent skip would let CI pass with memories missing
         print(f"cogni: cannot read .cogni/memories/{name}", file=sys.stderr)
     if as_json:
-        print(json.dumps([{"id": r.memory.id, "status": r.status, "text": r.memory.text}
-                          for r in results], indent=2))
+        print(
+            json.dumps(
+                [{"id": r.memory.id, "status": r.status, "text": r.memory.text} for r in results],
+                indent=2,
+            )
+        )
     else:
         tree = store.tree()
         for item in outdated:

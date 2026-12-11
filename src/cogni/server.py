@@ -12,7 +12,7 @@ from .store import CogniError, Store
 try:  # MCP SDK 2.x
     from mcp.server.mcpserver import MCPServer as Server
 except ImportError:  # MCP SDK 1.x
-    from mcp.server.fastmcp import FastMCP as Server
+    from mcp.server.fastmcp import FastMCP as Server  # type: ignore
 
 INSTRUCTIONS = """Cogni is long-term memory for this repository that checks itself against the code.
 - Before working in an unfamiliar area, call recall with a few keywords.

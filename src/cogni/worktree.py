@@ -15,11 +15,40 @@ from pathlib import Path
 
 MAX_BYTES = 1_000_000
 MAX_FILES = 20_000  # stop walking if pointed at something enormous
-SKIP_DIRS = {".git", ".cogni", "node_modules", ".venv", "venv", "__pycache__", "site-packages",
-             "build", "dist", ".tox", ".mypy_cache"}
-SECRET_PATTERNS = (".env", ".env.*", "*.pem", "*.key", "*.p12", "*.pfx", "id_rsa*", "id_ed25519*",
-                   "*credentials*.json", "*secret*.json", "*secrets*.y*ml", ".netrc", ".npmrc",
-                   ".pypirc", "credentials", "*.keystore", "*.jks", "*.tfvars", "*.tfstate")
+SKIP_DIRS = {
+    ".git",
+    ".cogni",
+    "node_modules",
+    ".venv",
+    "venv",
+    "__pycache__",
+    "site-packages",
+    "build",
+    "dist",
+    ".tox",
+    ".mypy_cache",
+}
+SECRET_PATTERNS = (
+    ".env",
+    ".env.*",
+    "*.pem",
+    "*.key",
+    "*.p12",
+    "*.pfx",
+    "id_rsa*",
+    "id_ed25519*",
+    "*credentials*.json",
+    "*secret*.json",
+    "*secrets*.y*ml",
+    ".netrc",
+    ".npmrc",
+    ".pypirc",
+    "credentials",
+    "*.keystore",
+    "*.jks",
+    "*.tfvars",
+    "*.tfstate",
+)
 
 # Well-known token shapes. This catches the obvious cases, not every secret.
 SECRET_VALUES = (
@@ -79,17 +108,33 @@ class WorkTree:
     def _list_python(self) -> list[str]:
         try:  # respects .gitignore when this is a git repository
             out = subprocess.run(
-                ["git", "-C", str(self.root), "ls-files", "-z", "--cached", "--others",
-                 "--exclude-standard", "--", "*.py"],
-                check=True, capture_output=True, timeout=30, stdin=subprocess.DEVNULL,
+                [
+                    "git",
+                    "-C",
+                    str(self.root),
+                    "ls-files",
+                    "-z",
+                    "--cached",
+                    "--others",
+                    "--exclude-standard",
+                    "--",
+                    "*.py",
+                ],
+                check=True,
+                capture_output=True,
+                timeout=30,
+                stdin=subprocess.DEVNULL,
             ).stdout.decode("utf-8", "replace")
             return sorted(p for p in out.split("\0") if p and not SKIP_DIRS & set(p.split("/")))
         except (OSError, subprocess.SubprocessError):
             found = []
             for folder, dirs, files in os.walk(self.root):
                 dirs[:] = [d for d in dirs if d not in SKIP_DIRS]
-                found += [Path(folder, f).relative_to(self.root).as_posix()
-                          for f in files if f.endswith(".py")]
+                found += [
+                    Path(folder, f).relative_to(self.root).as_posix()
+                    for f in files
+                    if f.endswith(".py")
+                ]
                 if len(found) > MAX_FILES:
                     break
             return sorted(found)

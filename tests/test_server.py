@@ -20,21 +20,25 @@ def test_agent_session_over_stdio(tmp_path):
     )
 
     async def session_run():
-        async with stdio_client(params) as (read, write):
-            async with ClientSession(read, write) as session:
-                await session.initialize()
+        async with (
+            stdio_client(params) as (read, write),
+            ClientSession(read, write) as session,
+        ):
+            await session.initialize()
 
-                async def call(name, **arguments):
-                    result = await session.call_tool(name, arguments)
-                    return result.content[0].text
+            async def call(name, **arguments):
+                result = await session.call_tool(name, arguments)
+                return result.content[0].text
 
-                tools = {t.name for t in (await session.list_tools()).tools}
-                assert tools == {"recall", "remember", "update_memory", "forget"}
-                saved = await call("remember", text="server port is 8000", citations=["app.py::PORT"])
-                assert "watching app.py:1-1" in saved
-                assert "VERIFIED" in await call("recall", query="port")
-                (tmp_path / "app.py").write_text("PORT = 9000\n")
-                assert "OUTDATED" in await call("recall", query="port")
-                assert (await call("remember", text="x", citations=["/etc/passwd:1"])).startswith("Error")
+            tools = {t.name for t in (await session.list_tools()).tools}
+            assert tools == {"recall", "remember", "update_memory", "forget"}
+            saved = await call("remember", text="server port is 8000", citations=["app.py::PORT"])
+            assert "watching app.py:1-1" in saved
+            assert "VERIFIED" in await call("recall", query="port")
+            (tmp_path / "app.py").write_text("PORT = 9000\n")
+            assert "OUTDATED" in await call("recall", query="port")
+            assert (await call("remember", text="x", citations=["/etc/passwd:1"])).startswith(
+                "Error"
+            )
 
     asyncio.run(asyncio.wait_for(session_run(), 60))

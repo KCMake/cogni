@@ -5,7 +5,9 @@ import pytest
 from cogni.cli import main
 from cogni.store import CogniError, Store, tokenize
 
-CODE = "MAX = 5\n\nclass Pool:\n    size = 10\n\n    def take(self, wait=True):\n        return wait\n"
+CODE = (
+    "MAX = 5\n\nclass Pool:\n    size = 10\n\n    def take(self, wait=True):\n        return wait\n"
+)
 
 
 @pytest.fixture
@@ -29,22 +31,33 @@ def test_remember_recall_and_detect_change(repo):
     assert store.recall("connections")[0].status == "changed"
 
 
-@pytest.mark.parametrize("citation,lines", [
-    ("pool.py:1", (1, 1)),
-    ("pool.py:3-4", (3, 4)),
-    ("pool.py::Pool", (3, 7)),
-    ("pool.py::Pool.take", (6, 7)),
-    ("pool.py::Pool.take(wait)", (6, 6)),
-    ("pool.py::MAX", (1, 1)),
-])
+@pytest.mark.parametrize(
+    "citation,lines",
+    [
+        ("pool.py:1", (1, 1)),
+        ("pool.py:3-4", (3, 4)),
+        ("pool.py::Pool", (3, 7)),
+        ("pool.py::Pool.take", (6, 7)),
+        ("pool.py::Pool.take(wait)", (6, 6)),
+        ("pool.py::MAX", (1, 1)),
+    ],
+)
 def test_citation_forms(repo, citation, lines):
     anchor = Store().remember("x", [citation]).anchors[0]
     assert (anchor.start, anchor.end) == lines
 
 
-@pytest.mark.parametrize("citation", [
-    "pool.py", "pool.py:0", "pool.py:99", "pool.py::Nope", "pool.py::Pool.take(nope)", "missing.py:1",
-])
+@pytest.mark.parametrize(
+    "citation",
+    [
+        "pool.py",
+        "pool.py:0",
+        "pool.py:99",
+        "pool.py::Nope",
+        "pool.py::Pool.take(nope)",
+        "missing.py:1",
+    ],
+)
 def test_bad_citations_explain_themselves(repo, citation):
     with pytest.raises(CogniError):
         Store().remember("x", [citation])
@@ -193,21 +206,36 @@ def test_resaving_under_a_changed_condition_gives_a_fresh_memory(repo):
 
 @pytest.mark.parametrize(
     "citation",
-    ["src/c.py::Client.get", "src/c.py::get", "src/c.py::Client::get", "src\\c.py::Client.get",
-     "src/c.py:2-3", "src/c.py#L2-L3", "src/c.py::get(timeout)"],
+    [
+        "src/c.py::Client.get",
+        "src/c.py::get",
+        "src/c.py::Client::get",
+        "src\\c.py::Client.get",
+        "src/c.py:2-3",
+        "src/c.py#L2-L3",
+        "src/c.py::get(timeout)",
+    ],
 )
 def test_common_citation_styles(repo, citation):
     (repo / "src").mkdir()
-    (repo / "src" / "c.py").write_text("class Client:\n    def get(self, timeout=3):\n        pass\n")
+    (repo / "src" / "c.py").write_text(
+        "class Client:\n    def get(self, timeout=3):\n        pass\n"
+    )
     memory = Store().remember("a fact", [citation])
     assert memory.anchors[0].path == "src/c.py" and memory.anchors[0].start == 2
 
 
 def test_citation_mistakes_say_what_to_do(repo):
-    (repo / "c.py").write_text("class A:\n    def go(self):\n        pass\nclass B:\n    def go(self):\n        pass\n")
+    (repo / "c.py").write_text(
+        "class A:\n    def go(self):\n        pass\nclass B:\n    def go(self):\n        pass\n"
+    )
     store = Store()
-    for citation, hint in [("c.py", "which lines"), ("c.py::go", "A.go, B.go"),
-                           ("c.py::stop", "functions and classes"), ("c.py::stop(x)", "functions and classes")]:
+    for citation, hint in [
+        ("c.py", "which lines"),
+        ("c.py::go", "A.go, B.go"),
+        ("c.py::stop", "functions and classes"),
+        ("c.py::stop(x)", "functions and classes"),
+    ]:
         with pytest.raises(CogniError, match=hint):
             store.remember("a fact", [citation])
 

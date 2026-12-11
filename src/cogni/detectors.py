@@ -11,8 +11,9 @@ approaches so they can be compared on equal terms.
 from __future__ import annotations
 
 from collections import Counter
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
-from typing import Callable, Iterable, Protocol
+from typing import Protocol
 
 from .evidence import (
     MODULE,
@@ -54,7 +55,7 @@ class Verdict:
 def find_lines(source: str, cited: str, near: int = 1) -> tuple[int, int] | None:
     """Locate the cited block, ignoring whitespace; the copy closest to `near`."""
     want = squash(cited).split("\n")
-    have = [(i + 1, " ".join(l.split())) for i, l in enumerate(split_lines(source)) if l.strip()]
+    have = [(i + 1, " ".join(s.split())) for i, s in enumerate(split_lines(source)) if s.strip()]
     spans = [
         (have[i][0], have[i + len(want) - 1][0])
         for i in range(len(have) - len(want) + 1)
@@ -91,7 +92,10 @@ def _resembles(source: str, anchor: Anchor) -> bool:
     """Guard against unrelated code that merely shares a name, like `Channel`."""
     if not anchor.shape:
         return True
-    found = shape_of(parse(source), anchor.symbol.split(".")[0])
+    parsed = parse(source)
+    if parsed is None:
+        return False
+    found = shape_of(parsed, anchor.symbol.split(".")[0])
     original = set(anchor.shape.split())
     return len(found & original) / len(original) >= MIN_RESEMBLANCE
 
@@ -134,6 +138,7 @@ def _lost_guards(anchor: Anchor, tree: Tree, home: str) -> tuple:
     if parsed is None:
         return ()
     have = {(u.scope, u.key, u.guards) for u in parsed.units}
+
     def condition(guard: str) -> str:
         plain = guard.removeprefix("else of ")
         return ("else of " if plain != guard else "") + anchor.describe(plain)
@@ -207,7 +212,7 @@ def _check_facts(anchor: Anchor, tree: Tree, follow_moves: bool) -> Verdict:
         # Two checks, both of which can only reject: one candidate, and it must
         # look like the original. When in doubt, ask for the code to be re-read.
         homes = _prefer_same_name(anchor.path, homes)
-        if len(homes) == 1 and _resembles(tree.read(homes[0][0]), anchor):
+        if len(homes) == 1 and _resembles(tree.read(homes[0][0]) or "", anchor):
             return Verdict(MOVED, homes[0][0], homes[0][1])
 
     if source is None or (gone and span is None):

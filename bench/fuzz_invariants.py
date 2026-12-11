@@ -4,6 +4,7 @@
 1. A memory is never outdated the moment it is saved.
 2. Adding a comment line and a blank line at the top of a file changes nothing.
 """
+
 import random
 import sys
 from collections import Counter
@@ -54,7 +55,8 @@ def main(roots, per_repo=1500):
                     failures[name] += 1
                     if len(examples) < 8:
                         examples.append((name, Path(root).name, path, start, end, anchor.text[:80]))
-    print(f"{total} citations tested, {skipped} rejected as empty, failures: {dict(failures) or 'none'}")
+    outcome = dict(failures) or "none"
+    print(f"{total} citations tested, {skipped} rejected as empty, failures: {outcome}")
     for example in examples:
         print("  ", example)
     return 1 if failures else 0

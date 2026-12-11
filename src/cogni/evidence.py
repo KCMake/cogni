@@ -15,6 +15,7 @@ import functools
 import hashlib
 import warnings
 from dataclasses import asdict, dataclass, field
+from typing import cast
 
 MODULE = ""  # scope name for code that is not inside any function or class
 
@@ -168,6 +169,7 @@ class _Collector:
                 self.add(scope, node, f"with {mark(expr)}", f"with {_src(expr)}", expr)
             self.body(node.body, scope)
         elif isinstance(node, ast.Try) or type(node).__name__ == "TryStar":
+            node = cast(ast.Try, node)  # TryStar (3.11+) has the same fields
             self.body(node.body, scope)
             for handler in node.handlers:
                 key = f"except {mark(handler.type)}"
@@ -279,7 +281,9 @@ def find_constant(tree, path: str, parsed: Parsed, name: str, hops: int = 3):
         return None
     level, dotted, original = parsed.imports[name]
     target = import_target(tree, path, level, dotted)
-    source = None if target is None else tree.read(target)
+    if target is None:
+        return None
+    source = tree.read(target)
     other = None if source is None else parse(source)
     return None if other is None else find_constant(tree, target, other, original, hops - 1)
 
@@ -314,7 +318,7 @@ class Anchor:
         return asdict(self)
 
     @classmethod
-    def from_dict(cls, data: dict) -> "Anchor":
+    def from_dict(cls, data: dict) -> Anchor:
         # Ignore fields added by newer versions instead of dropping the memory.
         data = {k: v for k, v in data.items() if k in cls.__dataclass_fields__}
         data["facts"] = [tuple(f) for f in data.get("facts", [])]
@@ -391,15 +395,11 @@ def capture(
     # A fact that occurs twice in a scope is recorded twice, so that deleting one
     # copy is noticed even though the other still exists.
     wanted = {(u.scope, u.key) for u in cited}
-    anchor.facts = sorted(
-        (u.scope, u.key) for u in parsed.units if (u.scope, u.key) in wanted
-    )
+    anchor.facts = sorted((u.scope, u.key) for u in parsed.units if (u.scope, u.key) in wanted)
     # Remember the conditions around cited statements, unless the condition itself
     # was cited (then it is already a fact).
-    anchor.guards = sorted(
-        {(u.scope, u.key, u.guards) for u in cited if u.guards}
-    )
-    anchor.guards = [(s, k, list(g)) for s, k, g in anchor.guards]
+    guarded = sorted({(u.scope, u.key, u.guards) for u in cited if u.guards})
+    anchor.guards = [(s, k, list(g)) for s, k, g in guarded]
     if anchor.symbol:
         anchor.shape = " ".join(sorted(shape_of(parsed, anchor.symbol.split(".")[0]))[:300])
     readable = dict(parsed.readable)
@@ -412,7 +412,9 @@ def capture(
         if found and not (found[0] == path and (MODULE, found[1]) in anchor.facts):
             deps.add(found)
             if tree is not None and found[0] != path:
-                readable[found[1]] = parse(tree.read(found[0])).readable[found[1]]
+                other = parse(tree.read(found[0]) or "")
+                if other is not None:
+                    readable[found[1]] = other.readable[found[1]]
     anchor.deps = sorted(deps)
     used = {k for _, k in anchor.facts} | {k for _, k in anchor.deps}
     used |= {g.removeprefix("else of ") for _, _, guards in anchor.guards for g in guards}
