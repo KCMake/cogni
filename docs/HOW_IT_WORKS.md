@@ -45,22 +45,16 @@ callbacks (a change inside one should not flag the call around it) and timing (a
 3. It records an **anchor**:
    - the fact: `retries = 3`, inside `Client`
    - what it runs under: conditions, loops, `with` blocks, `finally`
-   - the `UPPER_CASE` constants it reads, including those in the surrounding
-     conditions. It follows `from x import NAME`, `from x import *`, `module.X`,
-     `self.X` (also through base classes) and TypeScript re-exports, but not every
-     path (the
-     [known gaps](BENCHMARK.md#known-wrong-answers-in-the-detector))
+   - every `UPPER_CASE` constant it reads (also through imports, `self.X` and
+     `module.X`), including constants used by the surrounding conditions
    - a fingerprint of the enclosing class, to recognise it if it moves
 4. The anchor is saved as JSON in `.cogni/memories/<id>.json`.
 5. Later, `recall("retries")` finds the memory by keyword, re-parses the current
    code and labels it VERIFIED, OUTDATED or UNCHECKED.
 
-The conditions that enclose the cited code must stay the same. A `with`, loop or
-`finally` may be added around it, but removing one flags the memory. A `raise`
-that becomes catchable by a surrounding `try` flags it too. Checks that come
-*before* the cited code without enclosing it, such as `if not admin: raise`, do
-not make a memory outdated, because the cited code itself is as it was. If one is
-removed, changed or added, Cogni answers "verified with a caution" and names it.
+Conditions must stay exactly the same. A `with`, loop or `finally` may be added
+around cited code, but removing one flags the memory. A `raise` that becomes
+catchable by a surrounding `try` flags it too.
 
 ## Where each piece lives
 

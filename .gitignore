@@ -6,3 +6,4 @@ dist/
 .venv/
 *.rows.jsonl
 .pytest_cache/
+PROGRESS.md
