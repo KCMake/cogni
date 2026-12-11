@@ -110,7 +110,11 @@ def module(source: str) -> ast.Module | None:
         try:
             with warnings.catch_warnings():
                 warnings.simplefilter("ignore", SyntaxWarning)
-                _trees[source] = ast.parse(source)
+                tree = ast.parse(source)
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Constant):
+                    node.kind = None  # u'x' and 'x' are the same value
+            _trees[source] = tree
         except (SyntaxError, ValueError):
             _trees[source] = None
     return _trees[source]
@@ -172,7 +176,8 @@ def call_name(node: ast.Call) -> str:
 def own_calls(statement):
     """Calls made by a statement itself, not by blocks nested inside it."""
     for child in ast.iter_child_nodes(statement):
-        if isinstance(child, ast.expr):
+        # Not only expressions: `with f() as x` holds its call in a `withitem`.
+        if not isinstance(child, (ast.stmt, ast.excepthandler, ast.match_case)):
             yield from (n for n in ast.walk(child) if isinstance(n, ast.Call))
 
 
@@ -225,6 +230,12 @@ def source_file(tree, from_path: str, level: int, dotted: str) -> str | None:
             if tree.read(candidate) is not None:
                 return candidate
     return None
+
+
+def same_module(paths: list[str], original: str) -> list[str]:
+    """Narrow candidates to the same module under another root (pkg/ -> src/pkg/)."""
+    exact = [p for p in paths if f"/{p}".endswith(f"/{original}") or f"/{original}".endswith(f"/{p}")]
+    return exact if len(exact) == 1 else paths
 
 
 def named_value(tree, path: str, name: str, hops: int = 3) -> str | None:
@@ -396,6 +407,7 @@ class Truth:
         else:  # module constant whose file is gone: look for the same name
             homes = [p for p in self.tree.python_files()
                      if self.tree.read(claim["path"]) is None and self.holds_at(claim, p)]
+        homes = same_module(homes, claim["path"])
         moved = len(homes) == 1 and bool(self.holds_at(claim, homes[0]))
         return moved, False
 

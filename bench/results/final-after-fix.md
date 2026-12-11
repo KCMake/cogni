@@ -1,54 +1,54 @@
 
-### exact citations (20241 checks, 1803 outdated)
+### exact citations (20241 checks, 1799 outdated)
 
 | Detector | Outdated memories caught | False alarms on true memories | Precision | F1 |
 |---|---|---|---|---|
 | never-check | 0.0% | 0.0% | n/a | 0.00 |
-| file-deleted | 53.6% | 2.8% | 65.5% | 0.59 |
-| file-hash | 100.0% | 72.6% | 11.9% | 0.21 |
-| line-range | 99.6% | 56.2% | 14.8% | 0.26 |
-| line-search | 96.5% | 9.4% | 50.2% | 0.66 |
-| line-search+moves | 94.0% | 7.6% | 54.6% | 0.69 |
-| symbol-hash | 99.8% | 33.3% | 22.7% | 0.37 |
-| symbol-ast-hash | 99.7% | 26.9% | 26.6% | 0.42 |
-| cogni-no-moves | 100.0% | 6.7% | 59.3% | 0.74 |
-| cogni-no-deps | 96.2% | 2.5% | 78.9% | 0.87 |
-| cogni-no-guards | 95.7% | 1.7% | 84.7% | 0.90 |
-| cogni | 97.0% | 2.5% | 78.8% | 0.87 |
+| file-deleted | 53.5% | 2.8% | 65.2% | 0.59 |
+| file-hash | 100.0% | 72.6% | 11.8% | 0.21 |
+| line-range | 99.6% | 56.2% | 14.7% | 0.26 |
+| line-search | 96.5% | 9.4% | 50.1% | 0.66 |
+| line-search+moves | 94.0% | 7.7% | 54.5% | 0.69 |
+| symbol-hash | 99.8% | 33.3% | 22.6% | 0.37 |
+| symbol-ast-hash | 99.7% | 27.0% | 26.5% | 0.42 |
+| cogni-no-moves | 100.0% | 6.7% | 59.2% | 0.74 |
+| cogni-no-deps | 96.4% | 2.5% | 78.9% | 0.87 |
+| cogni-no-guards | 95.9% | 1.7% | 84.7% | 0.90 |
+| cogni | 97.2% | 2.5% | 78.8% | 0.87 |
 
-### padded citations (20241 checks, 1803 outdated)
+### padded citations (20241 checks, 1799 outdated)
 
 | Detector | Outdated memories caught | False alarms on true memories | Precision | F1 |
 |---|---|---|---|---|
 | never-check | 0.0% | 0.0% | n/a | 0.00 |
-| file-deleted | 53.6% | 2.8% | 65.5% | 0.59 |
-| file-hash | 100.0% | 72.6% | 11.9% | 0.21 |
+| file-deleted | 53.5% | 2.8% | 65.2% | 0.59 |
+| file-hash | 100.0% | 72.6% | 11.8% | 0.21 |
 | line-range | 99.7% | 57.4% | 14.5% | 0.25 |
-| line-search | 99.3% | 19.0% | 33.8% | 0.50 |
-| line-search+moves | 98.4% | 17.9% | 35.0% | 0.52 |
-| symbol-hash | 99.9% | 54.6% | 15.2% | 0.26 |
+| line-search | 99.3% | 19.1% | 33.7% | 0.50 |
+| line-search+moves | 98.4% | 17.9% | 34.9% | 0.52 |
+| symbol-hash | 99.9% | 54.6% | 15.1% | 0.26 |
 | symbol-ast-hash | 99.9% | 47.7% | 17.0% | 0.29 |
-| cogni-no-moves | 100.0% | 12.7% | 43.6% | 0.61 |
-| cogni-no-deps | 97.6% | 9.1% | 51.3% | 0.67 |
-| cogni-no-guards | 97.9% | 8.6% | 52.7% | 0.69 |
-| cogni | 98.2% | 9.4% | 50.6% | 0.67 |
+| cogni-no-moves | 100.0% | 12.7% | 43.5% | 0.61 |
+| cogni-no-deps | 97.7% | 9.1% | 51.2% | 0.67 |
+| cogni-no-guards | 98.1% | 8.6% | 52.6% | 0.69 |
+| cogni | 98.3% | 9.4% | 50.5% | 0.67 |
 
-### whole-symbol citations (20241 checks, 1803 outdated)
+### whole-symbol citations (20241 checks, 1799 outdated)
 
 | Detector | Outdated memories caught | False alarms on true memories | Precision | F1 |
 |---|---|---|---|---|
 | never-check | 0.0% | 0.0% | n/a | 0.00 |
-| file-deleted | 53.6% | 2.8% | 65.5% | 0.59 |
-| file-hash | 100.0% | 72.6% | 11.9% | 0.21 |
+| file-deleted | 53.5% | 2.8% | 65.2% | 0.59 |
+| file-hash | 100.0% | 72.6% | 11.8% | 0.21 |
 | line-range | 99.8% | 59.9% | 14.0% | 0.25 |
-| line-search | 99.8% | 34.7% | 22.0% | 0.36 |
-| line-search+moves | 99.6% | 33.8% | 22.4% | 0.37 |
+| line-search | 99.8% | 34.7% | 21.9% | 0.36 |
+| line-search+moves | 99.6% | 33.8% | 22.3% | 0.36 |
 | symbol-hash | 99.8% | 38.3% | 20.3% | 0.34 |
 | symbol-ast-hash | 99.7% | 31.8% | 23.4% | 0.38 |
-| cogni-no-moves | 100.0% | 27.7% | 26.1% | 0.41 |
-| cogni-no-deps | 99.3% | 25.1% | 27.9% | 0.44 |
-| cogni-no-guards | 99.7% | 24.9% | 28.1% | 0.44 |
-| cogni | 99.7% | 25.6% | 27.6% | 0.43 |
+| cogni-no-moves | 100.0% | 27.7% | 26.0% | 0.41 |
+| cogni-no-deps | 99.4% | 25.1% | 27.8% | 0.43 |
+| cogni-no-guards | 99.8% | 24.9% | 28.1% | 0.44 |
+| cogni | 99.8% | 25.6% | 27.6% | 0.43 |
 
 ### indirect-default claims only (159 checks, 33 outdated)
 

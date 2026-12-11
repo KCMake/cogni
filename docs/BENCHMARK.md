@@ -12,8 +12,9 @@ model, tell whether the memory is still true?
    excluded) and sample up to 25 of each kind.
 3. Move forward 25, 100 and 400 first-parent commits.
 4. **Ground truth:** parse the later snapshot and test whether the claim still
-   holds. If the file is gone, git's rename detection is used, then a unique
-   definition of the same name.
+   holds. If the file is gone, git's rename detection is used, then the same
+   module under another root (`pkg/` to `src/pkg/`), then a unique definition of
+   the same name.
 5. **Detectors** receive only the citation recorded at step 2, never the claim.
 
 The ground-truth code in `bench/stalebench.py` does not import Cogni's parser, so
@@ -60,30 +61,48 @@ than it is.
 | Second | flask, httpx, rich, urllib3, starlette, attrs, marshmallow | first held-out test; a later design change (condition tracking) means it is no longer unseen |
 | Final | werkzeug, tqdm, uvicorn, kombu, loguru, poetry-core | not run until the method was frozen |
 
-The frozen version scored **97.0% caught, 2.5% false alarms** on its first run of
-the final set (`bench/results/final-frozen.md`, run at commit `0114369`).
-Two fixes came afterwards: a false "moved" match found while reading the misses,
-and version-independent comparison. The current version scores the same on that
-set (`bench/results/final-after-fix.md`), but only the frozen run is a clean test.
+The method was frozen at commit `0114369` and then run once on the final set,
+scoring 97.0% caught and 2.5% false alarms (`bench/results/final-frozen.md`).
+
+### Bugs found in the answer key
+
+Reading disagreements on the **development** projects later showed three cases
+where the benchmark itself was wrong:
+
+1. `u''` and `''` counted as different values, so dropping Python 2 prefixes
+   "falsified" true facts.
+2. A call in a `with` header (`with open(p) as f:`) was not seen as a call.
+3. Code moved into `src/` and heavily edited, with a namesake elsewhere, was
+   given up as lost.
+
+All three are fixed and tested (`tests/test_stalebench.py`). The detector was not
+changed for this. The frozen detector, regraded with the corrected key, scores
+**97.2% caught, 2.5% false alarms** (`bench/results/final-frozen-regraded.md`).
+The current detector, which has two later fixes (a false "moved" match found
+while reading final-set misses, and version-independent comparison), scores the
+same (`bench/results/final-after-fix.md`).
+
+The audit read a sample of disagreements, not all of them, so other errors in the
+key may remain.
 
 ## Results, final set, current version
 
-Exact citations, 20,241 checks, 1,803 outdated:
+Exact citations, 20,241 checks, 1,799 outdated:
 
 | Detector | Caught | False alarms | Precision |
 |---|---|---|---|
 | never-check | 0.0% | 0.0% | n/a |
-| file-deleted | 53.6% | 2.8% | 65.5% |
-| file-hash | 100.0% | 72.6% | 11.9% |
-| line-range | 99.6% | 56.2% | 14.8% |
-| line-search | 96.5% | 9.4% | 50.2% |
-| line-search+moves | 94.0% | 7.6% | 54.6% |
-| symbol-hash | 99.8% | 33.3% | 22.7% |
-| symbol-ast-hash | 99.7% | 26.9% | 26.6% |
-| cogni-no-moves | 100.0% | 6.7% | 59.3% |
-| cogni-no-deps | 96.2% | 2.5% | 78.9% |
-| cogni-no-guards | 95.7% | 1.7% | 84.7% |
-| **cogni** | **97.0%** | **2.5%** | **78.8%** |
+| file-deleted | 53.5% | 2.8% | 65.2% |
+| file-hash | 100.0% | 72.6% | 11.8% |
+| line-range | 99.6% | 56.2% | 14.7% |
+| line-search | 96.5% | 9.4% | 50.1% |
+| line-search+moves | 94.0% | 7.7% | 54.5% |
+| symbol-hash | 99.8% | 33.3% | 22.6% |
+| symbol-ast-hash | 99.7% | 27.0% | 26.5% |
+| cogni-no-moves | 100.0% | 6.7% | 59.2% |
+| cogni-no-deps | 96.4% | 2.5% | 78.9% |
+| cogni-no-guards | 95.9% | 1.7% | 84.7% |
+| **cogni** | **97.2%** | **2.5%** | **78.8%** |
 
 By citation width (Cogni): exact 2.5%, padded by three lines 9.4%, whole function
 or class 25.6% false alarms.
@@ -97,13 +116,12 @@ By project:
 | poetry-core | 640 | 100.0% | 1.5% | 2.7% |
 | tqdm | 377 | 90.5% | 6.2% | 29.9% |
 | uvicorn | 131 | 100.0% | 3.0% | 10.5% |
-| werkzeug | 422 | 99.1% | 2.4% | 15.4% |
+| werkzeug | 418 | 100.0% | 2.4% | 15.5% |
 
 ## The trade-offs, stated plainly
 
 - **Following moved code costs catches.** Without it, Cogni caught 100% but raised
-  6.7% false alarms instead of 2.5%. Some of those "misses" are places where the
-  ground truth is strict about two definitions sharing a name.
+  6.7% false alarms instead of 2.5%.
 - **Condition tracking costs a little noise** (1.7% to 2.5%) and lifts the catch
   rate on `raises-when` claims from 90% to 100%.
 - **Plain text search is a respectable baseline:** 96.5% caught. Cogni's advantage

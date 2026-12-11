@@ -68,9 +68,9 @@ memories it would flag.
 
 ![False alarm rate by method](docs/false-alarms.svg)
 
-On six projects that were not used to design the method (20,241 checks, 1,803 of
-them outdated), Cogni caught **97.0%** of outdated memories (95% interval
-94.1 to 99.3%) while wrongly flagging **2.5%** of true ones (1.9 to 3.2%).
+On six projects that were not used to design the method (20,241 checks, 1,799 of
+them outdated), Cogni caught **97.2%** of outdated memories (95% interval
+94.3 to 99.4%) while wrongly flagging **2.5%** of true ones (1.9 to 3.2%).
 
 Three things that came out of it:
 
