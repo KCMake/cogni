@@ -61,14 +61,25 @@ def _unwrap(node: Node | None) -> Node | None:
     return node
 
 
-def _canonical(node: Node, keep_types: bool, out: list[str]) -> None:
+def _is_callback_body(node: Node) -> bool:
+    return (
+        node.type == "statement_block"
+        and node.parent is not None
+        and node.parent.type in FUNCTION_VALUES | {"method_definition"}
+    )
+
+
+def _canonical(node: Node, keep_types: bool, out: list[str], elide: bool = False) -> None:
+    if elide and _is_callback_body(node):
+        out.append("{...}")  # its statements are separate facts
+        return
     kind = node.type
     if kind == "comment" or (kind in NOISE and not keep_types):
         return
     if kind in WRAPPERS and not keep_types:
         inner = _unwrap(node)
         if inner is not None and inner != node:
-            _canonical(inner, keep_types, out)
+            _canonical(inner, keep_types, out, elide)
             return
     if kind == "string":  # 'a' and "a" are the same value
         out.append("str:" + "".join(_text(c) for c in node.named_children))
@@ -82,30 +93,43 @@ def _canonical(node: Node, keep_types: bool, out: list[str]) -> None:
         return
     out.append(kind + "(")
     for child in node.children:
-        _canonical(child, keep_types, out)
+        _canonical(child, keep_types, out, elide)
     out.append(")")
 
 
-def mark(*nodes: Node | None, keep_types: bool = False) -> str:
+def mark(*nodes: Node | None, keep_types: bool = False, elide: bool = False) -> str:
     out: list[str] = []
     for node in nodes:
         if node is not None:
-            _canonical(node, keep_types, out)
+            _canonical(node, keep_types, out, elide)
         out.append("|")
     return "#" + digest(" ".join(out))
 
 
-def _refs(*nodes: Node | None) -> tuple[str, ...]:
+def _refs(*nodes: Node | None, elide: bool = False) -> tuple[str, ...]:
     """Names that are read. Only module constants among them end up mattering."""
     names: set[str] = set()
     stack = [n for n in nodes if n is not None]
     while stack:
         node = stack.pop()
+        if elide and _is_callback_body(node):
+            continue
         if node.type in ("identifier", "shorthand_property_identifier"):
             names.add(_text(node))
         elif node.type not in NOISE:
             stack.extend(node.named_children)
     return tuple(sorted(names))
+
+
+def _callback_bodies(node: Node) -> list[Node]:
+    found, stack = [], [node]
+    while stack:
+        current = stack.pop()
+        if _is_callback_body(current):
+            found.append(current)
+        else:
+            stack.extend(current.named_children)
+    return sorted(found, key=lambda n: n.start_byte)
 
 
 class _Collector:
@@ -144,6 +168,14 @@ class _Collector:
     def header(self, scope: str, node: Node, key: str) -> None:
         row = node.start_point.row + 1
         self.units.append(Unit(scope, row, row, key, show=key))
+
+    def plain(self, scope: str, node: Node, value: Node, prefix: str = "", show: str = "") -> None:
+        """An ordinary statement. Callbacks written inside it are read separately,
+        so a change in one does not alter the statement around it."""
+        key = prefix + mark(value, elide=True)
+        self.add(scope, node, key, show or _show(node), refs=_refs(value, elide=True))
+        for body in _callback_bodies(value):
+            self.statements(_kids(body), scope)
 
     def isolated(self, statements: list[Node], scope: str) -> None:
         outer, self.guards = self.guards, ()  # conditions do not cross into a function
@@ -238,7 +270,7 @@ class _Collector:
                     return
                 if _kids(node)[0].type == "string":  # "use strict" and friends
                     return
-            self.add(scope, node, mark(node), _show(node), refs=_refs(node))
+            self.plain(scope, node, node)
 
     def export(self, node: Node, scope: str, decorators: list[Node]) -> None:
         decorators += [c for c in node.named_children if c.type == "decorator"]
@@ -254,7 +286,7 @@ class _Collector:
             elif inner is not None and inner.type == "class":
                 self.klass(scope, "default", inner, node, decorators)
             else:
-                self.add(scope, node, f"default = {mark(value)}", _show(node), refs=_refs(value))
+                self.plain(scope, node, value, "default = ")
             return
         source = node.child_by_field_name("source")
         for clause in _kids(node):
@@ -358,11 +390,16 @@ class _Collector:
                 self.constants[name] = key
             if value is not None and value.type == "object" and _kids(value):
                 # `const config = { ... }` is a scope, so one property can be cited.
+                # Citing all of it also watches for properties being added.
+                first, last = statement.start_point.row + 1, statement.end_point.row + 1
+                self.units.append(
+                    Unit(scope, first, last, key, _refs(raw), self.guards, show, whole=True)
+                )
                 inner = self.scope(scope, name, statement)
                 self.header(inner, node, "object")
                 self.properties(value, inner)
             else:
-                self.add(scope, node, key, show, refs=_refs(raw))
+                self.plain(scope, node, raw, f"{name} = ", show)
 
     def properties(self, node: Node, scope: str) -> None:
         for item in _kids(node):
@@ -427,13 +464,7 @@ class _Collector:
             self.isolated(_kids(body), scope)
         else:  # expression-bodied arrow: `=> value` is a return
             saved, self.guards = self.guards, ()
-            self.add(
-                scope,
-                body,
-                f"return {mark(_unwrap(body))}",
-                f"return {_show(body)}",
-                refs=_refs(body),
-            )
+            self.plain(scope, body, _unwrap(body) or body, "return ", f"return {_show(body)}")
             self.guards = saved
 
     def parameter(self, scope: str, node: Node) -> None:

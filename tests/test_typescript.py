@@ -168,3 +168,45 @@ def test_outdated_output_shows_the_new_value(tmp_path, monkeypatch):
     (tmp_path / "config.ts").write_text(CONFIG.replace("= 30", "= 5"))
     shown = render.checked(store.verify_all()[0], store.tree())
     assert "OUTDATED" in shown and "it is now: DEFAULT_TIMEOUT = 5" in shown
+
+
+def test_a_whole_object_citation_notices_additions(make_tree):
+    old = "export const CODES = {\n  missing: 404,\n  broken: 500,\n};\n"
+    new = old.replace("broken: 500,", "broken: 500,\n  teapot: 418,")
+    before = make_tree({"a.ts": old})
+    everything = capture("a.ts", old, 1, 4, tree=before)
+    one_line = capture("a.ts", old, 2, 2, tree=before)
+    after = make_tree({"a.ts": new})
+    assert check(everything, after).status == "changed"
+    assert check(one_line, after).status == "verified"
+
+
+HANDLER = """
+export function setup(app) {
+  app.get('/users', async (c) => {
+    const page = 1;
+    if (!c.user) {
+      throw new Error('login first');
+    }
+    return c.json(page);
+  });
+}
+"""
+
+
+@pytest.mark.parametrize(
+    "old, new, expected",
+    [
+        ("const page = 1", "const page = 2", "verified"),  # elsewhere in the callback
+        ("return c.json(page)", "return c.text(page)", "verified"),
+        ("'/users'", "'/people'", "changed"),  # the call it sits in
+        ("!c.user", "!c.admin", "changed"),
+        ("'login first'", "'sign in'", "changed"),
+    ],
+)
+def test_a_line_inside_a_callback_ignores_its_neighbours(make_tree, old, new, expected):
+    before = make_tree({"a.ts": HANDLER})
+    source = before.read("a.ts")
+    row = line_of(source, "throw new")
+    anchor = capture("a.ts", source, row, row, tree=before)
+    assert check(anchor, make_tree({"a.ts": source.replace(old, new)})).status == expected

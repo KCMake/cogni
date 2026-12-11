@@ -34,6 +34,10 @@ CITATION_STYLES = ("exact", "padded", "whole-symbol")
 EXCLUDED_PARTS = {"tests", "test", "docs", "examples", "benchmarks", "scripts"}
 
 
+def split_like_editor(source: str) -> list[str]:
+    return source.replace("\r\n", "\n").replace("\r", "\n").removesuffix("\n").split("\n")
+
+
 # --------------------------------------------------------------------- git ---
 
 
@@ -544,24 +548,7 @@ def table(rows: list[dict], truth_key: str = "true") -> str:
     return "\n".join(out)
 
 
-def main() -> None:
-    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("repos", nargs="+", type=Path, help="paths to local git clones")
-    ap.add_argument("--bases", type=int, default=8)
-    ap.add_argument("--horizons", type=int, nargs="+", default=[25, 100, 400])
-    ap.add_argument("--per-kind", type=int, default=25)
-    ap.add_argument("--seed", type=int, default=0)
-    ap.add_argument("--out", type=Path, help="write raw rows and scores as JSON")
-    args = ap.parse_args()
-
-    rows, heads = [], {}
-    for path in args.repos:
-        started = time.time()
-        got = run_repo(path, args.bases, args.horizons, args.per_kind, args.seed)
-        heads[path.name] = Repo(path).git("rev-parse", "HEAD").strip()
-        print(f"{path.name}: {len(got)} rows in {time.time() - started:.0f}s", file=sys.stderr)
-        rows += got
-
+def report(rows: list[dict], args, heads: dict) -> None:
     for style in CITATION_STYLES:
         subset = [r for r in rows if r["style"] == style]
         s = score(subset, "cogni")
@@ -591,6 +578,27 @@ def main() -> None:
         args.out.parent.mkdir(parents=True, exist_ok=True)
         args.out.write_text(json.dumps(summary, indent=2) + "\n")
         args.out.with_suffix(".rows.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("repos", nargs="+", type=Path, help="paths to local git clones")
+    ap.add_argument("--bases", type=int, default=8)
+    ap.add_argument("--horizons", type=int, nargs="+", default=[25, 100, 400])
+    ap.add_argument("--per-kind", type=int, default=25)
+    ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--out", type=Path, help="write raw rows and scores as JSON")
+    args = ap.parse_args()
+
+    rows, heads = [], {}
+    for path in args.repos:
+        started = time.time()
+        got = run_repo(path, args.bases, args.horizons, args.per_kind, args.seed)
+        heads[path.name] = Repo(path).git("rev-parse", "HEAD").strip()
+        print(f"{path.name}: {len(got)} rows in {time.time() - started:.0f}s", file=sys.stderr)
+        rows += got
+
+    report(rows, args, heads)
 
 
 if __name__ == "__main__":

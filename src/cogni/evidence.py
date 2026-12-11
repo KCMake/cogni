@@ -60,6 +60,7 @@ class Unit:
     refs: tuple[str, ...] = ()  # CONSTANT_STYLE names this piece reads
     guards: tuple[str, ...] = ()  # `if` / `except` conditions it runs under
     show: str = ""  # readable form, for messages only
+    whole: bool = False  # only counts when a citation covers all of it
 
 
 @dataclass
@@ -419,7 +420,11 @@ def capture(
     if parsed is None:
         return anchor
     anchor.symbol = innermost_symbol(parsed, start, end)
-    cited = [u for u in parsed.units if u.start <= end and u.end >= start]
+    cited = [
+        u
+        for u in parsed.units
+        if (start <= u.start and u.end <= end if u.whole else u.start <= end and u.end >= start)
+    ]
     if only:
         cited = [u for u in cited if u.scope == only[0] and param_name(u.key) == only[1]]
     # A fact that occurs twice in a scope is recorded twice, so that deleting one
