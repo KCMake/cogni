@@ -25,6 +25,7 @@ from .worktree import WorkTree
 UNCITED = "uncited"
 WIDE_CITATION = 8  # lines; wider citations raise false alarms noticeably
 MAX_TEXT = 2000
+MAX_CITATION = 80  # lines; beyond this almost any edit would mark it outdated
 SEVERITY = {VERIFIED: 0, MOVED: 1, CHANGED: 2, MISSING: 3}
 
 
@@ -77,6 +78,11 @@ def parse_citation(tree: WorkTree, citation: str) -> Anchor:
         raise CogniError(f"cannot read {path} (missing, or larger than 1 MB)")
     if symbol:
         start, end = _locate(path, source, symbol, param)
+    if end - start + 1 > MAX_CITATION:
+        raise CogniError(
+            f"{citation} spans {end - start + 1} lines (limit {MAX_CITATION}). "
+            "Cite the few lines that prove the fact, for example one method or assignment."
+        )
     try:
         return capture(path, source, start, end, tree=tree)
     except ValueError as error:

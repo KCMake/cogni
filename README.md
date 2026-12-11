@@ -1,1 +1,133 @@
 # Cogni
+
+**Code memory for AI coding agents that knows when it is out of date.**
+
+Agents that remember things about your codebase have a quiet failure: the code
+changes and the memory does not. A stale note is worse than no note, because the
+agent acts on it with confidence.
+
+Cogni stores each memory with the lines that prove it. Before handing a memory
+back, it checks that the proof still holds. It runs locally, calls no AI model
+and needs no API key.
+
+```
+[e0f8c3fd] OUTDATED: the cited code changed. Do not rely on this.
+  Client.get times out after 30 seconds
+  evidence: client.py:7 changed
+    when it was written:
+          def get(self, url, timeout=DEFAULT_TIMEOUT):
+    no longer found: DEFAULT_TIMEOUT = 30
+```
+
+The cited line above did not change. The constant it reads did.
+
+## Try it
+
+Needs Python 3.10 or newer.
+
+```bash
+pip install .        # from this folder
+cogni demo           # ten-second tour in a temporary folder
+```
+
+Use it with Claude Code, in any project:
+
+```bash
+claude mcp add --scope user cogni -- cogni mcp
+```
+
+The agent gets four tools: `recall`, `remember`, `update_memory` and `forget`.
+You can also use it by hand:
+
+```bash
+cogni add "Uploads are capped at 10 MB" -c "app/config.py::MAX_UPLOAD"
+cogni recall upload limit
+cogni check          # exit code 1 if any memory is outdated, so CI can run it
+```
+
+## How well does it work?
+
+Several tools already invalidate memories when code changes. I could not find a
+public measurement of how *accurate* the different ways of doing that are, so this
+repository includes one: **StaleBench**.
+
+It takes real facts from old commits of open-source projects, jumps forward 25 to
+400 commits, works out which facts are still true, and asks each method which
+memories it would flag.
+
+![False alarm rate by method](docs/false-alarms.svg)
+
+On six projects that were not used to design the method (20,241 checks, 1,803 of
+them outdated), Cogni caught **97.0%** of outdated memories (95% interval
+94.1 to 99.3%) while wrongly flagging **2.5%** of true ones (1.9 to 3.2%).
+
+Three things that came out of it:
+
+1. **Hashing the whole file is nearly useless as a signal.** It flagged 73% of
+   memories that were still true.
+2. **How narrowly you cite matters about as much as the method.** Cogni's false
+   alarms were 2.5% when citing the exact lines, 9% with three extra lines on each
+   side, and 26% when citing the whole function.
+3. **Checking only the cited lines misses changes made elsewhere.** For defaults
+   written as named constants, tracking the constant raised the catch rate from
+   46% to 91% (33 outdated cases, so treat the exact figures loosely).
+
+Read [docs/BENCHMARK.md](docs/BENCHMARK.md) for the method, full tables and
+limits. The most important limits:
+
+- The facts are structural (defaults, constants, methods, base classes, calls,
+  raises). Claims about runtime behaviour are not measured.
+- The comparison methods are my own minimal versions of each idea, not the
+  existing tools themselves.
+- Fact checking is Python only. Other files fall back to text search.
+
+## How it works
+
+Instead of hashing text, Cogni reads the syntax tree and records small facts:
+
+| Cited code | What Cogni remembers |
+|---|---|
+| `retries: int = 3` | `retries = 3` inside `Client` |
+| `def get(url, timeout=T):` | the parameters and defaults of `get`, and the value of `T` |
+| `raise ValueError(...)` under `if x < 0:` | the statement and the condition it runs under |
+
+So comments, formatting, type hints and moved lines do not matter. A changed
+value, condition or referenced constant does. If a function moves to another file,
+Cogni follows it, but only if exactly one place matches and it resembles the
+original.
+
+[docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md) explains the whole thing in plain
+English.
+
+## Safety
+
+- Memories are plain JSON in `.cogni/`, one file each, so they show up in code
+  review and rarely conflict in git.
+- They contain copies of the cited lines. Cogni refuses to cite files outside the
+  repository or files that usually hold secrets, but check before committing
+  `.cogni/` to a public repository.
+- Memory text reaches your agent's context. Review `.cogni/` in repositories you
+  did not write, as you would any file that instructs an agent.
+
+## Develop
+
+```bash
+pip install -e ".[dev]"
+pytest
+python bench/stalebench.py path/to/a/git/clone
+```
+
+## Related work
+
+[GitHub Copilot Memory](https://docs.github.com/en/copilot/concepts/agents/copilot-memory)
+stores citations and has the agent verify them before use.
+[Kage](https://github.com/kage-core/Kage),
+[Mnemolith](https://hnshowcase.com/post/50199581/mnemolith-ai-coding-memory-that-goes-stale-when-your-code-ch),
+[memreckon](https://github.com/ranadhir19/memreckon) and
+[Verified Repo Memory](https://github.com/cognitivemyriad/mcp-verified-repo-memory)
+are open-source takes on the same problem. Cogni's contribution is the
+measurement and the method it led to.
+
+## License
+
+MIT

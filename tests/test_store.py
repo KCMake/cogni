@@ -119,3 +119,9 @@ def test_uses_the_project_folder_claude_code_provides(tmp_path, monkeypatch):
     monkeypatch.setenv("CLAUDE_PROJECT_DIR", str(project))
     monkeypatch.chdir(elsewhere)
     assert Store().root == project.resolve()
+
+
+def test_very_wide_citations_are_refused(repo):
+    (repo / "big.py").write_text("class Big:\n" + "    x = 1\n" * 100)
+    with pytest.raises(CogniError, match="limit"):
+        Store().remember("x", ["big.py::Big"])
