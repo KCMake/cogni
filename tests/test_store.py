@@ -189,3 +189,33 @@ def test_resaving_under_a_changed_condition_gives_a_fresh_memory(repo):
     assert store.remember("rejects bad x", ["pool.py:3"]).id == old.id
     edit(repo, "x < 0", "x < 5")
     assert store.remember("rejects bad x", ["pool.py:3"]).id != old.id
+
+
+@pytest.mark.parametrize(
+    "citation",
+    ["src/c.py::Client.get", "src/c.py::get", "src/c.py::Client::get", "src\\c.py::Client.get",
+     "src/c.py:2-3", "src/c.py#L2-L3", "src/c.py::get(timeout)"],
+)
+def test_common_citation_styles(repo, citation):
+    (repo / "src").mkdir()
+    (repo / "src" / "c.py").write_text("class Client:\n    def get(self, timeout=3):\n        pass\n")
+    memory = Store().remember("a fact", [citation])
+    assert memory.anchors[0].path == "src/c.py" and memory.anchors[0].start == 2
+
+
+def test_citation_mistakes_say_what_to_do(repo):
+    (repo / "c.py").write_text("class A:\n    def go(self):\n        pass\nclass B:\n    def go(self):\n        pass\n")
+    store = Store()
+    for citation, hint in [("c.py", "which lines"), ("c.py::go", "A.go, B.go"),
+                           ("c.py::stop", "functions and classes"), ("c.py::stop(x)", "functions and classes")]:
+        with pytest.raises(CogniError, match=hint):
+            store.remember("a fact", [citation])
+
+
+def test_search_looks_inside_the_cited_code(repo):
+    store = Store()
+    store.remember("the cap", ["pool.py::MAX"])
+    assert [r.memory.text for r in store.recall("MAX")] == ["the cap"]
+    (repo / "notes.md").write_text("The port is 8080.\n")
+    store.remember("server setting", ["notes.md:1"])
+    assert [r.memory.text for r in store.recall("port")] == ["server setting"]

@@ -55,30 +55,36 @@ def find_root(start: Path | None = None) -> Path:
 
 
 def parse_citation(tree: WorkTree, citation: str) -> Anchor:
-    """Turn `file:10`, `file:10-14`, `file::Name` or `file::func(param)` into an anchor."""
+    """Turn `file:10`, `file:10-14`, `file::Name` or `file::func(param)` into an anchor.
+
+    GitHub's `file#L10-L14` and pytest's `file::Class::method` are accepted too.
+    """
     text = citation.strip()
     symbol = param = None
     start = end = 0
     if "::" in text:
         raw_path, symbol = text.split("::", 1)
+        symbol = symbol.replace("::", ".")
         match = re.fullmatch(r"([\w.]+)(?:\((\w+)\))?", symbol)
         if not match:
             raise CogniError(f"cannot read {citation!r}; try file.py::Class.method(param)")
         symbol, param = match.groups()
     else:
-        match = re.fullmatch(r"(.+?):(\d+)(?:-(\d+))?", text)
+        match = re.fullmatch(r"(.+?)(?::|#L)(\d+)(?:-L?(\d+))?", text)
         if not match:
-            raise CogniError(f"cannot read {citation!r}; try file.py:12-14 or file.py::name")
+            raise CogniError(
+                f"{citation!r} does not say which lines; try file.py:12-14 or file.py::name"
+            )
         raw_path, start, end = match[1], int(match[2]), int(match[3] or match[2])
     try:
-        path = tree.relative(raw_path)
+        path = tree.relative(raw_path.replace("\\", "/"))
     except ValueError as error:
         raise CogniError(str(error)) from None
     source = tree.read(path)
     if source is None:
         raise CogniError(f"cannot read {path} (missing, or larger than 1 MB)")
     if symbol:
-        start, end = _locate(path, source, symbol, param)
+        symbol, start, end = _locate(path, source, symbol, param)
     if end - start + 1 > MAX_CITATION:
         raise CogniError(
             f"{citation} spans {end - start + 1} lines (limit {MAX_CITATION}). "
@@ -96,21 +102,30 @@ def parse_citation(tree: WorkTree, citation: str) -> Anchor:
     return anchor
 
 
-def _locate(path: str, source: str, symbol: str, param: str | None) -> tuple[int, int]:
+def _locate(path: str, source: str, symbol: str, param: str | None) -> tuple[str, int, int]:
+    """(full name, first line, last line) of what `symbol` refers to."""
     parsed = parse(source)
     if parsed is None:
         raise CogniError(f"{path} is not valid Python, so cite line numbers instead")
+    scope, _, name = symbol.rpartition(".")  # an assignment such as Class.attr
+    assigned = [u for u in parsed.units if u.scope == scope and u.key.startswith(f"{name} = ")]
+    if symbol not in parsed.scopes and not (assigned and param is None):
+        # `get` is enough for `Client.get` when only one thing is called that.
+        matches = sorted(s for s in parsed.scopes if s.endswith(f".{symbol}"))
+        if len(matches) == 1:
+            symbol = matches[0]
+        elif matches:
+            raise CogniError(f"{symbol!r} is ambiguous in {path}: {', '.join(matches[:8])}")
     if param is not None:
         for unit in parsed.units:
             if unit.scope == symbol and param_name(unit.key) == param:
-                return unit.start, unit.end
-        raise CogniError(f"{symbol} in {path} has no parameter {param!r}")
-    if symbol in parsed.scopes:
-        return parsed.scopes[symbol]
-    scope, _, name = symbol.rpartition(".")  # an assignment such as Class.attr
-    for unit in parsed.units:
-        if unit.scope == scope and unit.key.startswith(f"{name} = "):
-            return unit.start, unit.end
+                return symbol, unit.start, unit.end
+        if symbol in parsed.scopes:
+            raise CogniError(f"{symbol} in {path} has no parameter {param!r}")
+    elif symbol in parsed.scopes:
+        return (symbol, *parsed.scopes[symbol])
+    elif assigned:
+        return symbol, assigned[0].start, assigned[0].end
     known = ", ".join(sorted(parsed.scopes)[:15]) or "none"
     raise CogniError(f"nothing called {symbol!r} in {path}; functions and classes: {known}")
 
@@ -246,7 +261,8 @@ class Store:
         memories = self.all()
         if query.strip():
             documents = [
-                " ".join([m.text] + [f"{a.path} {a.symbol}" for a in m.anchors]) for m in memories
+                " ".join([m.text] + [f"{a.path} {a.symbol} {a.text}" for a in m.anchors])
+                for m in memories
             ]
             scored = sorted(zip(rank(query, documents), range(len(memories))), reverse=True)
             memories = [memories[i] for score, i in scored if score > 0]
