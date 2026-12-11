@@ -37,8 +37,12 @@ def test_agent_session_over_stdio(tmp_path):
             assert "VERIFIED" in await call("recall", query="port")
             (tmp_path / "app.py").write_text("PORT = 9000\n")
             assert "OUTDATED" in await call("recall", query="port")
-            assert (await call("remember", text="x", citations=["/etc/passwd:1"])).startswith(
-                "Error"
-            )
+            # The agent has to be told what to fix, not just that something failed.
+            for name, arguments, reason in (
+                ("remember", {"text": "x", "citations": ["/etc/passwd:1"]}, "outside the"),
+                ("remember", {"text": "x", "citations": ["nofile.py:1"]}, "cannot read nofile"),
+                ("forget", {"memory_id": "feedbeef"}, "no memory with id"),
+            ):
+                assert reason in await call(name, **arguments)
 
     asyncio.run(asyncio.wait_for(session_run(), 60))
