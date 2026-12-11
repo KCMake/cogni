@@ -24,8 +24,8 @@ The cited line above did not change. The constant it reads did.
 
 ## Try it
 
-**In a browser:** open [docs/playground.html](docs/playground.html) and edit code to
-see what each method concludes.
+**In a browser:** download [docs/playground.html](docs/playground.html), open it and
+edit code to see what each method concludes.
 
 **Installed** (Python 3.10 or newer). From this folder:
 
@@ -56,7 +56,7 @@ non-obvious facts with the narrowest citation that proves them.
 cogni add "Uploads are capped at 10 MB" -c "app/config.py::MAX_UPLOAD"
 cogni recall upload limit
 cogni check                  # exit code 1 if any memory is outdated, for CI
-cogni confirm <id>           # still true: record the code as it is now
+cogni confirm <id> -c app/config.py:12   # still true, though the code changed
 cogni update <id> "..." -c app/config.py:12
 cogni forget <id>
 ```
@@ -85,21 +85,28 @@ method was frozen first. Citing exactly the lines that prove each fact:
 |---|---|---|---|---|---|
 | Python: 5 projects | 21,868 (608) | **Cogni** | **99.5%** | **1.7%** | **62%** |
 | | | search for the cited text | 78.5% | 4.4% | 34% |
+| | | the same, following moved files | 77.5% | 4.4% | 33% |
 | TypeScript: 5 projects | 17,684 (1,228) | **Cogni** | **98.8%** | **2.9%** | **72%** |
 | | | search for the cited text | 86.7% | 12.5% | 34% |
+| | | the same, following moved files | 83.6% | 6.5% | 49% |
 
 ![False alarm rate by method, Python test set](docs/false-alarms.svg)
 
 Read these numbers with their limits:
 
-- **About 3 or 4 warnings in 10 are wrong**, because most memories stay true. A
-  warning means "re-read this", not "this is false".
-- **Citation width matters as much as the method.** Cogni's false alarms on
-  Python go from 1.7% (exact lines) to 6.0% (three extra lines each side) and
-  16.0% (whole function or class). On TypeScript: 2.9%, 7.9%, 18.6%.
+- **Even with exact citations, about 3 or 4 warnings in 10 are wrong**, because
+  most memories stay true. A warning means "re-read this", not "this is false".
+- **Citation width matters as much as the method.** Wider citations make most
+  warnings wrong:
+
+  | Citation | Python: false alarms, warnings right | TypeScript: false alarms, warnings right |
+  |---|---|---|
+  | exact lines | 1.7%, 62% | 2.9%, 72% |
+  | three extra lines each side | 6.0%, 32% | 7.9%, 48% |
+  | whole function or class | 16.0%, 15% | 18.6%, 29% |
 - **It does not win everywhere.** On socket.io it caught 88.8%, slightly less than
-  text search (90.0%), with far fewer false alarms. On earlier test sets plain
-  text search was close to Cogni on Python catch rates.
+  text search (90.0%), with far fewer false alarms. On one earlier set of six
+  Python projects, text search caught nearly as much (96.4% against 97.0%).
 - **Only structural facts are measured** (defaults, constants, parameters,
   methods, fields, base classes, calls, raises), not claims about behaviour.
 - The comparison methods are minimal versions of each idea written for this study,
@@ -123,7 +130,7 @@ Instead of hashing text, Cogni reads the syntax tree and records small facts:
 Python is read with its built-in `ast` module and TypeScript with
 [tree-sitter](https://tree-sitter.github.io/tree-sitter/). So comments, formatting,
 type hints and moved lines do not matter. A changed value, condition or referenced
-constant does. If a function moves to another file, Cogni follows it when one
+constant usually does (see the gaps below). If a function moves to another file, Cogni follows it when one
 candidate matches and resembles the original.
 
 [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md) explains the whole thing.
@@ -133,13 +140,22 @@ candidate matches and resembles the original.
 **VERIFIED is not proof.** It means the cited facts are still there. Cogni still
 says VERIFIED when:
 
-- statements are reordered, or a later line reassigns or overrides the value
-- an early `return` is added above the cited line
+- **a guard clause above the cited line is changed or removed.** Cite
+  `db.delete(user.id)`, delete the `if not user.is_admin: raise` before it, and the
+  memory stays VERIFIED. Cite the check itself if the check is the point
+- an early `return`, `break` or `continue` is added above the cited line
+- statements are reordered, or another line reassigns or overrides the value
+  (including a local variable with the same name as a constant)
+- a `raise` is wrapped in `with contextlib.suppress(...)`
 - a new statement or a new required parameter appears inside cited code
 - TypeScript `export`, `private` or `static` is added or removed
 - a type annotation changes (except inside TypeScript interfaces and type aliases)
 - a helper function it calls behaves differently
-- a constant is reached through a TypeScript path alias such as `@/config`
+- a constant is not followed: inherited from a base class, reached through
+  `import pkg.module`, `from module import *`, a TypeScript `export * from` or a
+  path alias such as `@/config`, an enum member, or assigned as `LO, HI = 1, 10`
+- an import is redirected to a module outside the repository
+- a decorator is added when only a parameter was cited
 - the cited code was deleted but an identical copy already existed elsewhere
   (reported as moved)
 

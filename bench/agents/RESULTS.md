@@ -1,7 +1,7 @@
 # Agent pilot: results
 
-**No measurable benefit.** Where a question had a clear answer, all 12 agents got
-it right, with no notes, plain notes or Cogni-checked notes. Reading the code was
+**No measurable benefit.** Where a question had a clear answer, all 12 agents
+(Claude Haiku) got it right, with no notes, plain notes or Cogni-checked notes. Reading the code was
 cheap enough that stale notes did not mislead them, so there was nothing for a
 check to fix. The design is in [PLAN.md](PLAN.md); every answer is in `runs.json`.
 
@@ -20,8 +20,10 @@ With two runs per cell, the differences in tool calls and tokens are noise-sized
 function is now called `buildSomethingHandler` and still takes X. The key and a
 blind judge called the note false; a reasonable reader could call it true. Five of
 the six TypeScript agents answered that it is still there. The sixth answered
-"gone": it had been given Cogni's "the cited code is gone" label and appears to have taken it at its word. That is a warning:
-after a rename, the label can steer an agent more than the code does.
+"gone". It was one of the two agents given Cogni's "the cited code is gone" label
+and appears to have taken it at its word; the other saw the same label and answered
+that the parameter is still there. One case is not evidence of a pattern, but it
+shows the risk: after a rename, a label might steer an agent more than the code.
 
 **Cogni's verdicts on these 24 facts.** Python: 12 of 12 matched the key.
 TypeScript: all 6 stale facts flagged, and 3 of the 6 still-true facts flagged too.

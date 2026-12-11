@@ -65,8 +65,8 @@ A method tuned on the data it is scored on looks better than it is.
 ## Results: version 2 on unseen projects
 
 Run once. The first run of version 1 on the Python projects was killed for lack of
-memory while two runs shared the machine; it was repeated alone, unchanged. Every
-file is in `bench/results/unseen-*`.
+memory while two runs shared the machine; it was repeated alone, unchanged. Tables
+and raw rows (gzipped) are in `bench/results/unseen-*`.
 
 ### Exact citations
 
@@ -115,7 +115,8 @@ to 99.9% and 1.5 to 5.1%.
 | Socket.IO | 80 | 88.8% / 1.7% | 88.8% / 1.7% | 90.0% / 18.5% |
 | TypeORM | 162 | 100% / 1.1% | 100% / 1.3% | 95.7% / 5.3% |
 
-Drizzle has only 585 first-parent commits, so it has fewer checks.
+Drizzle has only 585 first-parent commits, so it has fewer checks. Socket.IO
+yielded claims from only 5 of its 8 starting commits.
 
 ### Where Cogni does worse
 
@@ -143,11 +144,14 @@ found formatter changes that raised false alarms. Version 2 fixes most of them,
 with tests in `tests/test_adversarial.py`; the rest are listed under limits.
 
 **StaleBench does not see the difference.** Versions 1 and 2 score almost the same
-above, and on the development projects. Those situations are rare among sampled
+above. Those situations are rare among sampled
 claims in real history. The evidence for version 2 is the test cases, and the
 benchmark's contribution is showing the fixes did not add noise.
 
 ### Earlier results (version 1, on its own test sets)
+
+An earlier run on seven Python projects (`bench/results/second.*`) caught 99.8%
+with 3.5% false alarms (text search 88.6% and 13.9%). The two later sets:
 
 | Set | First run | After answer-key fixes | After also removing leftover test code |
 |---|---|---|---|
@@ -162,16 +166,22 @@ methods named `constructor` or `toString` collided with JavaScript built-ins;
 
 ## How far to trust the answer key
 
-- A blind reader checked 41 disagreements from the version 1 TypeScript test set.
-  All 26 sampled false alarms were real: the claim was still true. Of seven
-  "misses", it judged six still true, some of which were answer-key bugs.
-- A second blind reader judged 56 claims for the agent experiment. It confirmed all
+The readers below were AI agents that were not told what the key or Cogni had said.
+Their verdict files are not included in the repository.
+
+- One read 41 claims from the version 1 TypeScript test set. In all 26 sampled
+  false alarms (Cogni flagged, the key said still true) it agreed with the key. In
+  7 "misses" (the key said outdated, Cogni did not flag) it judged 6 still true,
+  some because of answer-key bugs. The other 8 were controls where Cogni and the
+  key agreed: it confirmed all 4 "still true", but only 1 of 4 "outdated" (2 it
+  called true, 1 unsure).
+- A second judged 56 claims for the agent experiment. It confirmed all
   28 the key called true. Of those the key called outdated, it agreed on 10 of 14
   Python claims (4 unsure) and 6 of 14 TypeScript claims (3 still true, 5 unsure).
 - So "outdated" is the soft label, especially in TypeScript: after a rename or
   refactor, whether a note is still true is often a judgement call. Catch rates
   are measured against a key that is strict about names.
-- Disagreements on the version 2 projects have not been read by hand.
+- Disagreements on the version 2 projects have not been checked by anyone.
 - The same author (with an AI assistant) wrote the detector and both keys, so they
   share one idea of what a fact is. The keys use different parsers from the
   detector for TypeScript, and separate code for Python.
@@ -191,14 +201,20 @@ methods named `constructor` or `toString` collided with JavaScript built-ins;
 
 Says VERIFIED although the claim may be false:
 
-- statements reordered; a value reassigned or overridden later
-- an early `return` added above the cited line
+- a guard clause above the cited line changed or removed (`if not admin: raise`),
+  or an early `return`, `break` or `continue` added
+- statements reordered; a value reassigned or overridden, including by a local
+  with the same name as a constant
+- a `raise` wrapped in `with contextlib.suppress(...)`
 - a statement or a required parameter added inside cited code
 - TypeScript `export`, `private` or `static` changed
 - a decorator added when only a parameter was cited
 - a type annotation changed outside a TypeScript interface or type alias
 - a helper function's behaviour changed
-- a constant reached through a TypeScript path alias
+- a constant that is not followed: inherited from a base class, reached through
+  `import pkg.module`, a star import, `export * from` or a TypeScript path alias,
+  an enum member, or assigned by unpacking
+- an import redirected to a module outside the repository
 - deleted code with an identical copy elsewhere, reported as moved
 
 Says OUTDATED although still true:
@@ -207,16 +223,22 @@ Says OUTDATED although still true:
 - unrelated additions to a cited object literal, store or import list
 - a constant moved to another module and imported back, when the constant itself
   was cited
-- a dataclass field whose type changed
+- a dataclass field without a default whose type changed (with a default, a type
+  change stays VERIFIED)
 
 ## Reproduce
 
 Each result file records the exact commit of every project under `config.heads`.
+The unseen-project tables can be recomputed from the included rows:
+
+```bash
+python bench/report.py bench/results/unseen-py-v2.rows.jsonl.gz
+```
 
 ```bash
 git clone https://github.com/aio-libs/aiohttp.git   # and the others, at those commits
 python bench/stalebench.py aiohttp pydantic scrapy celery black --out results.json
-python bench/report.py results.rows.jsonl
+python bench/report.py results.rows.jsonl      # add --chart to redraw the figure
 ```
 
 For TypeScript (needs Node and `npm install --no-save typescript@5`):

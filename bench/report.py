@@ -5,6 +5,7 @@ Checks from one repository and starting commit are correlated, so intervals come
 from resampling those groups, not individual checks.
 """
 
+import gzip
 import json
 import random
 import sys
@@ -85,8 +86,11 @@ def chart(scores):
     return "\n".join(out + ["</svg>"]) + "\n"
 
 
-def main(rows_file):
-    rows = [json.loads(line) for line in Path(rows_file).read_text().splitlines()]
+def main(rows_file, draw=False):
+    data = Path(rows_file).read_bytes()
+    if rows_file.endswith(".gz"):
+        data = gzip.decompress(data)
+    rows = [json.loads(line) for line in data.decode().splitlines()]
     rows = [r for r in rows if r["style"] == "exact"]
     scores = {name: rates(tally(rows, name)) for name, _ in SHOWN}
     caught_ci, alarm_ci = interval(rows, "cogni")
@@ -102,9 +106,10 @@ def main(rows_file):
             f"| {repo} | {len(mine)} | {c[0] + c[1]} | {caught:.1%} | {alarm:.1%} | "
             f"{rates(tally(mine, 'line-search'))[1]:.1%} |"
         )
-    (ROOT / "docs").mkdir(exist_ok=True)
-    (ROOT / "docs" / "false-alarms.svg").write_text(chart(scores))
+    if draw:
+        (ROOT / "docs").mkdir(exist_ok=True)
+        (ROOT / "docs" / "false-alarms.svg").write_text(chart(scores))
 
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    main(sys.argv[1], "--chart" in sys.argv[2:])
