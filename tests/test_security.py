@@ -75,3 +75,14 @@ def test_a_file_that_stops_parsing_is_not_trusted(store):
     store.remember("x defaults to 1", ["a.py::f(x)"])
     (store.root / "a.py").write_text("def f(x=2:\n")
     assert store.verify_all()[0].status == "changed"
+
+
+def test_nested_git_folders_cannot_be_cited(tmp_path):
+    from cogni.worktree import UnsafePath, WorkTree
+
+    (tmp_path / "vendor" / ".GIT").mkdir(parents=True)
+    (tmp_path / "vendor" / ".GIT" / "config").write_text("url = https://u:token@host\n")
+    tree = WorkTree(tmp_path)
+    with pytest.raises(UnsafePath):
+        tree.relative("vendor/.GIT/config")
+    assert tree.read("vendor/.GIT/config") is None

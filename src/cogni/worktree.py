@@ -58,7 +58,7 @@ class WorkTree:
         rel = full.relative_to(self.root).as_posix()
         if looks_secret(rel) or looks_secret(path):
             raise UnsafePath(f"{path} looks like it holds secrets, so it cannot be cited")
-        if rel.split("/", 1)[0].lower() in (".git", ".cogni"):  # macOS ignores case
+        if {".git", ".cogni"} & set(rel.lower().split("/")):  # macOS ignores case
             raise UnsafePath(f"{path} is internal and cannot be cited")
         return rel
 
