@@ -246,6 +246,18 @@ def named_value(tree, path: str, name: str, hops: int = 3) -> str | None:
     return None
 
 
+def guarded_raises(node) -> set:
+    """(exception, condition) pairs: `if <condition>: raise <exception>`."""
+    out = set()
+    for c in children(node):
+        if isinstance(c, ast.If):
+            for inner in c.body:
+                if isinstance(inner, ast.Raise) and inner.exc is not None:
+                    exc = inner.exc.func if isinstance(inner.exc, ast.Call) else inner.exc
+                    out.add((ast.unparse(exc), ast.unparse(c.test)))
+    return out
+
+
 def effective_defaults(tree, path: str, node) -> set:
     out = set()
     for arg, default in arguments(node):
@@ -292,6 +304,14 @@ def generate(tree: CommitTree) -> list[dict]:
                     if isinstance(c, ast.Raise) and c.exc is not None:
                         exc = c.exc.func if isinstance(c.exc, ast.Call) else c.exc
                         add("raises", path, qual, (ast.unparse(exc),), c)
+                    elif isinstance(c, ast.If):
+                        # Cites only the `raise` line; the claim includes the condition.
+                        for inner in c.body:
+                            if isinstance(inner, ast.Raise) and inner.exc is not None:
+                                exc = (inner.exc.func if isinstance(inner.exc, ast.Call)
+                                       else inner.exc)
+                                add("raises-when", path, qual,
+                                    (ast.unparse(exc), ast.unparse(c.test)), inner)
                     elif isinstance(c, (ast.Assign, ast.Expr, ast.Return, ast.AnnAssign)):
                         for call in own_calls(c):
                             name = call_name(call)
@@ -357,6 +377,8 @@ class Truth:
         if claim["kind"] == "indirect-default":
             return any(tuple(claim["fact"]) in effective_defaults(self.tree, path, n)
                        for n in nodes if isinstance(n, DEFS[:2]))
+        if claim["kind"] == "raises-when":
+            return any(tuple(claim["fact"]) in guarded_raises(n) for n in nodes)
         return any(tuple(claim["fact"]) in facts_of(n, claim["kind"]) for n in nodes)
 
     def __call__(self, claim: dict) -> tuple[bool, bool]:
@@ -477,11 +499,12 @@ def main() -> None:
         s = score(subset, "cogni")
         print(f"\n### {style} citations ({s['n']} checks, {s['stale']} outdated)\n")
         print(table(subset))
-    hard = [r for r in rows if r["style"] == "exact" and r["kind"] == "indirect-default"]
-    if hard:
-        s = score(hard, "cogni")
-        print(f"\n### indirect defaults only ({s['n']} checks, {s['stale']} outdated)\n")
-        print(table(hard))
+    for kind in ("indirect-default", "raises-when"):
+        hard = [r for r in rows if r["style"] == "exact" and r["kind"] == kind]
+        if hard:
+            s = score(hard, "cogni")
+            print(f"\n### {kind} claims only ({s['n']} checks, {s['stale']} outdated)\n")
+            print(table(hard))
 
     if args.out:
         summary = {

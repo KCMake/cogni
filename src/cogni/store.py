@@ -1,0 +1,270 @@
+"""Memories on disk, one JSON file each, under `.cogni/memories/`.
+
+One file per memory means two people (or two agents) adding memories on
+different branches never get a merge conflict, and every change shows up in an
+ordinary code review.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import os
+import re
+import secrets
+import tempfile
+from collections import Counter
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
+from pathlib import Path
+
+from .detectors import CHANGED, MISSING, MOVED, VERIFIED, Verdict, check
+from .evidence import Anchor, capture, parse
+from .worktree import WorkTree
+
+UNCITED = "uncited"
+WIDE_CITATION = 8  # lines; wider citations raise false alarms noticeably
+MAX_TEXT = 2000
+SEVERITY = {VERIFIED: 0, MOVED: 1, CHANGED: 2, MISSING: 3}
+
+
+class CogniError(Exception):
+    """A mistake the caller can fix; the message says how."""
+
+
+def now() -> str:
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def find_root(start: Path | None = None) -> Path:
+    """The repository to use: $COGNI_ROOT, else the nearest .cogni or .git."""
+    if os.environ.get("COGNI_ROOT"):
+        return Path(os.environ["COGNI_ROOT"]).resolve()
+    here = Path(start or os.getcwd()).resolve()
+    for marker in (".cogni", ".git"):
+        for folder in (here, *here.parents):
+            if (folder / marker).exists() and folder != Path.home():
+                return folder
+    return here
+
+
+def parse_citation(tree: WorkTree, citation: str) -> Anchor:
+    """Turn `file:10`, `file:10-14`, `file::Name` or `file::func(param)` into an anchor."""
+    text = citation.strip()
+    symbol = param = None
+    start = end = 0
+    if "::" in text:
+        raw_path, symbol = text.split("::", 1)
+        match = re.fullmatch(r"([\w.]+)(?:\((\w+)\))?", symbol)
+        if not match:
+            raise CogniError(f"cannot read {citation!r}; try file.py::Class.method(param)")
+        symbol, param = match.groups()
+    else:
+        match = re.fullmatch(r"(.+?):(\d+)(?:-(\d+))?", text)
+        if not match:
+            raise CogniError(f"cannot read {citation!r}; try file.py:12-14 or file.py::name")
+        raw_path, start, end = match[1], int(match[2]), int(match[3] or match[2])
+    try:
+        path = tree.relative(raw_path)
+    except ValueError as error:
+        raise CogniError(str(error)) from None
+    source = tree.read(path)
+    if source is None:
+        raise CogniError(f"cannot read {path} (missing, or larger than 1 MB)")
+    if symbol:
+        start, end = _locate(path, source, symbol, param)
+    try:
+        return capture(path, source, start, end, tree=tree)
+    except ValueError as error:
+        raise CogniError(str(error)) from None
+
+
+def _locate(path: str, source: str, symbol: str, param: str | None) -> tuple[int, int]:
+    parsed = parse(source)
+    if parsed is None:
+        raise CogniError(f"{path} is not valid Python, so cite line numbers instead")
+    if param is not None:
+        for unit in parsed.units:
+            words = unit.key.split("=", 1)[0].split()
+            if unit.scope == symbol and len(words) == 2 and words[1] == param:
+                return unit.start, unit.end
+        raise CogniError(f"{symbol} in {path} has no parameter {param!r}")
+    if symbol in parsed.scopes:
+        return parsed.scopes[symbol]
+    scope, _, name = symbol.rpartition(".")  # an assignment such as Class.attr
+    for unit in parsed.units:
+        if unit.scope == scope and unit.key.startswith(f"{name} = "):
+            return unit.start, unit.end
+    known = ", ".join(sorted(parsed.scopes)[:15]) or "none"
+    raise CogniError(f"nothing called {symbol!r} in {path}; functions and classes: {known}")
+
+
+@dataclass
+class Memory:
+    id: str
+    text: str
+    anchors: list[Anchor] = field(default_factory=list)
+    created: str = field(default_factory=now)
+    updated: str = field(default_factory=now)
+    history: list[dict] = field(default_factory=list)
+
+    def to_dict(self) -> dict:
+        return {"id": self.id, "text": self.text, "created": self.created,
+                "updated": self.updated, "anchors": [a.to_dict() for a in self.anchors],
+                "history": self.history}
+
+    @classmethod
+    def from_dict(cls, data: dict) -> "Memory":
+        return cls(data["id"], data["text"], [Anchor.from_dict(a) for a in data.get("anchors", [])],
+                   data.get("created", ""), data.get("updated", ""), data.get("history", []))
+
+
+@dataclass
+class Checked:
+    memory: Memory
+    status: str
+    verdicts: list[Verdict]
+
+    @property
+    def outdated(self) -> bool:
+        return self.status in (CHANGED, MISSING)
+
+
+def tokenize(text: str) -> list[str]:
+    """Split prose and identifiers: `getUserID` and `get_user_id` both match "user"."""
+    words = []
+    for raw in re.findall(r"[A-Za-z0-9_]+", text):
+        parts = re.findall(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+|\d+", raw)
+        words.append(raw.lower())
+        if len(parts) > 1 or (parts and parts[0].lower() != raw.lower()):
+            words += [p.lower() for p in parts]
+    return words
+
+
+def rank(query: str, documents: list[str]) -> list[float]:
+    """BM25 relevance of each document to the query."""
+    docs = [Counter(tokenize(d)) for d in documents]
+    lengths = [sum(d.values()) for d in docs]
+    average = (sum(lengths) / len(lengths)) if docs else 0
+    scores = [0.0] * len(docs)
+    for term in set(tokenize(query)):
+        containing = sum(term in d for d in docs)
+        if not containing:
+            continue
+        idf = math.log(1 + (len(docs) - containing + 0.5) / (containing + 0.5))
+        for i, doc in enumerate(docs):
+            tf = doc[term]
+            if tf:
+                scores[i] += idf * tf * 2.2 / (tf + 1.2 * (0.25 + 0.75 * lengths[i] / average))
+    return scores
+
+
+class Store:
+    def __init__(self, root: Path | None = None):
+        self.root = Path(root).resolve() if root else find_root()
+        self.folder = self.root / ".cogni" / "memories"
+
+    def tree(self) -> WorkTree:
+        return WorkTree(self.root)  # fresh each time: files change between calls
+
+    # -- reading -------------------------------------------------------------
+
+    def all(self) -> list[Memory]:
+        memories = []
+        for path in sorted(self.folder.glob("*.json")):
+            try:
+                memories.append(Memory.from_dict(json.loads(path.read_text(encoding="utf-8"))))
+            except (OSError, ValueError, KeyError, TypeError):
+                continue  # one damaged file must not take down the rest
+        return sorted(memories, key=lambda m: (m.created, m.id))
+
+    def get(self, memory_id: str) -> Memory:
+        for memory in self.all():
+            if memory.id == memory_id:
+                return memory
+        raise CogniError(f"no memory with id {memory_id!r}")
+
+    def verify(self, memory: Memory, tree: WorkTree | None = None) -> Checked:
+        tree = tree or self.tree()
+        if not memory.anchors:
+            return Checked(memory, UNCITED, [])
+        verdicts = [check(anchor, tree) for anchor in memory.anchors]
+        worst = max(verdicts, key=lambda v: SEVERITY[v.status])
+        return Checked(memory, worst.status, verdicts)
+
+    def verify_all(self) -> list[Checked]:
+        tree = self.tree()
+        return [self.verify(m, tree) for m in self.all()]
+
+    def recall(self, query: str = "", limit: int = 5) -> list[Checked]:
+        memories = self.all()
+        if query.strip():
+            documents = [
+                " ".join([m.text] + [f"{a.path} {a.symbol}" for a in m.anchors]) for m in memories
+            ]
+            scored = sorted(zip(rank(query, documents), range(len(memories))), reverse=True)
+            memories = [memories[i] for score, i in scored if score > 0]
+        else:
+            memories = memories[::-1]
+        tree = self.tree()
+        return [self.verify(m, tree) for m in memories[: max(1, limit)]]
+
+    # -- writing -------------------------------------------------------------
+
+    def _save(self, memory: Memory) -> None:
+        self.folder.mkdir(parents=True, exist_ok=True)
+        handle, temp = tempfile.mkstemp(dir=self.folder, suffix=".tmp")
+        with os.fdopen(handle, "w", encoding="utf-8") as out:
+            json.dump(memory.to_dict(), out, indent=2)
+            out.write("\n")
+        os.replace(temp, self.folder / f"{memory.id}.json")
+
+    @staticmethod
+    def _clean(text: str) -> str:
+        text = text.strip()
+        if not text:
+            raise CogniError("a memory needs some text")
+        if len(text) > MAX_TEXT:
+            raise CogniError(f"keep a memory under {MAX_TEXT} characters; store one fact at a time")
+        return text
+
+    def remember(self, text: str, citations: list[str] | None = None) -> Memory:
+        tree = self.tree()
+        anchors = [parse_citation(tree, c) for c in citations or []]
+        memory = Memory(secrets.token_hex(4), self._clean(text), anchors)
+        self._save(memory)
+        return memory
+
+    def update(self, memory_id: str, text: str, citations: list[str] | None = None) -> Memory:
+        """Replace what a memory says, keeping the old version as history."""
+        memory = self.get(memory_id)
+        tree = self.tree()
+        if citations is None:
+            anchors = self._reanchor(memory, tree)
+        else:
+            anchors = [parse_citation(tree, c) for c in citations]
+        memory.history.append({"text": memory.text, "replaced": now(),
+                               "cited": [f"{a.path}:{a.start}-{a.end}" for a in memory.anchors]})
+        memory.text, memory.anchors, memory.updated = self._clean(text), anchors, now()
+        self._save(memory)
+        return memory
+
+    def confirm(self, memory_id: str, citations: list[str] | None = None) -> Memory:
+        """Someone checked the memory is still true: record the code as it is now."""
+        return self.update(memory_id, self.get(memory_id).text, citations)
+
+    def _reanchor(self, memory: Memory, tree: WorkTree) -> list[Anchor]:
+        anchors = []
+        for old, verdict in zip(memory.anchors, self.verify(memory, tree).verdicts):
+            if not verdict.trusted or verdict.lines is None:
+                raise CogniError(
+                    f"the code cited at {old.path}:{old.start} has changed, "
+                    "so give new citations (for example file.py::name)"
+                )
+            source = tree.read(verdict.path)
+            anchors.append(capture(verdict.path, source, *verdict.lines, tree=tree))
+        return anchors
+
+    def forget(self, memory_id: str) -> None:
+        self.get(memory_id)
+        (self.folder / f"{memory_id}.json").unlink()

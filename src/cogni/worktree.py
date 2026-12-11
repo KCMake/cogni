@@ -1,0 +1,77 @@
+"""Read-only view of a repository on disk, with safety limits.
+
+Cited lines are copied into `.cogni/`, which people commit and share. So an
+agent must never be able to cite a file outside the repository, or a file that
+usually holds secrets.
+"""
+
+from __future__ import annotations
+
+import fnmatch
+import os
+import subprocess
+from pathlib import Path
+
+MAX_BYTES = 1_000_000
+SKIP_DIRS = {".git", ".cogni", "node_modules", ".venv", "venv", "__pycache__", "site-packages",
+             "build", "dist", ".tox", ".mypy_cache"}
+SECRET_PATTERNS = (".env", ".env.*", "*.pem", "*.key", "*.p12", "*.pfx", "id_rsa*", "id_ed25519*",
+                   "*credentials*.json", "*secret*.json", "*secrets*.y*ml", ".netrc", ".npmrc",
+                   ".pypirc")
+
+
+class UnsafePath(ValueError):
+    pass
+
+
+def looks_secret(path: str) -> bool:
+    name = path.rsplit("/", 1)[-1].lower()
+    return any(fnmatch.fnmatch(name, pattern) for pattern in SECRET_PATTERNS)
+
+
+class WorkTree:
+    def __init__(self, root: Path):
+        self.root = Path(root).resolve()
+        self._files: list[str] | None = None
+
+    def relative(self, path: str) -> str:
+        """Normalise a user-supplied path to a repository-relative one."""
+        full = (self.root / path).resolve()
+        if not full.is_relative_to(self.root):
+            raise UnsafePath(f"{path} is outside the repository")
+        rel = full.relative_to(self.root).as_posix()
+        if looks_secret(rel) or looks_secret(path):
+            raise UnsafePath(f"{path} looks like it holds secrets, so it cannot be cited")
+        if rel.split("/", 1)[0] in (".git", ".cogni"):
+            raise UnsafePath(f"{path} is internal and cannot be cited")
+        return rel
+
+    def read(self, path: str) -> str | None:
+        try:
+            full = self.root / self.relative(path)
+            if not full.is_file() or full.stat().st_size > MAX_BYTES:
+                return None
+            return full.read_text(encoding="utf-8", errors="replace")
+        except (UnsafePath, OSError):
+            return None
+
+    def python_files(self) -> list[str]:
+        if self._files is None:
+            self._files = self._list_python()
+        return self._files
+
+    def _list_python(self) -> list[str]:
+        try:  # respects .gitignore when this is a git repository
+            out = subprocess.run(
+                ["git", "-C", str(self.root), "ls-files", "-z", "--cached", "--others",
+                 "--exclude-standard", "--", "*.py"],
+                check=True, capture_output=True, timeout=30, stdin=subprocess.DEVNULL,
+            ).stdout.decode("utf-8", "replace")
+            return sorted(p for p in out.split("\0") if p and not SKIP_DIRS & set(p.split("/")))
+        except (OSError, subprocess.SubprocessError):
+            found = []
+            for folder, dirs, files in os.walk(self.root):
+                dirs[:] = [d for d in dirs if d not in SKIP_DIRS]
+                found += [Path(folder, f).relative_to(self.root).as_posix()
+                          for f in files if f.endswith(".py")]
+            return sorted(found)

@@ -19,6 +19,16 @@ from dataclasses import asdict, dataclass, field
 MODULE = ""  # scope name for code that is not inside any function or class
 
 
+def split_lines(source: str) -> list[str]:
+    """Split the way Python's parser counts lines.
+
+    `str.splitlines` also breaks on form feeds and Unicode separators, which would
+    shift every line number after one of them.
+    """
+    lines = source.replace("\r\n", "\n").replace("\r", "\n").split("\n")
+    return lines[:-1] if lines and lines[-1] == "" else lines
+
+
 def digest(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8", "replace")).hexdigest()[:16]
 
@@ -32,6 +42,7 @@ class Unit:
     end: int
     key: str  # normalised source, independent of formatting and comments
     refs: tuple[str, ...] = ()  # CONSTANT_STYLE names this piece reads
+    guards: tuple[str, ...] = ()  # `if` / `except` conditions it runs under
 
 
 @dataclass
@@ -91,10 +102,17 @@ class _Collector:
     def __init__(self) -> None:
         self.units: list[Unit] = []
         self.scopes: dict[str, tuple[int, int]] = {}
+        self.guards: tuple[str, ...] = ()
+
+    def guarded(self, guard: str, statements: list[ast.stmt], scope: str) -> None:
+        outer = self.guards
+        self.guards = outer + (guard,)
+        self.body(statements, scope)
+        self.guards = outer
 
     def add(self, scope: str, node, key: str, end_node=None, refs=()) -> None:
         end = getattr(end_node or node, "end_lineno", None) or node.lineno
-        self.units.append(Unit(scope, node.lineno, end, key, refs))
+        self.units.append(Unit(scope, node.lineno, end, key, refs, self.guards))
 
     def body(self, statements: list[ast.stmt], scope: str) -> None:
         for node in statements:
@@ -105,9 +123,10 @@ class _Collector:
             self.definition(node, scope)
         elif isinstance(node, (ast.If, ast.While)):
             word = "if" if isinstance(node, ast.If) else "while"
-            self.add(scope, node, f"{word} {_src(node.test)}", node.test, _refs(node.test))
-            self.body(node.body, scope)
-            self.body(node.orelse, scope)
+            test = _src(node.test)
+            self.add(scope, node, f"{word} {test}", node.test, _refs(node.test))
+            self.guarded(f"{word} {test}", node.body, scope)
+            self.guarded(f"else of {word} {test}", node.orelse, scope)
         elif isinstance(node, (ast.For, ast.AsyncFor)):
             key = f"for {_src(node.target)} in {_src(node.iter)}"
             self.add(scope, node, key, node.iter, _refs(node.iter))
@@ -121,7 +140,7 @@ class _Collector:
             self.body(node.body, scope)
             for handler in node.handlers:
                 self.add(scope, handler, f"except {_src(handler.type)}", handler.type or handler)
-                self.body(handler.body, scope)
+                self.guarded(f"except {_src(handler.type)}", handler.body, scope)
             self.body(node.orelse, scope)
             self.body(node.finalbody, scope)
         elif isinstance(node, ast.Match):
@@ -159,7 +178,9 @@ class _Collector:
                 if default is not None:
                     key += f"={_src(default)}"
                 self.add(name, arg, key, default or arg, _refs(default))
+        outer, self.guards = self.guards, ()  # conditions do not cross into a def
         self.body(node.body, name)
+        self.guards = outer
 
 
 @functools.lru_cache(maxsize=4096)
@@ -168,7 +189,7 @@ def parse(source: str) -> Parsed | None:
     try:
         with warnings.catch_warnings():
             warnings.simplefilter("ignore", SyntaxWarning)
-            tree = ast.parse(source)
+            tree = ast.parse(source.removeprefix("\ufeff"))
         collector = _Collector()
         collector.body(tree.body, MODULE)
     except (SyntaxError, ValueError, RecursionError):
@@ -234,6 +255,7 @@ class Anchor:
     symbol_text_hash: str = ""
     symbol_ast_hash: str = ""
     deps: list[tuple[str, str]] = field(default_factory=list)  # (path, key) elsewhere
+    guards: list[tuple[str, str, list[str]]] = field(default_factory=list)
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -243,6 +265,7 @@ class Anchor:
         data = dict(data)
         data["facts"] = [tuple(f) for f in data.get("facts", [])]
         data["deps"] = [tuple(d) for d in data.get("deps", [])]
+        data["guards"] = [(s, k, list(g)) for s, k, g in data.get("guards", [])]
         return cls(**data)
 
 
@@ -257,7 +280,7 @@ def symbol_text(source: str, parsed: Parsed, symbol: str) -> str | None:
     if symbol not in parsed.scopes:
         return None
     a, b = parsed.scopes[symbol]
-    return "\n".join(source.splitlines()[a - 1 : b])
+    return "\n".join(split_lines(source)[a - 1 : b])
 
 
 def symbol_ast_form(parsed: Parsed, symbol: str) -> str:
@@ -275,9 +298,11 @@ def capture(path: str, source: str, start: int, end: int, tree=None) -> Anchor:
     With `tree` given, constants that the cited code reads are recorded too,
     even when they are defined on another line or in another file.
     """
-    lines = source.splitlines()
+    lines = split_lines(source)
     if not 1 <= start <= end <= len(lines):
         raise ValueError(f"{path} has {len(lines)} lines; cannot cite {start}-{end}")
+    if not "".join(lines[start - 1 : end]).strip():
+        raise ValueError(f"{path}:{start}-{end} is blank; cite the lines that hold the fact")
     anchor = Anchor(path, start, end, "\n".join(lines[start - 1 : end]), file_hash=digest(source))
     parsed = parse(source) if path.endswith((".py", ".pyi")) else None
     if parsed is None:
@@ -290,6 +315,12 @@ def capture(path: str, source: str, start: int, end: int, tree=None) -> Anchor:
     anchor.facts = sorted(
         (u.scope, u.key) for u in parsed.units if (u.scope, u.key) in wanted
     )
+    # Remember the conditions around cited statements, unless the condition itself
+    # was cited (then it is already a fact).
+    anchor.guards = sorted(
+        {(u.scope, u.key, u.guards) for u in cited if u.guards}
+    )
+    anchor.guards = [(s, k, list(g)) for s, k, g in anchor.guards]
     deps = set()
     for name in {r for u in cited for r in u.refs}:
         if tree is not None:

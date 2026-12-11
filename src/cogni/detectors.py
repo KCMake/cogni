@@ -14,7 +14,16 @@ from collections import Counter
 from dataclasses import dataclass
 from typing import Callable, Iterable, Protocol
 
-from .evidence import MODULE, Anchor, digest, parse, squash, symbol_ast_form, symbol_text
+from .evidence import (
+    MODULE,
+    Anchor,
+    digest,
+    parse,
+    split_lines,
+    squash,
+    symbol_ast_form,
+    symbol_text,
+)
 
 
 class Tree(Protocol):
@@ -44,7 +53,7 @@ class Verdict:
 def _find_lines(source: str, cited: str) -> tuple[int, int] | None:
     """Locate the cited block anywhere in the file, ignoring whitespace."""
     want = squash(cited).split("\n")
-    have = [(i + 1, " ".join(l.split())) for i, l in enumerate(source.splitlines()) if l.strip()]
+    have = [(i + 1, " ".join(l.split())) for i, l in enumerate(split_lines(source)) if l.strip()]
     for i in range(len(have) - len(want) + 1):
         if all(have[i + j][1] == want[j] for j in range(len(want))):
             return have[i][0], have[i + len(want) - 1][0]
@@ -101,9 +110,33 @@ def _lost_deps(anchor: Anchor, tree: Tree, home: str) -> tuple:
     return tuple(lost)
 
 
-def check(anchor: Anchor, tree: Tree, follow_moves: bool = True, use_deps: bool = True) -> Verdict:
+def _lost_guards(anchor: Anchor, tree: Tree, home: str) -> tuple:
+    """Cited statements that now run under different conditions."""
+    source = tree.read(home)
+    parsed = None if source is None else parse(source)
+    if parsed is None:
+        return ()
+    have = {(u.scope, u.key, u.guards) for u in parsed.units}
+    return tuple(
+        (scope, f"{key}  (under: {' / '.join(guards)})")
+        for scope, key, guards in anchor.guards
+        if (scope, key, tuple(guards)) not in have
+    )
+
+
+def check(
+    anchor: Anchor,
+    tree: Tree,
+    follow_moves: bool = True,
+    use_deps: bool = True,
+    use_guards: bool = True,
+) -> Verdict:
     """The Cogni detector: are the cited facts, and what they rely on, intact?"""
     verdict = _check_facts(anchor, tree, follow_moves)
+    if use_guards and verdict.trusted and anchor.guards:
+        lost = _lost_guards(anchor, tree, verdict.path)
+        if lost:
+            return Verdict(CHANGED, verdict.path, verdict.lines, lost)
     if use_deps and verdict.trusted and anchor.deps:
         lost = _lost_deps(anchor, tree, verdict.path)
         if lost:
@@ -175,7 +208,7 @@ def lines_fixed(anchor: Anchor, tree: Tree) -> bool:
     source = tree.read(anchor.path)
     if source is None:
         return True
-    now = "\n".join(source.splitlines()[anchor.start - 1 : anchor.end])
+    now = "\n".join(split_lines(source)[anchor.start - 1 : anchor.end])
     return now != anchor.text
 
 
@@ -230,6 +263,11 @@ def cogni_no_deps(anchor: Anchor, tree: Tree) -> bool:
     return not check(anchor, tree, use_deps=False).trusted
 
 
+def cogni_no_guards(anchor: Anchor, tree: Tree) -> bool:
+    """Control: ignore the conditions around the cited statements."""
+    return not check(anchor, tree, use_guards=False).trusted
+
+
 def cogni_no_moves(anchor: Anchor, tree: Tree) -> bool:
     """Control: syntax-tree facts only, without following moved code."""
     return not check(anchor, tree, follow_moves=False).trusted
@@ -246,5 +284,6 @@ DETECTORS: dict[str, Callable[[Anchor, Tree], bool]] = {
     "symbol-ast-hash": symbol_hash_ast,
     "cogni-no-moves": cogni_no_moves,
     "cogni-no-deps": cogni_no_deps,
+    "cogni-no-guards": cogni_no_guards,
     "cogni": cogni,
 }
