@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cogni playground</title>
+<style>
+  :root { --bg:#fcfcfb; --card:#fff; --ink:#0b0b0b; --muted:#5f5e59; --line:#e3e1da;
+          --accent:#2a78d6; --good:#1a7f37; --bad:#b4232a; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#131312; --card:#1c1c1a; --ink:#f2f1ec; --muted:#a8a69e; --line:#33322e;
+            --accent:#6aa8f0; --good:#5ccb7a; --bad:#ff8087; } }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:24px 16px 48px; background:var(--bg); color:var(--ink);
+         font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif; }
+  main { max-width:960px; margin:0 auto; }
+  h1 { margin:0 0 4px; font-size:26px; }
+  p.lead { margin:0 0 20px; color:var(--muted); max-width:62ch; }
+  .presets { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:16px; }
+  button { font:inherit; padding:6px 12px; border:1px solid var(--line); border-radius:999px;
+           background:var(--card); color:var(--ink); cursor:pointer; }
+  button[aria-pressed="true"] { border-color:var(--accent); color:var(--accent); font-weight:600; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  @media (max-width:720px) { .grid { grid-template-columns:1fr; } }
+  label { display:block; font-weight:600; margin-bottom:4px; }
+  textarea, input { width:100%; border:1px solid var(--line); border-radius:8px; padding:10px;
+                    background:var(--card); color:var(--ink); }
+  textarea { height:280px; font:13px/1.55 ui-monospace,Menlo,Consolas,monospace; white-space:pre;
+             resize:vertical; }
+  input { font:inherit; }
+  .memory { display:grid; grid-template-columns:3fr 1fr; gap:12px; margin:12px 0; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px;
+          margin-top:12px; }
+  #verdict { font-size:19px; font-weight:700; }
+  #detail { margin:6px 0 0; white-space:pre-wrap; color:var(--muted);
+            font:13px/1.5 ui-monospace,Menlo,Consolas,monospace; }
+  table { width:100%; border-collapse:collapse; }
+  td, th { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); }
+  .good { color:var(--good); } .bad { color:var(--bad); }
+  footer { margin-top:20px; color:var(--muted); font-size:13px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Is that memory still true?</h1>
+  <p class="lead">An AI agent saved a note about some code. The code was then edited. Pick a
+     scenario, or edit either side yourself. The real Cogni detector runs in your browser.</p>
+  <div class="presets" id="presets"></div>
+  <div class="memory">
+    <div><label for="note">What the agent remembers</label><input id="note"></div>
+    <div><label for="cite">Cited line(s)</label><input id="cite" inputmode="numeric"></div>
+  </div>
+  <div class="grid">
+    <div><label for="before">Code when the note was saved</label><textarea id="before" spellcheck="false"></textarea></div>
+    <div><label for="after">Code now</label><textarea id="after" spellcheck="false"></textarea></div>
+  </div>
+  <div class="card" aria-live="polite">
+    <div id="verdict">Loading Python in your browser…</div>
+    <div id="detail"></div>
+  </div>
+  <div class="card">
+    <table>
+      <thead><tr><th>Method</th><th>Says the note is</th></tr></thead>
+      <tbody id="others"></tbody>
+    </table>
+  </div>
+  <footer>The other methods are minimal versions of common approaches, for comparison. Nothing you
+     type leaves this page.</footer>
+</main>
+<script type="module">
+const SOURCES = __SOURCES__;
+const PRESETS = __PRESETS__;
+const $ = id => document.getElementById(id);
+let run = null;
+
+function load(preset, button) {
+  for (const key of ["note", "cite", "before", "after"]) $(key).value = preset[key];
+  document.querySelectorAll("#presets button").forEach(b => b.setAttribute("aria-pressed", b === button));
+  update();
+}
+
+function update() {
+  if (!run) return;
+  const result = JSON.parse(run($("before").value, $("after").value, $("cite").value));
+  const verdict = $("verdict");
+  verdict.className = result.error ? "bad" : result.trusted ? "good" : "bad";
+  verdict.textContent = result.error ? result.error
+    : result.trusted ? "Cogni: still true. Safe to use."
+    : "Cogni: outdated. Do not rely on it.";
+  $("detail").textContent = result.detail || "";
+  $("others").replaceChildren(...(result.others || []).map(([name, flagged]) => {
+    const row = document.createElement("tr");
+    const method = document.createElement("td");
+    const says = document.createElement("td");
+    method.textContent = name;
+    says.textContent = flagged ? "outdated" : "still true";
+    says.className = flagged ? "bad" : "good";
+    row.append(method, says);
+    return row;
+  }));
+}
+
+PRESETS.forEach((preset, i) => {
+  const button = document.createElement("button");
+  button.textContent = preset.title;
+  button.onclick = () => load(preset, button);
+  $("presets").append(button);
+  if (i === 0) load(preset, button);
+});
+["before", "after", "cite"].forEach(id => $(id).addEventListener("input", update));
+
+const PYODIDE = "https://cdn.jsdelivr.net/npm/pyodide@__VERSION__/";
+try {
+  const { loadPyodide } = await import(PYODIDE + "pyodide.mjs");
+  const py = await loadPyodide({ indexURL: PYODIDE });
+  py.FS.mkdir("cogni");
+  py.FS.writeFile("cogni/__init__.py", "");
+  for (const [name, text] of Object.entries(SOURCES)) py.FS.writeFile("cogni/" + name, text);
+  py.runPython(`
+import json, sys
+sys.path.insert(0, ".")
+from cogni.detectors import DETECTORS, check
+from cogni.evidence import capture
+
+class One:
+    def __init__(self, text): self.text = text
+    def read(self, path): return self.text if path == "app.py" else None
+    def python_files(self): return ["app.py"]
+
+SHOWN = [("Hash the whole file", "file-hash"), ("Compare the same line numbers", "line-range"),
+         ("Search for the cited text", "line-search"), ("Hash the function or class", "symbol-hash")]
+
+def run(before, after, cite):
+    try:
+        first, _, last = cite.strip().partition("-")
+        anchor = capture("app.py", before, int(first), int(last or first), tree=One(before))
+    except ValueError as error:
+        return json.dumps({"error": "Cannot cite that: " + str(error)})
+    now = One(after)
+    verdict = check(anchor, now)
+    detail = ["watching: " + anchor.text.strip()]
+    detail += ["also watching: " + anchor.describe(key) for _, key in anchor.deps]
+    detail += ["no longer found: " + anchor.describe(key) for _, key in verdict.lost]
+    return json.dumps({"trusted": verdict.trusted, "detail": "\\n".join(detail),
+                       "others": [(label, DETECTORS[name](anchor, now)) for label, name in SHOWN]})
+`);
+  run = py.globals.get("run");
+  update();
+} catch (error) {
+  $("verdict").textContent = "Could not load Python in this browser.";
+  $("detail").textContent = String(error);
+}
+</script>
+</body>
+</html>

@@ -23,7 +23,10 @@ The cited line above did not change. The constant it reads did.
 
 ## Try it
 
-Needs Python 3.10 or newer.
+**In a browser:** open [docs/playground.html](docs/playground.html) and edit code to
+see what each method concludes.
+
+**Installed** (Python 3.10 or newer):
 
 ```bash
 pip install .        # from this folder
@@ -125,6 +128,7 @@ English.
 ```bash
 pip install -e ".[dev]"
 pytest
+python playground/build.py        # after changing the detector
 python bench/stalebench.py path/to/a/git/clone
 ```
 
