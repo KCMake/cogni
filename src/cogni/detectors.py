@@ -1,0 +1,250 @@
+"""Staleness detectors.
+
+Every detector answers one question: given an anchor recorded earlier and the
+repository as it is now, should the memory still be trusted?
+
+All of them are used by the benchmark in `bench/`. The product uses `check`
+(the "cogni" detector). The others are faithful, minimal versions of common
+approaches so they can be compared on equal terms.
+"""
+
+from __future__ import annotations
+
+from collections import Counter
+from dataclasses import dataclass
+from typing import Callable, Iterable, Protocol
+
+from .evidence import MODULE, Anchor, digest, parse, squash, symbol_ast_form, symbol_text
+
+
+class Tree(Protocol):
+    """A snapshot of a repository: either a working directory or a git commit."""
+
+    def read(self, path: str) -> str | None: ...
+
+    def python_files(self) -> Iterable[str]: ...
+
+
+VERIFIED, MOVED, CHANGED, MISSING = "verified", "moved", "changed", "missing"
+TRUSTED = (VERIFIED, MOVED)
+
+
+@dataclass
+class Verdict:
+    status: str
+    path: str  # where the evidence is now
+    lines: tuple[int, int] | None = None
+    lost: tuple[tuple[str, str], ...] = ()  # facts that can no longer be found
+
+    @property
+    def trusted(self) -> bool:
+        return self.status in TRUSTED
+
+
+def _find_lines(source: str, cited: str) -> tuple[int, int] | None:
+    """Locate the cited block anywhere in the file, ignoring whitespace."""
+    want = squash(cited).split("\n")
+    have = [(i + 1, " ".join(l.split())) for i, l in enumerate(source.splitlines()) if l.strip()]
+    for i in range(len(have) - len(want) + 1):
+        if all(have[i + j][1] == want[j] for j in range(len(want))):
+            return have[i][0], have[i + len(want) - 1][0]
+    return None
+
+
+def _facts_in(source: str, anchor: Anchor):
+    """Return (lost facts, line span of the found ones) for a candidate file."""
+    parsed = parse(source)
+    if parsed is None:
+        return tuple(anchor.facts), None
+    wanted = set(anchor.facts)
+    found: dict[tuple[str, str], list] = {}
+    for unit in parsed.units:
+        if (unit.scope, unit.key) in wanted:
+            found.setdefault((unit.scope, unit.key), []).append(unit)
+    needed = Counter(anchor.facts)
+    lost = tuple(f for f, count in needed.items() if len(found.get(f, ())) < count)
+    if not found:
+        return lost, None
+    # When a fact appears several times, report the copy nearest the old spot.
+    spots = [min(us, key=lambda u: abs(u.start - anchor.start)) for us in found.values()]
+    return lost, (min(u.start for u in spots), max(u.end for u in spots))
+
+
+def _prefer_same_name(old_path: str, homes: list) -> list:
+    """If several files match, a file with the same name is the likely move."""
+    name = old_path.rsplit("/", 1)[-1]
+    same = [h for h in homes if h[0].rsplit("/", 1)[-1] == name]
+    return same or homes
+
+
+def _lost_deps(anchor: Anchor, tree: Tree, home: str) -> tuple:
+    """Constants the cited code relied on that no longer have the same value."""
+    lost = []
+    for path, key in anchor.deps:
+        # A constant defined beside the cited code travels with it.
+        source = tree.read(home if path == anchor.path else path)
+        parsed = None if source is None else parse(source)
+        name = key.split(" = ", 1)[0]
+        if parsed is not None:
+            if parsed.constants.get(name) != key:
+                lost.append((MODULE, key))
+            continue
+        homes = []
+        for other_path in tree.python_files():
+            other = tree.read(other_path)
+            if other is not None and name in other:
+                found = parse(other)
+                if found is not None and found.constants.get(name) == key:
+                    homes.append((other_path, None))
+        if len(_prefer_same_name(path, homes)) != 1:
+            lost.append((MODULE, key))
+    return tuple(lost)
+
+
+def check(anchor: Anchor, tree: Tree, follow_moves: bool = True, use_deps: bool = True) -> Verdict:
+    """The Cogni detector: are the cited facts, and what they rely on, intact?"""
+    verdict = _check_facts(anchor, tree, follow_moves)
+    if use_deps and verdict.trusted and anchor.deps:
+        lost = _lost_deps(anchor, tree, verdict.path)
+        if lost:
+            return Verdict(CHANGED, verdict.path, verdict.lines, lost)
+    return verdict
+
+
+def _check_facts(anchor: Anchor, tree: Tree, follow_moves: bool) -> Verdict:
+    source = tree.read(anchor.path)
+
+    if not anchor.facts:  # not Python, or only comments/docstrings were cited
+        if source is None:
+            return Verdict(MISSING, anchor.path)
+        span = _find_lines(source, anchor.text)
+        if span is None:
+            return Verdict(CHANGED, anchor.path)
+        return Verdict(VERIFIED, anchor.path, span)
+
+    scopes = {scope for scope, _ in anchor.facts}
+    lost, span = tuple(anchor.facts), None
+    if source is not None:
+        lost, span = _facts_in(source, anchor)
+        if not lost:
+            return Verdict(VERIFIED, anchor.path, span)
+
+    # Maybe the code was moved to another file. Only follow it if the whole
+    # function or class is gone from here, and exactly one other file has it.
+    here = parse(source) if source is not None else None
+    gone = here is None or any(s != MODULE and s not in here.scopes for s in scopes)
+    if follow_moves and (source is None or (gone and MODULE not in scopes)):
+        # Cheap text filter before parsing every file in the repository.
+        names = [s.rsplit(".", 1)[-1] for s in scopes if s]
+        homes = []
+        for path in tree.python_files():
+            if path == anchor.path:
+                continue
+            other = tree.read(path)
+            if other is None or any(n not in other for n in names):
+                continue
+            other_lost, other_span = _facts_in(other, anchor)
+            if not other_lost:
+                homes.append((path, other_span))
+        homes = _prefer_same_name(anchor.path, homes)
+        if len(homes) == 1:
+            return Verdict(MOVED, homes[0][0], homes[0][1])
+
+    if source is None or (gone and span is None):
+        return Verdict(MISSING, anchor.path, None, lost)
+    return Verdict(CHANGED, anchor.path, span, lost)
+
+
+# --- Baselines. Each returns True when it would flag the memory as stale. ---
+
+
+def never(anchor: Anchor, tree: Tree) -> bool:
+    return False
+
+
+def file_deleted(anchor: Anchor, tree: Tree) -> bool:
+    return tree.read(anchor.path) is None
+
+
+def file_hash(anchor: Anchor, tree: Tree) -> bool:
+    source = tree.read(anchor.path)
+    return source is None or digest(source) != anchor.file_hash
+
+
+def lines_fixed(anchor: Anchor, tree: Tree) -> bool:
+    source = tree.read(anchor.path)
+    if source is None:
+        return True
+    now = "\n".join(source.splitlines()[anchor.start - 1 : anchor.end])
+    return now != anchor.text
+
+
+def lines_search(anchor: Anchor, tree: Tree) -> bool:
+    source = tree.read(anchor.path)
+    return source is None or _find_lines(source, anchor.text) is None
+
+
+def lines_search_moves(anchor: Anchor, tree: Tree) -> bool:
+    """Control: text search that also follows moved files, with no syntax tree."""
+    if not lines_search(anchor, tree):
+        return False
+    if tree.read(anchor.path) is not None:
+        return True
+    homes = []
+    for path in tree.python_files():
+        other = tree.read(path)
+        if other is not None and _find_lines(other, anchor.text):
+            homes.append((path, None))
+    return len(_prefer_same_name(anchor.path, homes)) != 1
+
+
+def _symbol_hash(anchor: Anchor, tree: Tree, normalised: bool) -> bool:
+    source = tree.read(anchor.path)
+    if source is None:
+        return True
+    parsed = parse(source)
+    if parsed is None:
+        return True
+    if normalised:
+        if anchor.symbol and anchor.symbol not in parsed.scopes:
+            return True
+        return digest(symbol_ast_form(parsed, anchor.symbol)) != anchor.symbol_ast_hash
+    text = symbol_text(source, parsed, anchor.symbol)
+    return text is None or digest(text) != anchor.symbol_text_hash
+
+
+def symbol_hash_text(anchor: Anchor, tree: Tree) -> bool:
+    return _symbol_hash(anchor, tree, normalised=False)
+
+
+def symbol_hash_ast(anchor: Anchor, tree: Tree) -> bool:
+    return _symbol_hash(anchor, tree, normalised=True)
+
+
+def cogni(anchor: Anchor, tree: Tree) -> bool:
+    return not check(anchor, tree).trusted
+
+
+def cogni_no_deps(anchor: Anchor, tree: Tree) -> bool:
+    """Control: do not track the constants that the cited code reads."""
+    return not check(anchor, tree, use_deps=False).trusted
+
+
+def cogni_no_moves(anchor: Anchor, tree: Tree) -> bool:
+    """Control: syntax-tree facts only, without following moved code."""
+    return not check(anchor, tree, follow_moves=False).trusted
+
+
+DETECTORS: dict[str, Callable[[Anchor, Tree], bool]] = {
+    "never-check": never,
+    "file-deleted": file_deleted,
+    "file-hash": file_hash,
+    "line-range": lines_fixed,
+    "line-search": lines_search,
+    "line-search+moves": lines_search_moves,
+    "symbol-hash": symbol_hash_text,
+    "symbol-ast-hash": symbol_hash_ast,
+    "cogni-no-moves": cogni_no_moves,
+    "cogni-no-deps": cogni_no_deps,
+    "cogni": cogni,
+}

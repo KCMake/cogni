@@ -1,0 +1,499 @@
+#!/usr/bin/env python3
+"""StaleBench: how well can a memory system tell that a code memory is outdated?
+
+Method
+  1. Pick an old commit. Generate facts from its source code ("`retries` of
+     `Client.get` defaults to 3"). Each fact cites the lines that prove it.
+  2. Jump forward N commits. Work out from the syntax tree whether each fact is
+     still true. This is the ground truth.
+  3. Ask every detector whether it would flag the memory. Detectors only see the
+     citation, never the fact, so none of them is told the answer.
+
+No language model is involved, so results are exactly reproducible.
+"""
+
+from __future__ import annotations
+
+import argparse
+import ast
+import json
+import random
+import subprocess
+import sys
+import time
+import warnings
+from collections import defaultdict
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
+
+from cogni.detectors import DETECTORS  # noqa: E402
+from cogni.evidence import capture  # noqa: E402
+
+CITATION_STYLES = ("exact", "padded", "whole-symbol")
+EXCLUDED_PARTS = {"tests", "test", "docs", "examples", "benchmarks", "scripts"}
+
+
+# --------------------------------------------------------------------- git ---
+
+
+class Repo:
+    def __init__(self, path: Path):
+        self.path = path
+        self._cat = subprocess.Popen(
+            ["git", "-C", str(path), "cat-file", "--batch"],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+        )
+        self._blobs: dict[str, str] = {}
+
+    def git(self, *args: str) -> str:
+        return subprocess.run(
+            ["git", "-C", str(self.path), *args], check=True, capture_output=True, text=True
+        ).stdout
+
+    def history(self) -> list[str]:
+        """First-parent commits, oldest first."""
+        return self.git("rev-list", "--first-parent", "--reverse", "HEAD").split()
+
+    def blob(self, sha: str) -> str:
+        if sha not in self._blobs:
+            self._cat.stdin.write(f"{sha}\n".encode())
+            self._cat.stdin.flush()
+            size = int(self._cat.stdout.readline().split()[2])
+            data = self._cat.stdout.read(size + 1)[:-1]
+            self._blobs[sha] = data.decode("utf-8", "replace")
+        return self._blobs[sha]
+
+
+def renames_between(repo: Repo, old: str, new: str) -> dict[str, str]:
+    out = repo.git("diff", "-M", "--name-status", "--diff-filter=R", "-l0", old, new)
+    return {a: b for _, a, b in (line.split("\t") for line in out.splitlines())}
+
+
+class CommitTree:
+    """The repository as of one commit, library code only."""
+
+    def __init__(self, repo: Repo, commit: str):
+        self.repo = repo
+        self.files: dict[str, str] = {}
+        for line in repo.git("ls-tree", "-r", commit).splitlines():
+            meta, path = line.split("\t", 1)
+            mode, kind, sha = meta.split()
+            if kind != "blob" or mode == "120000" or not path.endswith(".py"):
+                continue
+            self.files[path] = sha
+        self._library = [p for p in sorted(self.files) if is_library(p)]
+
+    def read(self, path: str) -> str | None:
+        sha = self.files.get(path)
+        return None if sha is None else self.repo.blob(sha)
+
+    def python_files(self) -> list[str]:
+        return self._library
+
+
+def is_library(path: str) -> bool:
+    parts = Path(path).parts
+    return not (EXCLUDED_PARTS & set(parts[:-1])) and not parts[-1].startswith(("test_", "conftest"))
+
+
+# ------------------------------------------------------------------ claims ---
+# This section is deliberately independent of cogni.evidence: it defines what is
+# *true*, and must not share code with the thing being graded.
+
+_trees: dict[str, ast.Module | None] = {}
+
+
+def module(source: str) -> ast.Module | None:
+    if source not in _trees:
+        try:
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore", SyntaxWarning)
+                _trees[source] = ast.parse(source)
+        except (SyntaxError, ValueError):
+            _trees[source] = None
+    return _trees[source]
+
+
+DEFS = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
+
+
+def children(node) -> list:
+    """Statements directly in this scope, looking through if/try/with blocks."""
+    out = []
+    for child in ast.iter_child_nodes(node):
+        if isinstance(child, ast.stmt):
+            out.append(child)
+            if not isinstance(child, DEFS):
+                out.extend(children(child))
+        elif isinstance(child, (ast.excepthandler, ast.match_case)):
+            out.extend(children(child))
+    return out
+
+
+def lookup(tree: ast.Module, qualname: str) -> list:
+    nodes = [tree]
+    for part in filter(None, qualname.split(".")):
+        nodes = [c for n in nodes for c in children(n) if isinstance(c, DEFS) and c.name == part]
+    return nodes
+
+
+def walk_scopes(tree: ast.Module):
+    stack = [("", tree)]
+    while stack:
+        name, node = stack.pop()
+        yield name, node
+        for child in children(node):
+            if isinstance(child, DEFS):
+                stack.append((f"{name}.{child.name}" if name else child.name, child))
+
+
+def arguments(fn):
+    a = fn.args
+    positional = a.posonlyargs + a.args
+    pad = [None] * (len(positional) - len(a.defaults))
+    yield from zip(positional, pad + list(a.defaults))
+    yield from zip(a.kwonlyargs, a.kw_defaults)
+
+
+def is_literal(node) -> bool:
+    try:
+        ast.literal_eval(node)
+        return True
+    except (ValueError, TypeError, SyntaxError, MemoryError, RecursionError):
+        return False
+
+
+def call_name(node: ast.Call) -> str:
+    return ast.unparse(node.func)
+
+
+def own_calls(statement):
+    """Calls made by a statement itself, not by blocks nested inside it."""
+    for child in ast.iter_child_nodes(statement):
+        if isinstance(child, ast.expr):
+            yield from (n for n in ast.walk(child) if isinstance(n, ast.Call))
+
+
+def facts_of(node, kind: str) -> set:
+    """Every fact of one kind that holds for one scope node."""
+    if kind == "default" and not isinstance(node, (ast.Module, ast.ClassDef)):
+        return {(a.arg, ast.unparse(d)) for a, d in arguments(node) if d is not None}
+    if kind == "param" and not isinstance(node, (ast.Module, ast.ClassDef)):
+        return {(a.arg,) for a, _ in arguments(node)}
+    if kind == "constant" and isinstance(node, (ast.Module, ast.ClassDef)):
+        last = {}
+        for c in children(node):
+            if isinstance(c, ast.Assign) and len(c.targets) == 1:
+                target, value = c.targets[0], c.value
+            elif isinstance(c, ast.AnnAssign) and c.value is not None:
+                target, value = c.target, c.value
+            else:
+                continue
+            if isinstance(target, ast.Name):
+                last[target.id] = ast.unparse(value)
+        return set(last.items())
+    if kind == "method" and isinstance(node, ast.ClassDef):
+        return {(c.name,) for c in children(node) if isinstance(c, DEFS[:2])}
+    if kind == "base" and isinstance(node, ast.ClassDef):
+        return {(ast.unparse(b),) for b in node.bases}
+    if kind == "raises" and isinstance(node, DEFS[:2]):
+        out = set()
+        for c in children(node):
+            if isinstance(c, ast.Raise) and c.exc is not None:
+                exc = c.exc.func if isinstance(c.exc, ast.Call) else c.exc
+                out.add((ast.unparse(exc),))
+        return out
+    if kind == "calls" and isinstance(node, DEFS[:2]):
+        return {(call_name(n),) for c in children(node) if not isinstance(c, DEFS) for n in own_calls(c)}
+    return set()
+
+
+def source_file(tree, from_path: str, level: int, dotted: str) -> str | None:
+    """Which file in the repository does `from <dotted> import ...` refer to?"""
+    tail = dotted.split(".") if dotted else []
+    if level:
+        base = list(Path(from_path).parts[:-1])
+        base = base[: len(base) - (level - 1)]
+        roots = [base]
+    else:
+        roots = [[], ["src"]]
+    for root in roots:
+        stem = "/".join(root + tail)
+        for candidate in (f"{stem}.py", f"{stem}/__init__.py" if stem else "__init__.py"):
+            if tree.read(candidate) is not None:
+                return candidate
+    return None
+
+
+def named_value(tree, path: str, name: str, hops: int = 3) -> str | None:
+    """The literal behind a module-level name, following imports."""
+    source = tree.read(path)
+    root = None if source is None else module(source)
+    if root is None:
+        return None
+    constants = dict(facts_of(root, "constant"))
+    if name in constants:
+        value = ast.parse(constants[name], mode="eval").body
+        return constants[name] if is_literal(value) else None
+    for c in children(root):
+        if isinstance(c, ast.ImportFrom) and hops:
+            for alias in c.names:
+                if (alias.asname or alias.name) == name:
+                    target = source_file(tree, path, c.level, c.module or "")
+                    return target and named_value(tree, target, alias.name, hops - 1)
+    return None
+
+
+def effective_defaults(tree, path: str, node) -> set:
+    out = set()
+    for arg, default in arguments(node):
+        if default is None:
+            continue
+        if isinstance(default, ast.Name):
+            value = named_value(tree, path, default.id)
+            if value is not None:
+                out.add((arg.arg, value))
+        elif is_literal(default):
+            out.add((arg.arg, ast.unparse(default)))
+    return out
+
+
+def generate(tree: CommitTree) -> list[dict]:
+    """All claims that can be made about the library code at one commit."""
+    claims = []
+
+    def add(kind, path, qual, fact, node):
+        claims.append(
+            {"kind": kind, "path": path, "qual": qual, "fact": fact,
+             "start": node.lineno, "end": node.end_lineno}
+        )
+
+    for path in tree.python_files():
+        root = module(tree.read(path))
+        if root is None:
+            continue
+        for qual, node in walk_scopes(root):
+            if len(lookup(root, qual)) != 1:
+                continue  # overloaded or redefined names are ambiguous
+            if isinstance(node, DEFS[:2]):
+                for arg, default in arguments(node):
+                    if arg.arg in ("self", "cls"):
+                        continue
+                    add("param", path, qual, (arg.arg,), arg)
+                    if isinstance(default, ast.Name) and default.id.lstrip("_").isupper():
+                        value = named_value(tree, path, default.id)
+                        if value is not None:
+                            add("indirect-default", path, qual, (arg.arg, value), default)
+                    if default is not None and is_literal(default):
+                        add("default", path, qual, (arg.arg, ast.unparse(default)), default)
+                for c in children(node):
+                    if isinstance(c, ast.Raise) and c.exc is not None:
+                        exc = c.exc.func if isinstance(c.exc, ast.Call) else c.exc
+                        add("raises", path, qual, (ast.unparse(exc),), c)
+                    elif isinstance(c, (ast.Assign, ast.Expr, ast.Return, ast.AnnAssign)):
+                        for call in own_calls(c):
+                            name = call_name(call)
+                            if len(name) < 40 and "(" not in name:
+                                add("calls", path, qual, (name,), c)
+                                break
+            else:
+                constants = dict(facts_of(node, "constant"))
+                for c in children(node):
+                    if isinstance(c, (ast.Assign, ast.AnnAssign)) and c.value is not None:
+                        target = c.targets[0] if isinstance(c, ast.Assign) else c.target
+                        if (isinstance(target, ast.Name) and is_literal(c.value)
+                                and constants.get(target.id) == ast.unparse(c.value)):
+                            add("constant", path, qual, (target.id, ast.unparse(c.value)), c)
+                if isinstance(node, ast.ClassDef):
+                    for base in node.bases:
+                        add("base", path, qual, (ast.unparse(base),), base)
+                    for c in children(node):
+                        if isinstance(c, DEFS[:2]) and not c.name.startswith("__"):
+                            claims.append({"kind": "method", "path": path, "qual": qual,
+                                           "fact": (c.name,), "start": c.lineno, "end": c.lineno})
+    return claims
+
+
+def sample(claims: list[dict], per_kind: int, rng: random.Random) -> list[dict]:
+    by_kind = defaultdict(list)
+    for c in claims:
+        by_kind[c["kind"]].append(c)
+    picked = []
+    for kind in sorted(by_kind):
+        picked += rng.sample(by_kind[kind], min(per_kind, len(by_kind[kind])))
+    return picked
+
+
+class Truth:
+    """Is a claim still true in a later snapshot?"""
+
+    def __init__(self, tree: CommitTree, renames: dict[str, str] | None = None):
+        self.tree = tree
+        self.renames = renames or {}  # git's own rename detection
+        self._index: dict[str, list[str]] | None = None
+
+    def index(self) -> dict[str, list[str]]:
+        if self._index is None:
+            self._index = defaultdict(list)
+            for path in self.tree.python_files():
+                root = module(self.tree.read(path))
+                if root is not None:
+                    for qual, _ in walk_scopes(root):
+                        if qual:
+                            self._index[qual].append(path)
+        return self._index
+
+    def holds_at(self, claim: dict, path: str) -> bool | None:
+        """None means the subject itself is not in this file."""
+        source = self.tree.read(path)
+        root = None if source is None else module(source)
+        if root is None:
+            return None
+        nodes = lookup(root, claim["qual"])
+        if not nodes:
+            return None
+        if claim["kind"] == "indirect-default":
+            return any(tuple(claim["fact"]) in effective_defaults(self.tree, path, n)
+                       for n in nodes if isinstance(n, DEFS[:2]))
+        return any(tuple(claim["fact"]) in facts_of(n, claim["kind"]) for n in nodes)
+
+    def __call__(self, claim: dict) -> tuple[bool, bool]:
+        """(true following moved code, true at the original path only)."""
+        at_path = self.holds_at(claim, claim["path"])
+        if at_path is not None:
+            return at_path, at_path
+        renamed = self.renames.get(claim["path"])
+        if renamed:
+            there = self.holds_at(claim, renamed)
+            if there is not None:
+                return there, False
+        if claim["qual"]:
+            homes = sorted(set(self.index().get(claim["qual"], [])))
+        else:  # module constant whose file is gone: look for the same name
+            homes = [p for p in self.tree.python_files()
+                     if self.tree.read(claim["path"]) is None and self.holds_at(claim, p)]
+        moved = len(homes) == 1 and bool(self.holds_at(claim, homes[0]))
+        return moved, False
+
+
+# --------------------------------------------------------------- the run -----
+
+
+def cite(claim: dict, source: str, style: str) -> tuple[int, int]:
+    start, end = claim["start"], claim["end"]
+    total = len(source.splitlines())
+    if style == "padded":  # a careless citation: three extra lines each side
+        return max(1, start - 3), min(total, end + 3)
+    if style == "whole-symbol" and claim["qual"]:
+        node = lookup(module(source), claim["qual"])[0]
+        first = min([node.lineno] + [d.lineno for d in node.decorator_list])
+        return first, node.end_lineno
+    return start, end
+
+
+def run_repo(path: Path, bases: int, horizons: list[int], per_kind: int, seed: int) -> list[dict]:
+    repo = Repo(path)
+    history = repo.history()
+    rng = random.Random(f"{seed}:{path.name}")
+    # Spread starting points over the second half of history.
+    first, last = len(history) // 2, len(history) - 1 - min(horizons)
+    starts = [first + (last - first) * i // max(1, bases - 1) for i in range(bases)]
+    rows = []
+    for start in starts:
+        old = CommitTree(repo, history[start])
+        claims = sample(generate(old), per_kind, rng)
+        anchors = {}
+        for i, claim in enumerate(claims):
+            source = old.read(claim["path"])
+            for style in CITATION_STYLES:
+                anchors[i, style] = capture(claim["path"], source, *cite(claim, source, style), tree=old)
+        for horizon in horizons:
+            if start + horizon >= len(history):
+                continue
+            new = CommitTree(repo, history[start + horizon])
+            truth = Truth(new, renames_between(repo, history[start], history[start + horizon]))
+            for i, claim in enumerate(claims):
+                true_moved, true_strict = truth(claim)
+                for style in CITATION_STYLES:
+                    anchor = anchors[i, style]
+                    rows.append({
+                        "repo": path.name, "base": history[start][:10], "horizon": horizon,
+                        "kind": claim["kind"], "style": style,
+                        "true": true_moved, "true_strict": true_strict,
+                        "flag": {n: d(anchor, new) for n, d in DETECTORS.items()},
+                    })
+    return rows
+
+
+def score(rows: list[dict], name: str, truth_key: str = "true") -> dict:
+    tp = fp = fn = tn = 0
+    for r in rows:
+        stale, flagged = not r[truth_key], r["flag"][name]
+        tp += stale and flagged
+        fn += stale and not flagged
+        fp += (not stale) and flagged
+        tn += (not stale) and not flagged
+    recall = tp / (tp + fn) if tp + fn else float("nan")
+    false_alarm = fp / (fp + tn) if fp + tn else float("nan")
+    precision = tp / (tp + fp) if tp + fp else float("nan")
+    f1 = 2 * tp / (2 * tp + fp + fn) if tp else 0.0
+    return {"caught": recall, "false_alarm": false_alarm, "precision": precision, "f1": f1,
+            "balanced_accuracy": (recall + 1 - false_alarm) / 2,
+            "n": len(rows), "stale": tp + fn}
+
+
+def table(rows: list[dict], truth_key: str = "true") -> str:
+    out = ["| Detector | Outdated memories caught | False alarms on true memories | Precision | F1 |",
+           "|---|---|---|---|---|"]
+    for name in DETECTORS:
+        s = score(rows, name, truth_key)
+        precision = "n/a" if s["precision"] != s["precision"] else f"{s['precision']:.1%}"
+        out.append(f"| {name} | {s['caught']:.1%} | {s['false_alarm']:.1%} | {precision} | {s['f1']:.2f} |")
+    return "\n".join(out)
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("repos", nargs="+", type=Path, help="paths to local git clones")
+    ap.add_argument("--bases", type=int, default=8)
+    ap.add_argument("--horizons", type=int, nargs="+", default=[25, 100, 400])
+    ap.add_argument("--per-kind", type=int, default=25)
+    ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--out", type=Path, help="write raw rows and scores as JSON")
+    args = ap.parse_args()
+
+    rows, heads = [], {}
+    for path in args.repos:
+        started = time.time()
+        got = run_repo(path, args.bases, args.horizons, args.per_kind, args.seed)
+        heads[path.name] = Repo(path).git("rev-parse", "HEAD").strip()
+        print(f"{path.name}: {len(got)} rows in {time.time() - started:.0f}s", file=sys.stderr)
+        rows += got
+
+    for style in CITATION_STYLES:
+        subset = [r for r in rows if r["style"] == style]
+        s = score(subset, "cogni")
+        print(f"\n### {style} citations ({s['n']} checks, {s['stale']} outdated)\n")
+        print(table(subset))
+    hard = [r for r in rows if r["style"] == "exact" and r["kind"] == "indirect-default"]
+    if hard:
+        s = score(hard, "cogni")
+        print(f"\n### indirect defaults only ({s['n']} checks, {s['stale']} outdated)\n")
+        print(table(hard))
+
+    if args.out:
+        summary = {
+            "config": {"bases": args.bases, "horizons": args.horizons,
+                       "per_kind": args.per_kind, "seed": args.seed, "heads": heads},
+            "scores": {style: {n: score([r for r in rows if r["style"] == style], n)
+                               for n in DETECTORS} for style in CITATION_STYLES},
+        }
+        args.out.parent.mkdir(parents=True, exist_ok=True)
+        args.out.write_text(json.dumps(summary, indent=2) + "\n")
+        args.out.with_suffix(".rows.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+
+
+if __name__ == "__main__":
+    main()
