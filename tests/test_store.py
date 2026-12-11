@@ -170,3 +170,22 @@ def test_citing_one_parameter_ignores_its_neighbours(repo):
     assert store.verify(store.get(memory.id)).status == "verified"
     edit(repo, "LIMIT = 4", "LIMIT = 5")
     assert store.verify(store.get(memory.id)).status == "changed"
+
+
+def test_resaving_after_a_constant_changed_gives_a_fresh_memory(repo):
+    (repo / "pool.py").write_text("LIMIT = 4\n\ndef run(n=LIMIT):\n    return n\n")
+    store = Store()
+    old = store.remember("run defaults to LIMIT workers", ["pool.py:3"])
+    edit(repo, "LIMIT = 4", "LIMIT = 16")
+    new = store.remember("run defaults to LIMIT workers", ["pool.py:3"])
+    assert new.id != old.id
+    assert store.verify(new).status == "verified"
+
+
+def test_resaving_under_a_changed_condition_gives_a_fresh_memory(repo):
+    (repo / "pool.py").write_text("def f(x):\n    if x < 0:\n        raise ValueError\n")
+    store = Store()
+    old = store.remember("rejects bad x", ["pool.py:3"])
+    assert store.remember("rejects bad x", ["pool.py:3"]).id == old.id
+    edit(repo, "x < 0", "x < 5")
+    assert store.remember("rejects bad x", ["pool.py:3"]).id != old.id

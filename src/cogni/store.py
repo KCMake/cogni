@@ -125,6 +125,11 @@ def _only(anchor: Anchor) -> tuple[str, str] | None:
     return None
 
 
+def _evidence(anchor: Anchor) -> tuple:
+    """Everything a check depends on. Equal evidence means a true duplicate."""
+    return anchor.path, anchor.text, anchor.facts, anchor.deps, anchor.guards
+
+
 @dataclass
 class Memory:
     id: str
@@ -278,10 +283,7 @@ class Store:
         text = self._clean(text)
         for existing in self.all():  # agents often re-learn the same thing
             same_text = " ".join(existing.text.lower().split()) == " ".join(text.lower().split())
-            same_code = [(a.path, a.facts, a.text) for a in existing.anchors] == [
-                (a.path, a.facts, a.text) for a in anchors
-            ]
-            if same_text and same_code:
+            if same_text and list(map(_evidence, existing.anchors)) == list(map(_evidence, anchors)):
                 return existing
         memory = Memory(secrets.token_hex(4), text, anchors)
         self._save(memory)

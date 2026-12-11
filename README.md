@@ -17,6 +17,7 @@ and needs no API key.
     when it was written:
           def get(self, url, timeout=DEFAULT_TIMEOUT):
     no longer found: DEFAULT_TIMEOUT = 30
+    it is now: DEFAULT_TIMEOUT = 5
 ```
 
 The cited line above did not change. The constant it reads did.
