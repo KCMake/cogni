@@ -132,6 +132,12 @@ def _callback_bodies(node: Node) -> list[Node]:
     return sorted(found, key=lambda n: n.start_byte)
 
 
+def _nested_name(body: Node) -> str:
+    function = body.parent
+    name = None if function is None else function.child_by_field_name("name")
+    return "a nested function" if function is None or name is None else _text(name)
+
+
 class _Collector:
     def __init__(self) -> None:
         self.units: list[Unit] = []
@@ -175,7 +181,11 @@ class _Collector:
         key = prefix + mark(value, elide=True)
         self.add(scope, node, key, show or _show(node), refs=_refs(value, elide=True))
         for body in _callback_bodies(value):
+            # What runs inside a nested function runs later, so say so.
+            outer = self.guards
+            self.guards = outer + (f"inside {_nested_name(body)}",)
             self.statements(_kids(body), scope)
+            self.guards = outer
 
     def isolated(self, statements: list[Node], scope: str) -> None:
         outer, self.guards = self.guards, ()  # conditions do not cross into a function

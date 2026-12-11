@@ -11,10 +11,10 @@
 | line-search+moves | 55.8% | 3.1% | 54.7% | 0.55 |
 | symbol-hash | 99.9% | 25.7% | 20.9% | 0.35 |
 | symbol-ast-hash | 99.8% | 23.1% | 22.6% | 0.37 |
-| cogni-no-moves | 99.2% | 11.6% | 36.6% | 0.54 |
-| cogni-no-deps | 96.6% | 2.4% | 73.5% | 0.83 |
+| cogni-no-moves | 99.9% | 11.7% | 36.6% | 0.54 |
+| cogni-no-deps | 98.8% | 2.5% | 73.1% | 0.84 |
 | cogni-no-guards | 91.6% | 1.7% | 78.6% | 0.85 |
-| cogni | 97.0% | 2.4% | 73.6% | 0.84 |
+| cogni | 99.2% | 2.5% | 73.1% | 0.84 |
 
 ### padded citations (13114 checks, 832 outdated)
 
@@ -28,10 +28,10 @@
 | line-search+moves | 76.2% | 10.6% | 32.8% | 0.46 |
 | symbol-hash | 100.0% | 43.2% | 13.6% | 0.24 |
 | symbol-ast-hash | 100.0% | 40.1% | 14.5% | 0.25 |
-| cogni-no-moves | 99.3% | 15.0% | 30.9% | 0.47 |
-| cogni-no-deps | 96.8% | 6.2% | 51.3% | 0.67 |
+| cogni-no-moves | 99.9% | 15.1% | 31.0% | 0.47 |
+| cogni-no-deps | 98.8% | 6.3% | 51.5% | 0.68 |
 | cogni-no-guards | 97.1% | 5.8% | 52.9% | 0.69 |
-| cogni | 97.1% | 6.3% | 51.1% | 0.67 |
+| cogni | 99.2% | 6.4% | 51.3% | 0.68 |
 
 ### whole-symbol citations (13114 checks, 832 outdated)
 
@@ -45,10 +45,10 @@
 | line-search+moves | 82.3% | 20.8% | 21.1% | 0.34 |
 | symbol-hash | 99.9% | 28.2% | 19.3% | 0.32 |
 | symbol-ast-hash | 99.8% | 25.3% | 21.1% | 0.35 |
-| cogni-no-moves | 99.9% | 23.0% | 22.7% | 0.37 |
-| cogni-no-deps | 99.0% | 14.5% | 31.6% | 0.48 |
+| cogni-no-moves | 99.9% | 23.1% | 22.7% | 0.37 |
+| cogni-no-deps | 99.0% | 14.6% | 31.5% | 0.48 |
 | cogni-no-guards | 99.2% | 14.5% | 31.6% | 0.48 |
-| cogni | 99.2% | 14.6% | 31.4% | 0.48 |
+| cogni | 99.2% | 14.7% | 31.4% | 0.48 |
 
 ### indirect-default claims only (12 checks, 3 outdated)
 
@@ -79,7 +79,7 @@
 | line-search+moves | 46.5% | 1.4% | 80.2% | 0.59 |
 | symbol-hash | 100.0% | 34.2% | 26.2% | 0.41 |
 | symbol-ast-hash | 100.0% | 31.9% | 27.5% | 0.43 |
-| cogni-no-moves | 97.5% | 10.0% | 54.3% | 0.70 |
-| cogni-no-deps | 92.4% | 2.8% | 80.1% | 0.86 |
+| cogni-no-moves | 100.0% | 10.0% | 54.9% | 0.71 |
+| cogni-no-deps | 100.0% | 2.8% | 81.3% | 0.90 |
 | cogni-no-guards | 63.7% | 0.9% | 89.3% | 0.74 |
-| cogni | 92.4% | 2.8% | 80.1% | 0.86 |
+| cogni | 100.0% | 2.8% | 81.3% | 0.90 |

@@ -13,7 +13,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
 from cogni.detectors import check  # noqa: E402
-from cogni.evidence import capture, split_lines  # noqa: E402
+from cogni.evidence import PYTHON, TYPESCRIPT, capture, split_lines  # noqa: E402
 from cogni.worktree import WorkTree  # noqa: E402
 
 
@@ -23,7 +23,13 @@ class Shifted:
 
     def read(self, path):
         source = self.tree.read(path)
-        return f"# new comment\n\n{source}" if path == self.path else source
+        if path != self.path or source is None:
+            return source
+        mark = "#" if path.endswith(PYTHON) else "//"
+        if source.startswith("#!"):  # a shebang has to stay first
+            first, _, rest = source.partition("\n")
+            return f"{first}\n{mark} new comment\n\n{rest}"
+        return f"{mark} new comment\n\n{source}"
 
     def code_files(self, like):
         return self.tree.code_files(like)
@@ -35,7 +41,10 @@ def main(roots, per_repo=1500):
     examples = []
     for root in roots:
         tree = WorkTree(root)
-        files = tree.code_files("x.py")
+        files = [f for like in ("x.py", "x.ts") for f in tree.code_files(like)]
+        files = [f for f in files if f.endswith(PYTHON + TYPESCRIPT)]
+        if not files:
+            continue
         for _ in range(per_repo):
             path = rng.choice(files)
             source = tree.read(path)

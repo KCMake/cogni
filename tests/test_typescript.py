@@ -210,3 +210,31 @@ def test_a_line_inside_a_callback_ignores_its_neighbours(make_tree, old, new, ex
     row = line_of(source, "throw new")
     anchor = capture("a.ts", source, row, row, tree=before)
     assert check(anchor, make_tree({"a.ts": source.replace(old, new)})).status == expected
+
+
+def test_deferring_a_line_into_a_getter_is_a_change(make_tree):
+    old = """
+export function omit(shape, mask) {
+  for (const key in mask) {
+    if (!(key in shape)) throw new Error('unknown key');
+  }
+  return build({ shape });
+}
+"""
+    new = """
+export function omit(shape, mask) {
+  return build({
+    get shape() {
+      for (const key in mask) {
+        if (!(key in shape)) throw new Error('unknown key');
+      }
+      return shape;
+    },
+  });
+}
+"""
+    before = make_tree({"a.ts": old})
+    source = before.read("a.ts")
+    row = line_of(source, "throw new")
+    anchor = capture("a.ts", source, row, row, tree=before)
+    assert check(anchor, make_tree({"a.ts": new})).status == "changed"
