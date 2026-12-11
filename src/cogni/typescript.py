@@ -239,6 +239,7 @@ class _Collector:
         self.handlers: tuple[str, ...] = ()  # `try` blocks that could catch a throw
         self.exits: tuple[str, ...] = ()  # earlier checks that can leave the function
         self.constants: dict[str, str] = {}
+        self.star_imports: list[tuple[int, str]] = []
         self.imports: dict[str, tuple[int, str, str]] = {}
         self.readable: dict[str, str] = {}
 
@@ -426,6 +427,8 @@ class _Collector:
                 self.plain(scope, node, value, "default = ")
             return
         source = node.child_by_field_name("source")
+        if source is not None and any(c.type == "*" for c in node.children):
+            self.star_imports.append((0, _string(source)))  # export * from "./x"
         for clause in _kids(node):
             if clause.type != "export_clause":
                 continue
@@ -841,6 +844,7 @@ def parse(source: str, tsx: bool = False) -> Parsed | None:
         collector.scopes,
         constants=collector.constants,
         imports=collector.imports,
+        star_imports=collector.star_imports,
     )
     parsed.readable = {u.key: u.show for u in collector.units} | collector.readable
     classes = {u.scope for u in collector.units if u.key == "class"}

@@ -71,6 +71,8 @@ class Parsed:
     constants: dict[str, str] = field(default_factory=dict)  # NAME -> its fact key
     class_constants: dict[tuple[str, str], str] = field(default_factory=dict)  # (class, NAME)
     imports: dict[str, tuple[int, str, str]] = field(default_factory=dict)
+    star_imports: list[tuple[int, str]] = field(default_factory=list)  # from m import *
+    bases: dict[str, list[str]] = field(default_factory=dict)  # class -> its base classes
     readable: dict[str, str] = field(default_factory=dict)  # key -> readable form
 
     def keys(self, scope: str) -> set[str]:
@@ -119,6 +121,17 @@ def is_constant_name(name: str) -> bool:
     return name.lstrip("_").isupper()
 
 
+def _dotted(node: ast.expr) -> str:
+    """`pkg.config` for a chain of plain names, else an empty string."""
+    parts = []
+    while isinstance(node, ast.Attribute):
+        parts.append(node.attr)
+        node = node.value
+    if isinstance(node, ast.Name) and len(parts) < 4:
+        return ".".join([node.id, *reversed(parts)])
+    return ""
+
+
 def _refs(*nodes: ast.AST | None) -> tuple[str, ...]:
     """Constants that are read: `NAME`, `self.NAME`, `Class.NAME`, `module.NAME`."""
     names = set()
@@ -126,13 +139,10 @@ def _refs(*nodes: ast.AST | None) -> tuple[str, ...]:
         for n in ast.walk(node) if node is not None else ():
             if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load) and is_constant_name(n.id):
                 names.add(n.id)
-            elif (
-                isinstance(n, ast.Attribute)
-                and isinstance(n.value, ast.Name)
-                and is_constant_name(n.attr)
-            ):
-                owner = "self" if n.value.id == "cls" else n.value.id
-                names.add(f"{owner}.{n.attr}")
+            elif isinstance(n, ast.Attribute) and is_constant_name(n.attr):
+                owner = _dotted(n.value)
+                if owner:
+                    names.add(f"{'self' if owner == 'cls' else owner}.{n.attr}")
     return tuple(sorted(names))
 
 
@@ -185,6 +195,8 @@ class _Collector:
         self.guards: tuple[str, ...] = ()
         self.handlers: tuple[list[ast.ExceptHandler], ...] = ()  # enclosing `try`s
         self.exits: tuple[str, ...] = ()
+        self.suppressing: tuple[tuple[str, ...], ...] = ()  # `with suppress(...)` blocks
+        self.bases: dict[str, list[str]] = {}
         self.readable: dict[str, str] = {}
 
     def guarded(self, guard: str, statements: list[ast.stmt], scope: str) -> None:
@@ -203,6 +215,12 @@ class _Collector:
                 if caught:
                     key = f"caught by {', '.join(caught)}"
                     self.readable[key] = f"try ... except {', '.join(caught)}"
+                    guards += (key,)
+            for names in self.suppressing:
+                caught = sorted({n for n in names if n in (raised, "Exception", "BaseException")})
+                if caught or not raised:
+                    key = f"caught by {', '.join(caught or names)}"
+                    self.readable[key] = f"with suppress({', '.join(caught or names)})"
                     guards += (key,)
         unit = Unit(scope, node.lineno, end, key, refs, guards, show, exits=self.exits)
         self.units.append(unit)
@@ -255,7 +273,13 @@ class _Collector:
                 self.add(scope, node, key, f"with {_src(expr)}", expr, _refs(expr))
                 self.readable[key] = f"with {_src(expr)}"
             self.guards = outer + tuple(f"with {mark(i.context_expr)}" for i in node.items)
+            outer_suppressing = self.suppressing
+            for item in node.items:
+                call = item.context_expr
+                if isinstance(call, ast.Call) and _last_name(call) == "suppress":
+                    self.suppressing += (tuple(_last_name(a) for a in call.args),)
             self.body(node.body, scope)
+            self.suppressing = outer_suppressing
             self.guards = outer
         elif isinstance(node, ast.Try) or type(node).__name__ == "TryStar":
             node = cast(ast.Try, node)  # TryStar (3.11+) has the same fields
@@ -296,6 +320,15 @@ class _Collector:
         if isinstance(target, ast.Name) and value is not None:
             show = f"{target.id} = {_src(value)}"
             self.add(scope, node, f"{target.id} = {mark(value)}", show, refs=_refs(value))
+        elif (
+            isinstance(target, (ast.Tuple, ast.List))
+            and isinstance(value, (ast.Tuple, ast.List))
+            and len(target.elts) == len(value.elts)
+            and all(isinstance(t, ast.Name) for t in target.elts)
+        ):  # LO, HI = 1, 10 is two assignments
+            for t, v in zip(target.elts, value.elts):
+                name = cast(ast.Name, t).id
+                self.add(scope, node, f"{name} = {mark(v)}", f"{name} = {_src(v)}", refs=_refs(v))
         elif target is not None and value is not None:  # self.x = ..., with or without a hint
             show = f"{_src(target)} = {_src(value)}"
             self.add(scope, node, mark(target, value), show, refs=_refs(value))
@@ -314,6 +347,7 @@ class _Collector:
         for deco in node.decorator_list:
             self.add(name, deco, f"@{mark(deco)}", f"@{_src(deco)}")
         if isinstance(node, ast.ClassDef):
+            self.bases[name] = [_src(base) for base in node.bases]
             self.units.append(Unit(name, node.lineno, node.lineno, "class", show="class"))
             for base in node.bases:
                 self.add(name, base, f"base {mark(base)}", f"base {_src(base)}")
@@ -329,10 +363,10 @@ class _Collector:
                     key += f"={mark(default)}"
                     show += f"={_src(default)}"
                 self.add(name, arg, key, show, default or arg, _refs(default))
-        outer = self.guards, self.handlers, self.exits
-        self.guards, self.handlers, self.exits = (), (), ()  # conditions stop at a def
+        outer = self.guards, self.handlers, self.exits, self.suppressing
+        self.guards, self.handlers, self.exits, self.suppressing = (), (), (), ()  # stop at a def
         self.body(node.body, name)
-        self.guards, self.handlers, self.exits = outer
+        self.guards, self.handlers, self.exits, self.suppressing = outer
 
     def order(self, scope: str, positional: list[ast.arg]) -> None:
         """Positional parameters keep their order. Counted only when a citation
@@ -358,7 +392,7 @@ def parse(source: str) -> Parsed | None:
         collector.body(tree.body, MODULE)
     except (SyntaxError, ValueError, RecursionError):
         return None
-    parsed = Parsed(collector.units, collector.scopes)
+    parsed = Parsed(collector.units, collector.scopes, bases=collector.bases)
     parsed.readable = {u.key: u.show for u in collector.units} | collector.readable
     classes = {u.scope for u in collector.units if u.key == "class"}
     for unit in collector.units:
@@ -372,6 +406,8 @@ def parse(source: str) -> Parsed | None:
     for node in ast.walk(tree):
         if isinstance(node, ast.ImportFrom):
             for alias in node.names:
+                if alias.name == "*":
+                    parsed.star_imports.append((node.level, node.module or ""))
                 local = alias.asname or alias.name
                 parsed.imports[local] = (node.level, node.module or "", alias.name)
         elif isinstance(node, ast.Import):
@@ -424,7 +460,17 @@ def find_constant(tree, path: str, parsed: Parsed, name: str, scope: str = MODUL
         other = None if target is None else _parse_at(tree, target)
         if target is not None and other is not None:
             return find_constant(tree, target, other, original, hops=hops - 1)
-    return _class_constant(path, parsed, scope, name)  # e.g. a default in a class body
+    found = _class_constant(tree, path, parsed, scope, name, hops)  # a default in a class body
+    if found is None and hops:
+        for level, dotted in parsed.star_imports:
+            target = import_target(tree, path, level, dotted)
+            other = None if target is None or target == path else _parse_at(tree, target)
+            found = None
+            if target is not None and other is not None:
+                found = find_constant(tree, target, other, name, hops=hops - 1)
+            if found is not None:
+                break
+    return found
 
 
 def _parse_at(tree, path: str) -> Parsed | None:
@@ -432,12 +478,40 @@ def _parse_at(tree, path: str) -> Parsed | None:
     return None if source is None else parse_file(path, source)
 
 
-def _class_constant(path: str, parsed: Parsed, scope: str, name: str):
-    """Look outwards from `scope` for a class that defines `name`."""
+def _class_constant(tree, path: str, parsed: Parsed, scope: str, name: str, hops: int = 3):
+    """Look outwards from `scope` for a class that defines `name`, or inherits it."""
     while scope:
-        if (scope, name) in parsed.class_constants:
-            return path, parsed.class_constants[scope, name]
+        found = _inherited(tree, path, parsed, scope, name, hops)
+        if found is not None:
+            return found
         scope = scope.rpartition(".")[0]
+    return None
+
+
+def _inherited(tree, path: str, parsed: Parsed, cls: str, name: str, hops: int, seen=()):
+    if (cls, name) in parsed.class_constants:
+        return path, parsed.class_constants[cls, name]
+    if not hops or cls in seen:
+        return None
+    for base in parsed.bases.get(cls, []):
+        head, _, rest = base.partition(".")
+        if not rest and base in parsed.scopes:  # a class in the same file
+            found = _inherited(tree, path, parsed, base, name, hops - 1, seen + (cls,))
+        elif head in parsed.imports:  # `from m import Base`, `import m` or `from p import m`
+            level, dotted, original = parsed.imports[head]
+            if rest:  # m.Base
+                module, wanted = (f"{dotted}.{original}" if original else dotted).strip("."), rest
+            else:
+                module, wanted = dotted, original
+            target = import_target(tree, path, level, module)
+            other = None if target is None or target == path else _parse_at(tree, target)
+            if other is None or not wanted:
+                continue
+            found = _inherited(tree, target or path, other, wanted, name, hops - 1, seen + (cls,))
+        else:
+            continue
+        if found is not None:
+            return found
     return None
 
 
@@ -445,9 +519,10 @@ def _find_attribute(tree, path: str, parsed: Parsed, name: str, scope: str, hops
     """`self.NAME`, `Class.NAME` or `module.NAME`."""
     owner, _, attr = name.rpartition(".")
     if owner == "self":
-        return _class_constant(path, parsed, scope, attr)
-    if (owner, attr) in parsed.class_constants:
-        return path, parsed.class_constants[owner, attr]
+        return _class_constant(tree, path, parsed, scope, attr, hops)
+    found = _inherited(tree, path, parsed, owner, attr, hops) if owner in parsed.scopes else None
+    if found is not None:
+        return found
     if owner not in parsed.imports or not hops:
         return None
     level, dotted, original = parsed.imports[owner]
