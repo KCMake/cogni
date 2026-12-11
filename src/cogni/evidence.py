@@ -315,7 +315,8 @@ class Anchor:
 
     @classmethod
     def from_dict(cls, data: dict) -> "Anchor":
-        data = dict(data)
+        # Ignore fields added by newer versions instead of dropping the memory.
+        data = {k: v for k, v in data.items() if k in cls.__dataclass_fields__}
         data["facts"] = [tuple(f) for f in data.get("facts", [])]
         data["deps"] = [tuple(d) for d in data.get("deps", [])]
         data["guards"] = [(s, k, list(g)) for s, k, g in data.get("guards", [])]

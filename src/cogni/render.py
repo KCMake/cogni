@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 from .detectors import MOVED
 from .evidence import parse, symbol_text
 from .store import UNCITED, WIDE_CITATION, Checked, Memory
@@ -15,12 +17,24 @@ LABELS = {
     UNCITED: "UNCHECKED: no code cited",
 }
 SNIPPET_LINES = 15
+CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f\u200b-\u200f\u2028-\u202e\u2066-\u2069]")
+
+
+def inert(text: str, indent: str = "  ") -> str:
+    """Make stored text safe to show.
+
+    Status lines start at column 0, so indenting every line of untrusted text
+    means a memory cannot forge a "VERIFIED" header. Control and direction
+    characters are removed.
+    """
+    lines = CONTROL.sub("", text.replace("\r\n", "\n").replace("\r", "\n")).split("\n")
+    return "\n".join(indent + line for line in lines)
 
 
 def clip(text: str, limit: int = SNIPPET_LINES) -> str:
     lines = text.splitlines()
     more = [f"... {len(lines) - limit} more lines"] if len(lines) > limit else []
-    return "\n".join(f"      {line}" for line in lines[:limit] + more)
+    return inert("\n".join(lines[:limit] + more), "      ")
 
 
 def current_code(tree: WorkTree, path: str, symbol: str) -> str | None:
@@ -33,7 +47,7 @@ def current_code(tree: WorkTree, path: str, symbol: str) -> str | None:
 
 def checked(item: Checked, tree: WorkTree) -> str:
     memory = item.memory
-    out = [f"[{memory.id}] {LABELS[item.status]}", f"  {memory.text}"]
+    out = [f"[{memory.id}] {LABELS[item.status]}", inert(memory.text)]
     for anchor, verdict in zip(memory.anchors, item.verdicts):
         lines = verdict.lines or (anchor.start, anchor.end)
         where = f"{verdict.path}:{lines[0]}" + (f"-{lines[1]}" if lines[1] != lines[0] else "")
@@ -46,7 +60,8 @@ def checked(item: Checked, tree: WorkTree) -> str:
         out.append(clip(anchor.text))
         for scope, key in verdict.lost[:4]:
             place = f" in {scope}" if scope else ""
-            out.append(f"    no longer found{place}: {anchor.describe(key)[:100]}")
+            lost = " ".join(anchor.describe(key).split())[:100]
+            out.append(inert(f"no longer found{place}: {lost}", "    "))
         code = current_code(tree, verdict.path, anchor.symbol)
         if code:
             out.append(f"    {anchor.symbol} now:")

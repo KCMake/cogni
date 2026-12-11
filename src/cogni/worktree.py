@@ -9,15 +9,31 @@ from __future__ import annotations
 
 import fnmatch
 import os
+import re
 import subprocess
 from pathlib import Path
 
 MAX_BYTES = 1_000_000
+MAX_FILES = 20_000  # stop walking if pointed at something enormous
 SKIP_DIRS = {".git", ".cogni", "node_modules", ".venv", "venv", "__pycache__", "site-packages",
              "build", "dist", ".tox", ".mypy_cache"}
 SECRET_PATTERNS = (".env", ".env.*", "*.pem", "*.key", "*.p12", "*.pfx", "id_rsa*", "id_ed25519*",
                    "*credentials*.json", "*secret*.json", "*secrets*.y*ml", ".netrc", ".npmrc",
-                   ".pypirc")
+                   ".pypirc", "credentials", "*.keystore", "*.jks", "*.tfvars", "*.tfstate")
+
+# Well-known token shapes. This catches the obvious cases, not every secret.
+SECRET_VALUES = (
+    ("a private key", re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----")),
+    ("an AWS access key", re.compile(r"\bAKIA[0-9A-Z]{16}\b")),
+    ("a GitHub token", re.compile(r"\b(gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{40,})")),
+    ("an API key", re.compile(r"\bsk-[A-Za-z0-9_-]{24,}")),
+    ("a Slack token", re.compile(r"\bxox[abprs]-[A-Za-z0-9-]{20,}")),
+    ("a Google API key", re.compile(r"\bAIza[0-9A-Za-z_-]{35}")),
+)
+
+
+def find_secret(text: str) -> str | None:
+    return next((kind for kind, pattern in SECRET_VALUES if pattern.search(text)), None)
 
 
 class UnsafePath(ValueError):
@@ -42,7 +58,7 @@ class WorkTree:
         rel = full.relative_to(self.root).as_posix()
         if looks_secret(rel) or looks_secret(path):
             raise UnsafePath(f"{path} looks like it holds secrets, so it cannot be cited")
-        if rel.split("/", 1)[0] in (".git", ".cogni"):
+        if rel.split("/", 1)[0].lower() in (".git", ".cogni"):  # macOS ignores case
             raise UnsafePath(f"{path} is internal and cannot be cited")
         return rel
 
@@ -74,4 +90,6 @@ class WorkTree:
                 dirs[:] = [d for d in dirs if d not in SKIP_DIRS]
                 found += [Path(folder, f).relative_to(self.root).as_posix()
                           for f in files if f.endswith(".py")]
+                if len(found) > MAX_FILES:
+                    break
             return sorted(found)

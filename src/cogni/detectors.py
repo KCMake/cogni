@@ -184,6 +184,8 @@ def _check_facts(anchor: Anchor, tree: Tree, follow_moves: bool) -> Verdict:
     # Maybe the code was moved to another file. Only follow it if the whole
     # function or class is gone from here, and exactly one other file has it.
     here = parse(source) if source is not None else None
+    if source is not None and here is None:  # the file no longer parses
+        return Verdict(CHANGED, anchor.path, None, lost)
     gone = here is None or any(s != MODULE and s not in here.scopes for s in scopes)
     if follow_moves and (source is None or (gone and MODULE not in scopes)):
         # Cheap text filter before parsing every file in the repository.

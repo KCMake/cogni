@@ -45,6 +45,9 @@ def parser() -> argparse.ArgumentParser:
 def run_check(store: Store, as_json: bool) -> int:
     results = store.verify_all()
     outdated = [r for r in results if r.outdated]
+    damaged = store.load()[1]
+    for name in damaged:  # a silent skip would let CI pass with memories missing
+        print(f"cogni: cannot read .cogni/memories/{name}", file=sys.stderr)
     if as_json:
         print(json.dumps([{"id": r.memory.id, "status": r.status, "text": r.memory.text}
                           for r in results], indent=2))
@@ -53,7 +56,7 @@ def run_check(store: Store, as_json: bool) -> int:
         for item in outdated:
             print(render.checked(item, tree), end="\n\n")
         print(f"{len(results)} memories checked, {len(outdated)} outdated.")
-    return 1 if outdated else 0
+    return 1 if outdated or damaged else 0
 
 
 def main(argv: list[str] | None = None) -> int:

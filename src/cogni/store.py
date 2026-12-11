@@ -20,12 +20,13 @@ from pathlib import Path
 
 from .detectors import CHANGED, MISSING, MOVED, VERIFIED, Verdict, check
 from .evidence import Anchor, capture, parse
-from .worktree import WorkTree
+from .worktree import WorkTree, find_secret
 
 UNCITED = "uncited"
 WIDE_CITATION = 8  # lines; wider citations raise false alarms noticeably
 MAX_TEXT = 2000
 MAX_CITATION = 80  # lines; beyond this almost any edit would mark it outdated
+MEMORY_ID = re.compile(r"[0-9a-f]{4,32}")
 SEVERITY = {VERIFIED: 0, MOVED: 1, CHANGED: 2, MISSING: 3}
 
 
@@ -84,9 +85,14 @@ def parse_citation(tree: WorkTree, citation: str) -> Anchor:
             "Cite the few lines that prove the fact, for example one method or assignment."
         )
     try:
-        return capture(path, source, start, end, tree=tree)
+        anchor = capture(path, source, start, end, tree=tree)
     except ValueError as error:
         raise CogniError(str(error)) from None
+    # Cited lines and referenced constants are written to disk and often committed.
+    kind = find_secret("\n".join([anchor.text, *anchor.readable.values()]))
+    if kind:
+        raise CogniError(f"{citation} would copy what looks like {kind} into .cogni/")
+    return anchor
 
 
 def _locate(path: str, source: str, symbol: str, param: str | None) -> tuple[int, int]:
@@ -179,14 +185,29 @@ class Store:
 
     # -- reading -------------------------------------------------------------
 
-    def all(self) -> list[Memory]:
-        memories = []
+    def load(self) -> tuple[list[Memory], list[str]]:
+        """(memories, names of files that could not be read as one).
+
+        These files can arrive with a cloned repository, so nothing in them is
+        trusted. In particular the id becomes a file name: it must be plain hex and
+        match the file it came from, or it could point anywhere on disk.
+        """
+        memories, damaged = [], []
         for path in sorted(self.folder.glob("*.json")):
             try:
-                memories.append(Memory.from_dict(json.loads(path.read_text(encoding="utf-8"))))
-            except (OSError, ValueError, KeyError, TypeError):
-                continue  # one damaged file must not take down the rest
-        return sorted(memories, key=lambda m: (m.created, m.id))
+                memory = Memory.from_dict(json.loads(path.read_text(encoding="utf-8")))
+                if memory.id != path.stem or not MEMORY_ID.fullmatch(memory.id):
+                    raise ValueError("id does not match the file name")
+                if not isinstance(memory.text, str):
+                    raise ValueError("text is not a string")
+            except (OSError, ValueError, KeyError, TypeError, AttributeError):
+                damaged.append(path.name)  # one bad file must not take down the rest
+                continue
+            memories.append(memory)
+        return sorted(memories, key=lambda m: (m.created, m.id)), damaged
+
+    def all(self) -> list[Memory]:
+        return self.load()[0]
 
     def get(self, memory_id: str) -> Memory:
         for memory in self.all():
@@ -232,6 +253,9 @@ class Store:
     @staticmethod
     def _clean(text: str) -> str:
         text = text.strip()
+        kind = find_secret(text)
+        if kind:
+            raise CogniError(f"that text contains what looks like {kind}; leave it out")
         if not text:
             raise CogniError("a memory needs some text")
         if len(text) > MAX_TEXT:
