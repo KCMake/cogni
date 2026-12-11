@@ -61,12 +61,34 @@ def _unwrap(node: Node | None) -> Node | None:
     return node
 
 
+def _only_returns(body: Node) -> Node | None:
+    """The value, if a block does nothing but `return value`."""
+    kids = _kids(body)
+    if body.type == "statement_block" and len(kids) == 1 and kids[0].type == "return_statement":
+        value = _kids(kids[0])
+        return value[0] if value else None
+    return None
+
+
 def _is_callback_body(node: Node) -> bool:
     return (
         node.type == "statement_block"
         and node.parent is not None
         and node.parent.type in FUNCTION_VALUES | {"method_definition"}
+        # `x => { return y }` is read like `x => y`
+        and not (node.parent.type == "arrow_function" and _only_returns(node) is not None)
     )
+
+
+def _plain_parameters(node: Node) -> list[str] | None:
+    """Names, if every parameter is just a name (types and brackets aside)."""
+    names = []
+    for item in _kids(node):
+        parts = [c for c in _kids(item) if c.type not in NOISE]
+        if item.type != "required_parameter" or [c.type for c in parts] != ["identifier"]:
+            return None
+        names.append(_text(parts[0]))
+    return names
 
 
 def _canonical(node: Node, keep_types: bool, out: list[str], elide: bool = False) -> None:
@@ -84,6 +106,30 @@ def _canonical(node: Node, keep_types: bool, out: list[str], elide: bool = False
     if kind == "string":  # 'a' and "a" are the same value
         out.append("str:" + "".join(_text(c) for c in node.named_children))
         return
+    if kind == "number":  # 10_000 is 10000
+        out.append("number:" + _text(node).replace("_", ""))
+        return
+    if kind == "jsx_text":  # re-wrapping a line of text changes nothing
+        words = _text(node).split()
+        if words:
+            out.append("text:" + " ".join(words))
+        return
+    if kind in ("union_type", "intersection_type"):  # a leading `|` is layout
+        out.append(kind + "(")
+        stack = list(reversed(_kids(node)))
+        while stack:
+            child = stack.pop()
+            if child.type == kind:
+                stack.extend(reversed(_kids(child)))
+            else:
+                _canonical(child, keep_types, out, elide)
+        out.append(")")
+        return
+    if kind == "formal_parameters":
+        names = _plain_parameters(node)
+        if names is not None:
+            out.append(f"params:{','.join(names)}")
+            return
     if not node.is_named:
         if kind not in PUNCTUATION:
             out.append(kind)
@@ -92,7 +138,19 @@ def _canonical(node: Node, keep_types: bool, out: list[str], elide: bool = False
         out.append(f"{kind}:{_text(node)}")
         return
     out.append(kind + "(")
-    for child in node.children:
+    for index, child in enumerate(node.children):
+        field_name = node.field_name_for_child(index)
+        if kind == "arrow_function" and field_name == "parameter":  # x => ...
+            out.append(f"params:{_text(child)}")
+            continue
+        if kind == "arrow_function" and field_name == "body":
+            value = _only_returns(child)
+            child = child if value is None else value
+        if kind == "pair" and field_name == "key" and child.type == "string":
+            name = _string(child)
+            if name.isidentifier():  # { "a": 1 } is { a: 1 }
+                out.append(f"property_identifier:{name}")
+                continue
         _canonical(child, keep_types, out, elide)
     out.append(")")
 
@@ -116,7 +174,16 @@ def _refs(*nodes: Node | None, elide: bool = False) -> tuple[str, ...]:
             continue
         if node.type in ("identifier", "shorthand_property_identifier"):
             names.add(_text(node))
-        elif node.type not in NOISE:
+        elif node.type == "member_expression":
+            owner = node.child_by_field_name("object")
+            attr = _text(node.child_by_field_name("property"))
+            if (
+                owner is not None
+                and owner.type in ("this", "identifier")
+                and (is_constant_name(attr))
+            ):
+                names.add(f"{'self' if owner.type == 'this' else _text(owner)}.{attr}")
+        if node.type not in NOISE and node.type != "identifier":
             stack.extend(node.named_children)
     return tuple(sorted(names))
 
@@ -134,8 +201,21 @@ def _callback_bodies(node: Node) -> list[Node]:
 
 def _nested_name(body: Node) -> str:
     function = body.parent
-    name = None if function is None else function.child_by_field_name("name")
-    return "a nested function" if function is None or name is None else _text(name)
+    if function is None:
+        return "a nested function"
+    name = function.child_by_field_name("name")
+    parent = function.parent
+    if name is None and parent is not None and parent.type == "pair":
+        name = parent.child_by_field_name("key")
+    return "a nested function" if name is None else _string(name)
+
+
+def _exits(node: Node | None) -> bool:
+    """Does control always leave? Then `else` after it is only a matter of style."""
+    if node is not None and node.type == "statement_block":
+        node = _kids(node)[-1] if _kids(node) else None
+    leaving = ("return_statement", "throw_statement", "continue_statement", "break_statement")
+    return node is not None and node.type in leaving
 
 
 class _Collector:
@@ -143,6 +223,7 @@ class _Collector:
         self.units: list[Unit] = []
         self.scopes: dict[str, tuple[int, int]] = {}
         self.guards: tuple[str, ...] = ()
+        self.handlers: tuple[str, ...] = ()  # `try` blocks that could catch a throw
         self.constants: dict[str, str] = {}
         self.imports: dict[str, tuple[int, str, str]] = {}
         self.readable: dict[str, str] = {}
@@ -160,7 +241,8 @@ class _Collector:
     ) -> None:
         first = node.start_point.row + 1
         last = (end or node).end_point.row + 1
-        self.units.append(Unit(scope, first, max(first, last), key, refs, self.guards, show))
+        guards = self.guards + (self.handlers if node.type == "throw_statement" else ())
+        self.units.append(Unit(scope, first, max(first, last), key, refs, guards, show))
 
     def scope(self, parent: str, name: str, node: Node) -> str:
         full = f"{parent}.{name}" if parent else name
@@ -171,6 +253,12 @@ class _Collector:
         self.scopes[full] = (first, last)
         return full
 
+    def widen(self, scope: str, decorators: list[Node]) -> None:
+        """Citing something by name includes its decorators."""
+        if decorators:
+            first, last = self.scopes[scope]
+            self.scopes[scope] = (min(first, decorators[0].start_point.row + 1), last)
+
     def header(self, scope: str, node: Node, key: str) -> None:
         row = node.start_point.row + 1
         self.units.append(Unit(scope, row, row, key, show=key))
@@ -180,17 +268,20 @@ class _Collector:
         so a change in one does not alter the statement around it."""
         key = prefix + mark(value, elide=True)
         self.add(scope, node, key, show or _show(node), refs=_refs(value, elide=True))
-        for body in _callback_bodies(value):
-            # What runs inside a nested function runs later, so say so.
-            outer = self.guards
-            self.guards = outer + (f"inside {_nested_name(body)}",)
+        for number, body in enumerate(_callback_bodies(value)):
+            # What runs inside a nested function runs later, and in that one only.
+            label = f"inside {_nested_name(body)} {number} of {mark(value, elide=True)}"
+            self.readable[label] = f"{_nested_name(body)} in `{_show(value)[:60]}`"
+            outer, handlers = self.guards, self.handlers
+            self.guards, self.handlers = outer + (label,), ()
             self.statements(_kids(body), scope)
-            self.guards = outer
+            self.guards, self.handlers = outer, handlers
 
     def isolated(self, statements: list[Node], scope: str) -> None:
-        outer, self.guards = self.guards, ()  # conditions do not cross into a function
+        outer = self.guards, self.handlers
+        self.guards, self.handlers = (), ()  # conditions do not cross into a function
         self.statements(statements, scope)
-        self.guards = outer
+        self.guards, self.handlers = outer
 
     def guarded(self, guard: str, node: Node | None, scope: str) -> None:
         if node is None:
@@ -260,8 +351,8 @@ class _Collector:
             show = " ".join(_show(c) for c in head if c.is_named)
             last = head[-1] if head else node
             self.add(scope, node, key, f"for ({show})", last, _refs(*head))
-            if body is not None:
-                self.statement(body, scope)
+            self.readable[key] = f"for ({show})"
+            self.guarded(key, body, scope)
         elif kind == "try_statement":
             self.try_(node, scope)
         elif kind == "switch_statement":
@@ -280,6 +371,10 @@ class _Collector:
                     return
                 if _kids(node)[0].type == "string":  # "use strict" and friends
                     return
+            if kind == "return_statement" and _kids(node):  # same fact as `=> value`
+                value = _kids(node)[0]
+                self.plain(scope, node, value, "return ", _show(node))
+                return
             self.plain(scope, node, node)
 
     def export(self, node: Node, scope: str, decorators: list[Node]) -> None:
@@ -318,6 +413,8 @@ class _Collector:
             if clause.type != "import_clause":
                 continue
             for part in _kids(clause):
+                if part.type == "namespace_import" and _kids(part):
+                    self.imports[_text(_kids(part)[0])] = (0, module, "*")
                 if part.type == "named_imports":
                     for spec in _kids(part):
                         name = _text(spec.child_by_field_name("name"))
@@ -344,19 +441,30 @@ class _Collector:
         other = node.child_by_field_name("alternative")
         if other is not None:  # an else_clause wrapping a block or another if
             for child in _kids(other):
-                self.guarded(f"else of {key}", child, scope)
+                if _exits(node.child_by_field_name("consequence")):
+                    self.statement(child, scope)
+                else:
+                    self.guarded(f"else of {key}", child, scope)
 
     def try_(self, node: Node, scope: str) -> None:
         body = node.child_by_field_name("body")
-        if body is not None:
-            self.statement(body, scope)
         handler = node.child_by_field_name("handler")
+        if body is not None:
+            outer = self.handlers
+            if handler is not None:
+                self.handlers = outer + ("caught",)
+                self.readable["caught"] = "try ... catch"
+            self.statement(body, scope)
+            self.handlers = outer
         if handler is not None:
             self.add(scope, handler, "except catch", "catch", handler.child(0))
             self.guarded("except catch", handler.child_by_field_name("body"), scope)
         final = node.child_by_field_name("finalizer")
         if final is not None:
+            outer_guards = self.guards
+            self.guards = outer_guards + ("finally",)
             self.statements(_kids(final), scope)
+            self.guards = outer_guards
 
     def switch(self, node: Node, scope: str) -> None:
         value = _unwrap(node.child_by_field_name("value"))
@@ -457,6 +565,7 @@ class _Collector:
     ) -> None:
         scope = self.scope(parent, name, outer)
         decorators = decorators + [c for c in fn.named_children if c.type == "decorator"]
+        self.widen(scope, decorators)
         for decorator in decorators:
             self.add(scope, decorator, f"@{mark(decorator)}", _show(decorator))
         flags = sorted({c.type for c in fn.children if c.type in ("async", "static", "get", "set")})
@@ -467,6 +576,7 @@ class _Collector:
         params = fn.child_by_field_name("parameters")
         for param in _kids(params) if params is not None else []:
             self.parameter(scope, param)
+        self.order(scope, _kids(params) if params is not None else [])
         body = fn.child_by_field_name("body")
         if body is None:
             return
@@ -476,6 +586,19 @@ class _Collector:
             saved, self.guards = self.guards, ()
             self.plain(scope, body, _unwrap(body) or body, "return ", f"return {_show(body)}")
             self.guards = saved
+
+    def order(self, scope: str, params: list[Node]) -> None:
+        """Positional parameters keep their order (see the Python collector)."""
+        named = []
+        for param in params:
+            pattern = param.child_by_field_name("pattern")
+            if pattern is not None and pattern.type == "identifier":
+                named.append((param, _text(pattern)))
+        for i, (first, a) in enumerate(named[:12]):
+            for second, b in named[i + 1 : 12]:
+                start, end = first.start_point.row + 1, second.end_point.row + 1
+                show = f"{a} comes before {b}"
+                self.units.append(Unit(scope, start, end, f"order {a} {b}", show=show, whole=True))
 
     def parameter(self, scope: str, node: Node) -> None:
         if node.type not in ("required_parameter", "optional_parameter"):
@@ -522,7 +645,9 @@ class _Collector:
         self, parent: str, name: str, node: Node, outer: Node, decorators: list[Node]
     ) -> None:
         scope = self.scope(parent, name, outer)
-        for decorator in decorators + [c for c in node.named_children if c.type == "decorator"]:
+        decorators = decorators + [c for c in node.named_children if c.type == "decorator"]
+        self.widen(scope, decorators)
+        for decorator in decorators:
             self.add(scope, decorator, f"@{mark(decorator)}", _show(decorator))
         self.header(scope, outer, "class")
         for child in _kids(node):
@@ -669,6 +794,16 @@ def parse(source: str, tsx: bool = False) -> Parsed | None:
         collector.statements(_kids(tree.root_node), MODULE)
     except RecursionError:
         return None
-    parsed = Parsed(collector.units, collector.scopes, collector.constants, collector.imports)
+    parsed = Parsed(
+        collector.units,
+        collector.scopes,
+        constants=collector.constants,
+        imports=collector.imports,
+    )
     parsed.readable = {u.key: u.show for u in collector.units} | collector.readable
+    classes = {u.scope for u in collector.units if u.key == "class"}
+    for unit in collector.units:
+        name = unit.key.split(" = ", 1)[0]
+        if unit.scope in classes and " = " in unit.key and is_constant_name(name):
+            parsed.class_constants[unit.scope, name] = unit.key
     return parsed

@@ -58,7 +58,7 @@ class Unit:
     end: int
     key: str  # identity, independent of formatting, comments and Python version
     refs: tuple[str, ...] = ()  # CONSTANT_STYLE names this piece reads
-    guards: tuple[str, ...] = ()  # `if` / `except` conditions it runs under
+    guards: tuple[str, ...] = ()  # the conditions, loops and handlers it runs under
     show: str = ""  # readable form, for messages only
     whole: bool = False  # only counts when a citation covers all of it
 
@@ -68,6 +68,7 @@ class Parsed:
     units: list[Unit]
     scopes: dict[str, tuple[int, int]]  # name -> (first line, last line)
     constants: dict[str, str] = field(default_factory=dict)  # NAME -> its fact key
+    class_constants: dict[tuple[str, str], str] = field(default_factory=dict)  # (class, NAME)
     imports: dict[str, tuple[int, str, str]] = field(default_factory=dict)
     readable: dict[str, str] = field(default_factory=dict)  # key -> readable form
 
@@ -114,18 +115,30 @@ def mark(*nodes) -> str:
 
 
 def is_constant_name(name: str) -> bool:
-    return len(name) > 1 and name.lstrip("_").isupper()
+    return name.lstrip("_").isupper()
 
 
 def _refs(*nodes: ast.AST | None) -> tuple[str, ...]:
-    names = {
-        n.id
-        for node in nodes
-        if node is not None
-        for n in ast.walk(node)
-        if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load) and is_constant_name(n.id)
-    }
+    """Constants that are read: `NAME`, `self.NAME`, `Class.NAME`, `module.NAME`."""
+    names = set()
+    for node in nodes:
+        for n in ast.walk(node) if node is not None else ():
+            if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load) and is_constant_name(n.id):
+                names.add(n.id)
+            elif (
+                isinstance(n, ast.Attribute)
+                and isinstance(n.value, ast.Name)
+                and is_constant_name(n.attr)
+            ):
+                owner = "self" if n.value.id == "cls" else n.value.id
+                names.add(f"{owner}.{n.attr}")
     return tuple(sorted(names))
+
+
+def _exits(statements: list[ast.stmt]) -> bool:
+    """Does control always leave? Then `else` after it is only a matter of style."""
+    last = statements[-1] if statements else None
+    return isinstance(last, (ast.Return, ast.Raise, ast.Continue, ast.Break))
 
 
 def _params(fn: ast.FunctionDef | ast.AsyncFunctionDef):
@@ -148,6 +161,8 @@ class _Collector:
         self.units: list[Unit] = []
         self.scopes: dict[str, tuple[int, int]] = {}
         self.guards: tuple[str, ...] = ()
+        self.handlers: tuple[str, ...] = ()  # `try` blocks that could catch a raise
+        self.readable: dict[str, str] = {}
 
     def guarded(self, guard: str, statements: list[ast.stmt], scope: str) -> None:
         outer = self.guards
@@ -157,7 +172,8 @@ class _Collector:
 
     def add(self, scope: str, node, key: str, show: str, end_node=None, refs=()) -> None:
         end = getattr(end_node or node, "end_lineno", None) or node.lineno
-        self.units.append(Unit(scope, node.lineno, end, key, refs, self.guards, show))
+        guards = self.guards + (self.handlers if isinstance(node, ast.Raise) else ())
+        self.units.append(Unit(scope, node.lineno, end, key, refs, guards, show))
 
     def body(self, statements: list[ast.stmt], scope: str) -> None:
         for node in statements:
@@ -172,33 +188,55 @@ class _Collector:
             show = f"{word} {_src(node.test)}"
             self.add(scope, node, key, show, node.test, _refs(node.test))
             self.guarded(key, node.body, scope)
-            self.guarded(f"else of {key}", node.orelse, scope)
+            if isinstance(node, ast.If) and _exits(node.body):
+                self.body(node.orelse, scope)
+            else:
+                self.guarded(f"else of {key}", node.orelse, scope)
         elif isinstance(node, (ast.For, ast.AsyncFor)):
             key = f"for {mark(node.target, node.iter)}"
             show = f"for {_src(node.target)} in {_src(node.iter)}"
             self.add(scope, node, key, show, node.iter, _refs(node.iter))
-            self.body(node.body, scope)
+            self.guarded(key, node.body, scope)
             self.body(node.orelse, scope)
         elif isinstance(node, (ast.With, ast.AsyncWith)):
+            outer = self.guards
             for item in node.items:
                 expr = item.context_expr
-                self.add(scope, node, f"with {mark(expr)}", f"with {_src(expr)}", expr)
+                key = f"with {mark(expr)}"
+                self.add(scope, node, key, f"with {_src(expr)}", expr, _refs(expr))
+                self.readable[key] = f"with {_src(expr)}"
+            self.guards = outer + tuple(f"with {mark(i.context_expr)}" for i in node.items)
             self.body(node.body, scope)
+            self.guards = outer
         elif isinstance(node, ast.Try) or type(node).__name__ == "TryStar":
             node = cast(ast.Try, node)  # TryStar (3.11+) has the same fields
+            outer_handlers = self.handlers
+            if node.handlers:
+                caught = " | ".join(_src(h.type) or "everything" for h in node.handlers)
+                key = f"caught {mark(*[h.type for h in node.handlers])}"
+                self.readable[key] = f"try ... except {caught}"
+                self.handlers = outer_handlers + (key,)
             self.body(node.body, scope)
+            self.handlers = outer_handlers
             for handler in node.handlers:
                 key = f"except {mark(handler.type)}"
                 show = f"except {_src(handler.type)}"
                 self.add(scope, handler, key, show, handler.type or handler)
                 self.guarded(key, handler.body, scope)
             self.body(node.orelse, scope)
-            self.body(node.finalbody, scope)
+            self.guarded("finally", node.finalbody, scope)
         elif isinstance(node, ast.Match):
             subject = node.subject
             self.add(scope, node, f"match {mark(subject)}", f"match {_src(subject)}", subject)
             for case in node.cases:
-                self.body(case.body, scope)
+                key = f"case {mark(subject, case.pattern, case.guard)}"
+                show = f"case {_src(case.pattern)}"
+                if case.guard is not None:
+                    show += f" if {_src(case.guard)}"
+                refs = _refs(case.pattern, case.guard)
+                self.add(scope, case.pattern, key, show, case.guard, refs)
+                self.readable[key] = show
+                self.guarded(key, case.body, scope)
         elif not _is_docstring(node):
             self.simple(node, scope)
 
@@ -212,7 +250,7 @@ class _Collector:
         if isinstance(target, ast.Name) and value is not None:
             show = f"{target.id} = {_src(value)}"
             self.add(scope, node, f"{target.id} = {mark(value)}", show, refs=_refs(value))
-        elif isinstance(node, ast.AnnAssign) and value is not None:
+        elif target is not None and value is not None:  # self.x = ..., with or without a hint
             show = f"{_src(target)} = {_src(value)}"
             self.add(scope, node, mark(target, value), show, refs=_refs(value))
         else:
@@ -234,7 +272,9 @@ class _Collector:
             for base in node.bases:
                 self.add(name, base, f"base {mark(base)}", f"base {_src(base)}")
         else:
-            self.units.append(Unit(name, node.lineno, node.lineno, "def", show="def"))
+            header = "async def" if isinstance(node, ast.AsyncFunctionDef) else "def"
+            self.units.append(Unit(name, node.lineno, node.lineno, header, show=header))
+            self.order(name, node.args.posonlyargs + node.args.args)
             for kind, arg, default in _params(node):
                 # Type annotations are left out on purpose: typing clean-ups
                 # rarely change what a function does.
@@ -243,9 +283,22 @@ class _Collector:
                     key += f"={mark(default)}"
                     show += f"={_src(default)}"
                 self.add(name, arg, key, show, default or arg, _refs(default))
-        outer, self.guards = self.guards, ()  # conditions do not cross into a def
+        outer = self.guards, self.handlers
+        self.guards, self.handlers = (), ()  # conditions do not cross into a def
         self.body(node.body, name)
-        self.guards = outer
+        self.guards, self.handlers = outer
+
+    def order(self, scope: str, positional: list[ast.arg]) -> None:
+        """Positional parameters keep their order. Counted only when a citation
+        covers both, and unaffected by parameters added elsewhere."""
+        names = [a for a in positional if a.arg not in ("self", "cls")]
+        for i, first in enumerate(names[:12]):
+            for second in names[i + 1 : 12]:
+                key = f"order {first.arg} {second.arg}"
+                show = f"{first.arg} comes before {second.arg}"
+                end = second.end_lineno or second.lineno
+                unit = Unit(scope, first.lineno, end, key, show=show, whole=True)
+                self.units.append(unit)
 
 
 @functools.lru_cache(maxsize=4096)
@@ -260,16 +313,24 @@ def parse(source: str) -> Parsed | None:
     except (SyntaxError, ValueError, RecursionError):
         return None
     parsed = Parsed(collector.units, collector.scopes)
-    parsed.readable = {u.key: u.show for u in collector.units}
+    parsed.readable = {u.key: u.show for u in collector.units} | collector.readable
+    classes = {u.scope for u in collector.units if u.key == "class"}
     for unit in collector.units:
         name = unit.key.split(" = ", 1)[0]
-        if unit.scope == MODULE and " = " in unit.key and is_constant_name(name):
+        if " = " not in unit.key or not is_constant_name(name):
+            continue
+        if unit.scope == MODULE:
             parsed.constants[name] = unit.key
+        elif unit.scope in classes:
+            parsed.class_constants[unit.scope, name] = unit.key
     for node in ast.walk(tree):
         if isinstance(node, ast.ImportFrom):
             for alias in node.names:
                 local = alias.asname or alias.name
                 parsed.imports[local] = (node.level, node.module or "", alias.name)
+        elif isinstance(node, ast.Import):
+            for alias in node.names:
+                parsed.imports[alias.asname or alias.name] = (0, alias.name, "")
     return parsed
 
 
@@ -282,7 +343,8 @@ def import_target(tree, from_path: str, level: int, dotted: str) -> str | None:
         base = from_path.split("/")[:-1]
         roots = [base[: len(base) - (level - 1)]]
     else:
-        roots = [[], ["src"]]
+        folders = from_path.split("/")[:-1]  # a project may live in a subfolder
+        roots = [[], ["src"]] + [folders[:i] for i in range(len(folders), 0, -1)]
     for root in roots:
         stem = "/".join(root + tail)
         for candidate in (f"{stem}.py", f"{stem}/__init__.py" if stem else "__init__.py"):
@@ -304,19 +366,59 @@ def _typescript_target(tree, from_path: str, specifier: str) -> str | None:
     return next((c for c in candidates if tree.read(c) is not None), None)
 
 
-def find_constant(tree, path: str, parsed: Parsed, name: str, hops: int = 3):
-    """Where a constant is defined: (path, fact key), following imports."""
+def find_constant(tree, path: str, parsed: Parsed, name: str, scope: str = MODULE, hops=3):
+    """Where a constant read from `scope` is defined: (path, fact key), or None."""
+    if "." in name:
+        return _find_attribute(tree, path, parsed, name, scope, hops)
     if name in parsed.constants:
         return path, parsed.constants[name]
-    if name not in parsed.imports or not hops:
+    if name in parsed.imports and hops:
+        level, dotted, original = parsed.imports[name]
+        target = import_target(tree, path, level, dotted)
+        other = None if target is None else _parse_at(tree, target)
+        if target is not None and other is not None:
+            return find_constant(tree, target, other, original, hops=hops - 1)
+    return _class_constant(path, parsed, scope, name)  # e.g. a default in a class body
+
+
+def _parse_at(tree, path: str) -> Parsed | None:
+    source = tree.read(path)
+    return None if source is None else parse_file(path, source)
+
+
+def _class_constant(path: str, parsed: Parsed, scope: str, name: str):
+    """Look outwards from `scope` for a class that defines `name`."""
+    while scope:
+        if (scope, name) in parsed.class_constants:
+            return path, parsed.class_constants[scope, name]
+        scope = scope.rpartition(".")[0]
+    return None
+
+
+def _find_attribute(tree, path: str, parsed: Parsed, name: str, scope: str, hops: int):
+    """`self.NAME`, `Class.NAME` or `module.NAME`."""
+    owner, _, attr = name.rpartition(".")
+    if owner == "self":
+        return _class_constant(path, parsed, scope, attr)
+    if (owner, attr) in parsed.class_constants:
+        return path, parsed.class_constants[owner, attr]
+    if owner not in parsed.imports or not hops:
         return None
-    level, dotted, original = parsed.imports[name]
-    target = import_target(tree, path, level, dotted)
-    if target is None:
+    level, dotted, original = parsed.imports[owner]
+    if original not in ("", "*"):  # `from pkg import module`, or an imported class
+        inside = import_target(tree, path, level, f"{dotted}.{original}".strip("."))
+        if inside is None:
+            target = import_target(tree, path, level, dotted)
+            other = None if target is None else _parse_at(tree, target)
+            if other is None or (original, attr) not in other.class_constants:
+                return None
+            return target, other.class_constants[original, attr]
+    else:
+        inside = import_target(tree, path, level, dotted)
+    if inside is None:
         return None
-    source = tree.read(target)
-    other = None if source is None else parse_file(target, source)
-    return None if other is None else find_constant(tree, target, other, original, hops - 1)
+    other = _parse_at(tree, inside)
+    return None if other is None else find_constant(tree, inside, other, attr, hops=hops - 1)
 
 
 def squash(text: str) -> str:
@@ -338,6 +440,7 @@ class Anchor:
     symbol_text_hash: str = ""
     symbol_ast_hash: str = ""
     deps: list[tuple[str, str]] = field(default_factory=list)  # (path, key) elsewhere
+    reads: list[tuple[str, str, str]] = field(default_factory=list)  # (name, scope, key)
     guards: list[tuple[str, str, list[str]]] = field(default_factory=list)
     shape: str = ""  # hashes of the enclosing code, used to recognise a move
     readable: dict[str, str] = field(default_factory=dict)  # for messages only
@@ -354,6 +457,7 @@ class Anchor:
         data = {k: v for k, v in data.items() if k in cls.__dataclass_fields__}
         data["facts"] = [tuple(f) for f in data.get("facts", [])]
         data["deps"] = [tuple(d) for d in data.get("deps", [])]
+        data["reads"] = [tuple(r) for r in data.get("reads", [])]
         data["guards"] = [(s, k, list(g)) for s, k, g in data.get("guards", [])]
         return cls(**data)
 
@@ -431,26 +535,42 @@ def capture(
     # copy is noticed even though the other still exists.
     wanted = {(u.scope, u.key) for u in cited}
     anchor.facts = sorted((u.scope, u.key) for u in parsed.units if (u.scope, u.key) in wanted)
-    # Remember the conditions around cited statements, unless the condition itself
-    # was cited (then it is already a fact).
-    guarded = sorted({(u.scope, u.key, u.guards) for u in cited if u.guards})
+    # Remember what each cited statement runs under, including "nothing": putting
+    # it behind a new condition changes when it happens.
+    guarded = sorted({(u.scope, u.key, u.guards) for u in cited if not u.whole})
     anchor.guards = [(s, k, list(g)) for s, k, g in guarded]
     if anchor.symbol:
         anchor.shape = " ".join(sorted(shape_of(parsed, anchor.symbol.split(".")[0]))[:300])
     readable = dict(parsed.readable)
-    deps = set()
-    for name in {r for u in cited for r in u.refs}:
+    # Constants read by the cited code, or by the conditions it runs under.
+    conditions = {(u.scope, g.removeprefix("else of ")) for u in cited for g in u.guards}
+    around = [u for u in parsed.units if (u.scope, u.key) in conditions]
+    wanted_reads = [(name, u.scope) for u in cited + around for name in u.refs]
+    deps: set[tuple[str, str]] = set()
+    reads: set[tuple[str, str, str]] = set()
+    seen: set[tuple[str, str]] = set()
+    while wanted_reads:
+        name, scope = wanted_reads.pop()
+        if (name, scope) in seen or len(seen) > 200:
+            continue
+        seen.add((name, scope))
         if tree is not None:
-            found = find_constant(tree, path, parsed, name)
+            found = find_constant(tree, path, parsed, name, scope)
         else:
             found = (path, parsed.constants[name]) if name in parsed.constants else None
-        if found and not (found[0] == path and (MODULE, found[1]) in anchor.facts):
+        if found is None:
+            continue
+        where, key = found
+        other = parsed if where == path else _parse_at(tree, where)
+        if where == path:
+            # A constant built from other constants depends on those too.
+            wanted_reads += [(n, u.scope) for u in parsed.units if u.key == key for n in u.refs]
+        reads.add((name, scope, key))
+        if not (where == path and any(k == key for _, k in anchor.facts)):
             deps.add(found)
-            if tree is not None and found[0] != path:
-                other = parse_file(found[0], tree.read(found[0]) or "")
-                if other is not None:
-                    readable[found[1]] = other.readable.get(found[1], found[1])
-    anchor.deps = sorted(deps)
+            if other is not None:
+                readable[key] = other.readable.get(key, key)
+    anchor.deps, anchor.reads = sorted(deps), sorted(reads)
     used = {k for _, k in anchor.facts} | {k for _, k in anchor.deps}
     used |= {g.removeprefix("else of ") for _, _, guards in anchor.guards for g in guards}
     anchor.readable = {k: readable[k] for k in sorted(used) if readable.get(k, k) != k}

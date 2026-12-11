@@ -20,6 +20,7 @@ from .evidence import (
     TYPESCRIPT,
     Anchor,
     digest,
+    find_constant,
     parse_file,
     shape_of,
     split_lines,
@@ -112,27 +113,41 @@ def _prefer_same_name(old_path: str, homes: list) -> list:
 
 def _lost_deps(anchor: Anchor, tree: Tree, home: str) -> tuple:
     """Constants the cited code relied on that no longer have the same value."""
-    lost = []
+    lost, followed = [], set()
+    # First ask what each name means today, from where the code is now. This
+    # notices a changed import, and accepts a constant moved to its own module.
+    source = tree.read(home)
+    here = None if source is None else parse_file(home, source)
+    if here is not None:
+        for name, scope, key in anchor.reads:
+            found = find_constant(tree, home, here, name, scope)
+            if found is not None:
+                followed.add(key)
+                if found[1] != key:
+                    lost.append((MODULE, key))
+    # Names that cannot be followed any more: look for the old definition.
     for path, key in anchor.deps:
+        if key in followed:
+            continue
         # A constant defined beside the cited code travels with it.
         where = home if path == anchor.path else path
         source = tree.read(where)
         parsed = None if source is None else parse_file(where, source)
         name = key.split(" = ", 1)[0]
         if parsed is not None:
-            if parsed.constants.get(name) != key:
+            if parsed.constants.get(name) != key and key not in parsed.class_constants.values():
                 lost.append((MODULE, key))
             continue
         homes = []
         for other_path in tree.code_files(path):
             other = tree.read(other_path)
             if other is not None and name in other:
-                found = parse_file(other_path, other)
-                if found is not None and found.constants.get(name) == key:
+                found_in = parse_file(other_path, other)
+                if found_in is not None and found_in.constants.get(name) == key:
                     homes.append((other_path, None))
         if len(_prefer_same_name(path, homes)) != 1:
             lost.append((MODULE, key))
-    return tuple(lost)
+    return tuple(dict.fromkeys(lost))
 
 
 def _lost_guards(anchor: Anchor, tree: Tree, home: str) -> tuple:
@@ -147,10 +162,17 @@ def _lost_guards(anchor: Anchor, tree: Tree, home: str) -> tuple:
         plain = guard.removeprefix("else of ")
         return ("else of " if plain != guard else "") + anchor.describe(plain)
 
+    present = {(scope, key) for scope, key, _ in have}
+
+    def story(key: str, guards: list[str]) -> str:
+        before = " / ".join(map(condition, guards)) or "no condition"
+        return f"{anchor.describe(key)}  (it used to run under: {before})"
+
+    # Statements that are gone altogether are already reported as lost facts.
     return tuple(
-        (scope, f"{anchor.describe(key)}  (under: {' / '.join(map(condition, guards))})")
+        (scope, story(key, guards))
         for scope, key, guards in anchor.guards
-        if (scope, key, tuple(guards)) not in have
+        if (scope, key) in present and (scope, key, tuple(guards)) not in have
     )
 
 
