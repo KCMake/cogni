@@ -106,3 +106,30 @@ def test_anchor_survives_serialisation(make_tree):
     import json
 
     assert Anchor.from_dict(json.loads(json.dumps(anchor.to_dict()))) == anchor
+
+
+def test_unrelated_class_with_the_same_name_is_not_a_move(make_tree):
+    before = """
+        class Channel:
+            _client = None
+
+            def connect(self, host):
+                self.db = couch(host)
+
+            def drop(self, queue):
+                self.db.delete(queue)
+        """
+    unrelated = """
+        class Channel:
+            _client = None
+
+            def subscribe(self, topic):
+                return zk(topic)
+
+            def publish(self, topic, body):
+                zk(topic).send(body)
+        """
+    old = make_tree({"couch.py": before})
+    anchor = anchor_for(old, "_client = None", "couch.py")
+    assert check(anchor, make_tree({"zk.py": unrelated})).status == MISSING
+    assert check(anchor, make_tree({"db/couch.py": before})).status == MOVED

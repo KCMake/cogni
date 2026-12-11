@@ -256,6 +256,7 @@ class Anchor:
     symbol_ast_hash: str = ""
     deps: list[tuple[str, str]] = field(default_factory=list)  # (path, key) elsewhere
     guards: list[tuple[str, str, list[str]]] = field(default_factory=list)
+    shape: str = ""  # hashes of the enclosing code, used to recognise a move
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -292,6 +293,16 @@ def symbol_ast_form(parsed: Parsed, symbol: str) -> str:
     )
 
 
+def shape_of(parsed: Parsed, symbol: str) -> set[str]:
+    """A fingerprint of everything inside one top-level function or class."""
+    prefix = f"{symbol}."
+    return {
+        digest(f"{u.scope}|{u.key}")[:8]
+        for u in parsed.units
+        if u.scope == symbol or u.scope.startswith(prefix)
+    }
+
+
 def capture(path: str, source: str, start: int, end: int, tree=None) -> Anchor:
     """Build an anchor for lines start..end (1-based, inclusive) of a file.
 
@@ -321,6 +332,8 @@ def capture(path: str, source: str, start: int, end: int, tree=None) -> Anchor:
         {(u.scope, u.key, u.guards) for u in cited if u.guards}
     )
     anchor.guards = [(s, k, list(g)) for s, k, g in anchor.guards]
+    if anchor.symbol:
+        anchor.shape = " ".join(sorted(shape_of(parsed, anchor.symbol.split(".")[0]))[:300])
     deps = set()
     for name in {r for u in cited for r in u.refs}:
         if tree is not None:

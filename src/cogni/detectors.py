@@ -19,6 +19,7 @@ from .evidence import (
     Anchor,
     digest,
     parse,
+    shape_of,
     split_lines,
     squash,
     symbol_ast_form,
@@ -77,6 +78,20 @@ def _facts_in(source: str, anchor: Anchor):
     # When a fact appears several times, report the copy nearest the old spot.
     spots = [min(us, key=lambda u: abs(u.start - anchor.start)) for us in found.values()]
     return lost, (min(u.start for u in spots), max(u.end for u in spots))
+
+
+# How much of the original function or class must appear in another file before
+# Cogni believes the code moved there. Chosen on the development repositories.
+MIN_RESEMBLANCE = 0.4
+
+
+def _resembles(source: str, anchor: Anchor) -> bool:
+    """Guard against unrelated code that merely shares a name, like `Channel`."""
+    if not anchor.shape:
+        return True
+    found = shape_of(parse(source), anchor.symbol.split(".")[0])
+    original = set(anchor.shape.split())
+    return len(found & original) / len(original) >= MIN_RESEMBLANCE
 
 
 def _prefer_same_name(old_path: str, homes: list) -> list:
@@ -177,7 +192,7 @@ def _check_facts(anchor: Anchor, tree: Tree, follow_moves: bool) -> Verdict:
             if other is None or any(n not in other for n in names):
                 continue
             other_lost, other_span = _facts_in(other, anchor)
-            if not other_lost:
+            if not other_lost and _resembles(other, anchor):
                 homes.append((path, other_span))
         homes = _prefer_same_name(anchor.path, homes)
         if len(homes) == 1:
