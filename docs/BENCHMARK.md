@@ -168,7 +168,11 @@ By project (exact): Python caught 100% on Pillow and Django REST framework, 99.5
 on pytest, 91.3% on Sphinx and 90.4% on FastAPI; TypeScript 98.6% on vitest and
 99.8 to 100% elsewhere. False alarms were 0.9 to 2.7% (Python) and 1.1 to 4.4%
 (TypeScript). Cogni missed 20 Python and 4 TypeScript outdated memories in total,
-spread over every kind of claim; the misses on Sphinx and FastAPI were not examined.
+spread over every kind of claim. Listing them afterwards (no detector change): all
+10 on Sphinx are at the 400-commit horizon in one file, `sphinx/domains/cpp.py`
+(a large file that was later reorganised), and all 9 on FastAPI are in `docs_src/`,
+the tutorial example files, which are near-copies of each other. In both cases the
+cause was not established, and either the detector or the answer key could be wrong.
 Set 2 is easier for TypeScript and harder for Python than set 1 (99.5% caught),
 which is a reminder of how much the choice of projects matters.
 
