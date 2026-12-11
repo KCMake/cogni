@@ -46,6 +46,7 @@ function norm(node) {
     if (ts.isParenthesizedExpression(n) && isTypeWrapper(n.expression)) return visit(n.expression);
     if (n.kind >= ts.SyntaxKind.FirstJSDocNode && n.kind <= ts.SyntaxKind.LastJSDocNode) return;
     if (ts.isStringLiteral(n)) return out.push(JSON.stringify(n.text));
+    if (ts.isNumericLiteral(n)) return out.push(n.getText(sf).replace(/_/g, "")); // 10_000
     const kids = n.getChildren(sf);
     if (kids.length === 0) {
       const text = n.getText(sf);

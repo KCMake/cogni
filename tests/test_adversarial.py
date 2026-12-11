@@ -227,3 +227,62 @@ def test_a_statement_that_moves_to_another_callback(make_tree):
         "    ping();\n", "    requireAdmin(req);\n    ping();\n"
     )
     assert one_file(make_tree, "a.ts", old, new, "requireAdmin") == FLAG
+
+
+@pytest.mark.parametrize(
+    "path,old,new,cite,expected",
+    [
+        (  # a handler that cannot catch it
+            "a.py",
+            "def f():\n    try:\n        raise KeyError(1)\n    except OSError:\n        pass\n",
+            "def f():\n    try:\n        raise KeyError(1)\n    except (OSError, ValueError):\n        pass\n",
+            "raise KeyError",
+            SAME,
+        ),
+        (  # a handler that passes it on
+            "a.py",
+            "def f():\n    raise KeyError(1)\n",
+            "def f():\n    try:\n        raise KeyError(1)\n    except KeyError:\n        log()\n        raise\n",
+            "raise KeyError",
+            SAME,
+        ),
+        (
+            "a.ts",
+            "function f(x) {\n  throw new Error(x);\n}\n",
+            "function f(x) {\n  try {\n    throw new Error(x);\n  } catch (e) {\n    throw e;\n  }\n}\n",
+            "throw new",
+            SAME,
+        ),
+        (  # adding a lock or a loop around code keeps what it did
+            "a.py",
+            "def f():\n    send()\n",
+            "def f():\n    with lock:\n        send()\n",
+            "send()",
+            SAME,
+        ),
+        (  # a function that is now defined per platform still has the parameter
+            "a.py",
+            "def f(size=3):\n    pass\n",
+            "if WINDOWS:\n    def f(size=3):\n        pass\nelse:\n    def f(size=3):\n        pass\n",
+            "def f",
+            SAME,
+        ),
+        (  # types in a type position are content
+            "a.ts",
+            "interface O {\n  run(job: Job): void;\n}\n",
+            "interface O {\n  run(job: Task): void;\n}\n",
+            "run(",
+            FLAG,
+        ),
+        (
+            "a.ts",
+            "type H = (opts: { a: number }) => void;\n",
+            "type H = (opts: { a: number; b: number }) => void;\n",
+            "type H",
+            FLAG,
+        ),
+    ],
+)
+def test_changes_that_do_and_do_not_matter(make_tree, path, old, new, cite, expected):
+    result = outcome(make_tree, {path: old}, {path: new}, path, cite)
+    assert result == expected

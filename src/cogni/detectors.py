@@ -150,6 +150,19 @@ def _lost_deps(anchor: Anchor, tree: Tree, home: str) -> tuple:
     return tuple(dict.fromkeys(lost))
 
 
+def _still_runs(before: tuple[str, ...], now: tuple[str, ...]) -> bool:
+    """Conditions must be the same. A `with`, a loop or a `finally` may be added
+    around code, but taking one away loses something the code used to have."""
+
+    def split(guards):
+        soft = [g for g in guards if g == "finally" or g.startswith(("with ", "for "))]
+        return [g for g in guards if g not in soft], set(soft)
+
+    strict_before, soft_before = split(before)
+    strict_now, soft_now = split(now)
+    return strict_before == strict_now and soft_before <= soft_now
+
+
 def _lost_guards(anchor: Anchor, tree: Tree, home: str) -> tuple:
     """Cited statements that now run under different conditions."""
     source = tree.read(home)
@@ -162,7 +175,9 @@ def _lost_guards(anchor: Anchor, tree: Tree, home: str) -> tuple:
         plain = guard.removeprefix("else of ")
         return ("else of " if plain != guard else "") + anchor.describe(plain)
 
-    present = {(scope, key) for scope, key, _ in have}
+    present: dict[tuple[str, str], list[tuple[str, ...]]] = {}
+    for scope, key, guards in have:
+        present.setdefault((scope, key), []).append(guards)
 
     def story(key: str, guards: list[str]) -> str:
         before = " / ".join(map(condition, guards)) or "no condition"
@@ -172,7 +187,8 @@ def _lost_guards(anchor: Anchor, tree: Tree, home: str) -> tuple:
     return tuple(
         (scope, story(key, guards))
         for scope, key, guards in anchor.guards
-        if (scope, key) in present and (scope, key, tuple(guards)) not in have
+        if (scope, key) in present
+        and not any(_still_runs(tuple(guards), now) for now in present[scope, key])
     )
 
 

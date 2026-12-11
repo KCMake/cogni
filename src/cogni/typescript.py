@@ -125,7 +125,7 @@ def _canonical(node: Node, keep_types: bool, out: list[str], elide: bool = False
                 _canonical(child, keep_types, out, elide)
         out.append(")")
         return
-    if kind == "formal_parameters":
+    if kind == "formal_parameters" and not keep_types:
         names = _plain_parameters(node)
         if names is not None:
             out.append(f"params:{','.join(names)}")
@@ -208,6 +208,19 @@ def _nested_name(body: Node) -> str:
     if name is None and parent is not None and parent.type == "pair":
         name = parent.child_by_field_name("key")
     return "a nested function" if name is None else _string(name)
+
+
+def _rethrows(handler: Node) -> bool:
+    """`catch (e) { ...; throw e }` does not swallow anything."""
+    param = _text(handler.child_by_field_name("parameter"))
+    body = handler.child_by_field_name("body")
+    last = _kids(body)[-1] if body is not None and _kids(body) else None
+    return (
+        bool(param)
+        and last is not None
+        and last.type == "throw_statement"
+        and [_text(c) for c in _kids(last)] == [param]
+    )
 
 
 def _exits(node: Node | None) -> bool:
@@ -451,7 +464,7 @@ class _Collector:
         handler = node.child_by_field_name("handler")
         if body is not None:
             outer = self.handlers
-            if handler is not None:
+            if handler is not None and not _rethrows(handler):
                 self.handlers = outer + ("caught",)
                 self.readable["caught"] = "try ... catch"
             self.statement(body, scope)

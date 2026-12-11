@@ -135,6 +135,27 @@ def _refs(*nodes: ast.AST | None) -> tuple[str, ...]:
     return tuple(sorted(names))
 
 
+def _last_name(node: ast.expr | None) -> str:
+    """`errors.Timeout(...)` -> `Timeout`."""
+    if isinstance(node, ast.Call):
+        node = node.func
+    if isinstance(node, ast.Attribute):
+        return node.attr
+    return node.id if isinstance(node, ast.Name) else ""
+
+
+def _catches(handler: ast.ExceptHandler, raised: str) -> list[str]:
+    """Names in this handler that could swallow an exception called `raised`."""
+    last = handler.body[-1]
+    if isinstance(last, ast.Raise) and last.exc is None:  # it passes it on
+        return []
+    if handler.type is None:
+        return ["everything"]
+    types = handler.type.elts if isinstance(handler.type, ast.Tuple) else [handler.type]
+    names = [_last_name(t) for t in types]
+    return [n for n in names if n in (raised, "Exception", "BaseException") or not raised]
+
+
 def _exits(statements: list[ast.stmt]) -> bool:
     """Does control always leave? Then `else` after it is only a matter of style."""
     last = statements[-1] if statements else None
@@ -161,7 +182,7 @@ class _Collector:
         self.units: list[Unit] = []
         self.scopes: dict[str, tuple[int, int]] = {}
         self.guards: tuple[str, ...] = ()
-        self.handlers: tuple[str, ...] = ()  # `try` blocks that could catch a raise
+        self.handlers: tuple[list[ast.ExceptHandler], ...] = ()  # enclosing `try`s
         self.readable: dict[str, str] = {}
 
     def guarded(self, guard: str, statements: list[ast.stmt], scope: str) -> None:
@@ -172,7 +193,15 @@ class _Collector:
 
     def add(self, scope: str, node, key: str, show: str, end_node=None, refs=()) -> None:
         end = getattr(end_node or node, "end_lineno", None) or node.lineno
-        guards = self.guards + (self.handlers if isinstance(node, ast.Raise) else ())
+        guards = self.guards
+        if isinstance(node, ast.Raise):
+            raised = _last_name(node.exc)
+            for handlers in self.handlers:
+                caught = sorted({n for h in handlers for n in _catches(h, raised)})
+                if caught:
+                    key = f"caught by {', '.join(caught)}"
+                    self.readable[key] = f"try ... except {', '.join(caught)}"
+                    guards += (key,)
         self.units.append(Unit(scope, node.lineno, end, key, refs, guards, show))
 
     def body(self, statements: list[ast.stmt], scope: str) -> None:
@@ -212,10 +241,7 @@ class _Collector:
             node = cast(ast.Try, node)  # TryStar (3.11+) has the same fields
             outer_handlers = self.handlers
             if node.handlers:
-                caught = " | ".join(_src(h.type) or "everything" for h in node.handlers)
-                key = f"caught {mark(*[h.type for h in node.handlers])}"
-                self.readable[key] = f"try ... except {caught}"
-                self.handlers = outer_handlers + (key,)
+                self.handlers = outer_handlers + (node.handlers,)
             self.body(node.body, scope)
             self.handlers = outer_handlers
             for handler in node.handlers:
@@ -421,6 +447,13 @@ def _find_attribute(tree, path: str, parsed: Parsed, name: str, scope: str, hops
     return None if other is None else find_constant(tree, inside, other, attr, hops=hops - 1)
 
 
+def _defines(key: str) -> bool:
+    """Facts about a definition itself, as opposed to statements that run."""
+    return key in ("def", "async def", "class", "interface", "enum") or key.startswith(
+        ("param ", "vararg ", "kwarg ", "@", "base ")
+    )
+
+
 def squash(text: str) -> str:
     """Whitespace-insensitive form used by the plain-text fallback."""
     return "\n".join(" ".join(line.split()) for line in text.splitlines() if line.strip())
@@ -537,7 +570,14 @@ def capture(
     anchor.facts = sorted((u.scope, u.key) for u in parsed.units if (u.scope, u.key) in wanted)
     # Remember what each cited statement runs under, including "nothing": putting
     # it behind a new condition changes when it happens.
-    guarded = sorted({(u.scope, u.key, u.guards) for u in cited if not u.whole})
+    # (A definition made under `if PY2:` says nothing new about its parameters.)
+    guarded = sorted(
+        {
+            (u.scope, u.key, u.guards)
+            for u in cited
+            if not u.whole and (u.guards or not _defines(u.key))
+        }
+    )
     anchor.guards = [(s, k, list(g)) for s, k, g in guarded]
     if anchor.symbol:
         anchor.shape = " ".join(sorted(shape_of(parsed, anchor.symbol.split(".")[0]))[:300])
