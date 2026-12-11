@@ -84,6 +84,7 @@ def run_check(store: Store, as_json: bool) -> int:
                         "lines": v.lines,
                         "status": v.status,
                         "reasons": [anchor.describe(key) for _, key in v.lost],
+                        "cautions": list(v.cautions),
                     }
                     for anchor, v in zip(r.memory.anchors, r.verdicts)
                 ],
@@ -93,11 +94,18 @@ def run_check(store: Store, as_json: bool) -> int:
         print(json.dumps(report, indent=2))
     else:
         tree = store.tree()
-        for item in outdated:
+        cautious = [
+            r for r in results if not r.outdated and any(v.cautions for v in r.verdicts)
+        ]
+        for item in outdated + cautious:
             print(render.checked(item, tree), end="\n\n")
         count = f"{len(results)} {'memory' if len(results) == 1 else 'memories'}"
         verified = len(results) - len(outdated) - unchecked
-        print(f"{count}: {verified} verified, {len(outdated)} outdated, {unchecked} cite no code.")
+        note = f" ({len(cautious)} with a caution)" if cautious else ""
+        print(
+            f"{count}: {verified} verified{note}, {len(outdated)} outdated, "
+            f"{unchecked} cite no code."
+        )
     return 1 if outdated or damaged else 0
 
 

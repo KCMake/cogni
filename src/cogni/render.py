@@ -107,9 +107,15 @@ def comparison(before: str, now: str, symbol: str) -> list[str]:
     return [f"    how {symbol} differs from when it was written:", inert("\n".join(diff), "      ")]
 
 
+CAUTION = "VERIFIED WITH A CAUTION: the cited code is unchanged, a check before it is not."
+
+
 def checked(item: Checked, tree: WorkTree) -> str:
     memory = item.memory
-    out = [f"[{memory.id}] {LABELS[item.status]}", inert(memory.text)]
+    label = LABELS[item.status]
+    if not item.outdated and any(v.cautions for v in item.verdicts):
+        label = CAUTION
+    out = [f"[{memory.id}] {label}", inert(memory.text)]
     for anchor, verdict in zip(memory.anchors, item.verdicts):
         lines = verdict.lines or (anchor.start, anchor.end)
         where = f"{one_line(verdict.path)}:{lines[0]}"
@@ -117,6 +123,8 @@ def checked(item: Checked, tree: WorkTree) -> str:
         if verdict.trusted:
             note = f" (was in {one_line(anchor.path)})" if verdict.status == MOVED else ""
             out.append(f"  evidence: {where}{note}")
+            for caution in verdict.cautions[:4]:
+                out.append(inert(one_line(caution, 120), "    "))
             continue
         out.append(f"  evidence: {one_line(anchor.path)}:{anchor.start} {verdict.status}")
         if tree.too_large(anchor.path):

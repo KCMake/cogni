@@ -61,6 +61,7 @@ class Unit:
     guards: tuple[str, ...] = ()  # the conditions, loops and handlers it runs under
     show: str = ""  # readable form, for messages only
     whole: bool = False  # only counts when a citation covers all of it
+    exits: tuple[str, ...] = ()  # earlier checks in the function that can leave it
 
 
 @dataclass
@@ -183,6 +184,7 @@ class _Collector:
         self.scopes: dict[str, tuple[int, int]] = {}
         self.guards: tuple[str, ...] = ()
         self.handlers: tuple[list[ast.ExceptHandler], ...] = ()  # enclosing `try`s
+        self.exits: tuple[str, ...] = ()
         self.readable: dict[str, str] = {}
 
     def guarded(self, guard: str, statements: list[ast.stmt], scope: str) -> None:
@@ -202,11 +204,29 @@ class _Collector:
                     key = f"caught by {', '.join(caught)}"
                     self.readable[key] = f"try ... except {', '.join(caught)}"
                     guards += (key,)
-        self.units.append(Unit(scope, node.lineno, end, key, refs, guards, show))
+        unit = Unit(scope, node.lineno, end, key, refs, guards, show, exits=self.exits)
+        self.units.append(unit)
 
     def body(self, statements: list[ast.stmt], scope: str) -> None:
+        outer = self.exits
         for node in statements:
             self.statement(node, scope)
+            self.exits += self.leaves(node)
+        self.exits = outer
+
+    def leaves(self, node: ast.stmt) -> tuple[str, ...]:
+        """Checks that decide whether the statements after this one run at all."""
+        found: tuple[str, ...] = ()
+        if isinstance(node, ast.Assert):
+            key = f"assert {mark(node.test)}"
+            self.readable[key] = f"assert {_src(node.test)}"
+            found = (key,)
+        elif isinstance(node, ast.If):
+            if _exits(node.body):
+                found = (f"if {mark(node.test)}",)
+            if len(node.orelse) == 1 and isinstance(node.orelse[0], ast.If):
+                found += self.leaves(node.orelse[0])
+        return found
 
     def statement(self, node: ast.stmt, scope: str) -> None:
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
@@ -309,10 +329,10 @@ class _Collector:
                     key += f"={mark(default)}"
                     show += f"={_src(default)}"
                 self.add(name, arg, key, show, default or arg, _refs(default))
-        outer = self.guards, self.handlers
-        self.guards, self.handlers = (), ()  # conditions do not cross into a def
+        outer = self.guards, self.handlers, self.exits
+        self.guards, self.handlers, self.exits = (), (), ()  # conditions stop at a def
         self.body(node.body, name)
-        self.guards, self.handlers = outer
+        self.guards, self.handlers, self.exits = outer
 
     def order(self, scope: str, positional: list[ast.arg]) -> None:
         """Positional parameters keep their order. Counted only when a citation
@@ -483,9 +503,10 @@ def _check_types(data: dict) -> None:
             raise ValueError(f"{name} is malformed")
     if not all(p.isprintable() for p, _ in data.get("deps", [])):
         raise ValueError("a path contains control characters")
-    for scope, key, guards in data.get("guards", []):
-        if not (strings([scope, key], 2) and strings(guards, len(guards))):
-            raise ValueError("guards is malformed")
+    for name in ("guards", "exits"):
+        for scope, key, items in data.get(name, []):
+            if not (strings([scope, key], 2) and strings(items, len(items))):
+                raise ValueError(f"{name} is malformed")
     readable = data.get("readable", {})
     if not isinstance(readable, dict) or not strings(list(readable.values()), len(readable)):
         raise ValueError("readable is malformed")
@@ -507,6 +528,7 @@ class Anchor:
     deps: list[tuple[str, str]] = field(default_factory=list)  # (path, key) elsewhere
     reads: list[tuple[str, str, str]] = field(default_factory=list)  # (name, scope, key)
     guards: list[tuple[str, str, list[str]]] = field(default_factory=list)
+    exits: list[tuple[str, str, list[str]]] = field(default_factory=list)  # for cautions
     shape: str = ""  # hashes of the enclosing code, used to recognise a move
     readable: dict[str, str] = field(default_factory=dict)  # for messages only
 
@@ -525,6 +547,7 @@ class Anchor:
         data["deps"] = [tuple(d) for d in data.get("deps", [])]
         data["reads"] = [tuple(r) for r in data.get("reads", [])]
         data["guards"] = [(s, k, list(g)) for s, k, g in data.get("guards", [])]
+        data["exits"] = [(s, k, list(g)) for s, k, g in data.get("exits", [])]
         return cls(**data)
 
 
@@ -612,6 +635,10 @@ def capture(
         }
     )
     anchor.guards = [(s, k, list(g)) for s, k, g in guarded]
+    exits = sorted(
+        {(u.scope, u.key, u.exits) for u in cited if not u.whole and not _defines(u.key)}
+    )
+    anchor.exits = [(s, k, list(e)) for s, k, e in exits]
     if anchor.symbol:
         anchor.shape = " ".join(sorted(shape_of(parsed, anchor.symbol.split(".")[0]))[:300])
     readable = dict(parsed.readable)
@@ -646,6 +673,7 @@ def capture(
     anchor.deps, anchor.reads = sorted(deps), sorted(reads)
     used = {k for _, k in anchor.facts} | {k for _, k in anchor.deps}
     used |= {g.removeprefix("else of ") for _, _, guards in anchor.guards for g in guards}
+    used |= {e for _, _, checks in anchor.exits for e in checks}
     anchor.readable = {k: readable[k] for k in sorted(used) if readable.get(k, k) != k}
     anchor.symbol_text_hash = digest(symbol_text(source, parsed, anchor.symbol) or "")
     anchor.symbol_ast_hash = digest(symbol_ast_form(parsed, anchor.symbol))

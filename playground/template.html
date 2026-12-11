@@ -6,10 +6,10 @@
 <title>Cogni playground</title>
 <style>
   :root { --bg:#fcfcfb; --card:#fff; --ink:#0b0b0b; --muted:#5f5e59; --line:#e3e1da;
-          --accent:#2a78d6; --good:#1a7f37; --bad:#b4232a; }
+          --accent:#2a78d6; --good:#1a7f37; --warn:#8a5a00; --bad:#b4232a; }
   @media (prefers-color-scheme: dark) {
     :root { --bg:#131312; --card:#1c1c1a; --ink:#f2f1ec; --muted:#a8a69e; --line:#33322e;
-            --accent:#6aa8f0; --good:#5ccb7a; --bad:#ff8087; } }
+            --accent:#6aa8f0; --good:#5ccb7a; --warn:#e5b454; --bad:#ff8087; } }
   * { box-sizing:border-box; }
   body { margin:0; padding:24px 16px 48px; background:var(--bg); color:var(--ink);
          font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif; }
@@ -36,7 +36,7 @@
             font:13px/1.5 ui-monospace,Menlo,Consolas,monospace; }
   table { width:100%; border-collapse:collapse; }
   td, th { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); }
-  .good { color:var(--good); } .bad { color:var(--bad); }
+  .good { color:var(--good); } .warn { color:var(--warn); } .bad { color:var(--bad); }
   footer { margin-top:20px; color:var(--muted); font-size:13px; }
 </style>
 </head>
@@ -83,10 +83,11 @@ function update() {
   if (!run) return;
   const result = JSON.parse(run($("before").value, $("after").value, $("cite").value));
   const verdict = $("verdict");
-  verdict.className = result.error ? "bad" : result.trusted ? "good" : "bad";
+  verdict.className = result.error || !result.trusted ? "bad" : result.caution ? "warn" : "good";
   verdict.textContent = result.error ? result.error
-    : result.trusted ? "Cogni: still true. Safe to use."
-    : "Cogni: outdated. Do not rely on it.";
+    : !result.trusted ? "Cogni: outdated. Do not rely on it."
+    : result.caution ? "Cogni: same code, but re-read it. A check before it changed."
+    : "Cogni: still true. Safe to use.";
   $("detail").textContent = result.detail || "";
   $("others").replaceChildren(...(result.others || []).map(([name, flagged]) => {
     const row = document.createElement("tr");
@@ -141,7 +142,9 @@ def run(before, after, cite):
     detail = ["watching: " + anchor.text.strip()]
     detail += ["also watching: " + anchor.describe(key) for _, key in anchor.deps]
     detail += ["no longer found: " + anchor.describe(key) for _, key in verdict.lost]
+    detail += list(verdict.cautions)
     return json.dumps({"trusted": verdict.trusted, "detail": "\\n".join(detail),
+                       "caution": bool(verdict.cautions),
                        "others": [(label, DETECTORS[name](anchor, now)) for label, name in SHOWN]})
 `);
   run = py.globals.get("run");

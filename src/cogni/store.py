@@ -203,10 +203,15 @@ def tokenize(text: str) -> list[str]:
     words += CJK.findall(text)  # written without spaces, so search by character
     for raw in re.findall(r"[^\W]+", CJK.sub(" ", text)):
         parts = re.findall(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+|\d+", raw)
-        words.append(raw.lower())
+        words.append(_singular(raw.lower()))
         if len(parts) > 1 or (parts and parts[0].lower() != raw.lower()):
-            words += [p.lower() for p in parts]
+            words += [_singular(p.lower()) for p in parts]
     return words
+
+
+def _singular(word: str) -> str:
+    """So "admins" finds "admin". Crude, but applied to queries and notes alike."""
+    return word[:-1] if len(word) > 3 and word.endswith("s") and word[-2] != "s" else word
 
 
 def rank(query: str, documents: list[str]) -> list[float]:

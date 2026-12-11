@@ -102,7 +102,9 @@ def test_damaged_file_does_not_break_the_store(repo):
 
 def test_identifiers_are_split_for_search():
     assert {"get", "user", "id"} <= set(tokenize("getUserID"))
-    assert {"max", "retries"} <= set(tokenize("MAX_RETRIES"))
+    assert set(tokenize("retry")) <= set(tokenize("MAX_RETRY"))
+    assert set(tokenize("admin")) <= set(tokenize("only admins may delete a class"))
+    assert "class" in tokenize("a class")
 
 
 def test_forget(repo):

@@ -20,8 +20,15 @@ class Client:
 """
 
 
-def preset(title, note, cite, after):
-    return {"title": title, "note": note, "cite": cite, "before": BASE, "after": after}
+GUARDED = """def delete_user(actor, user):
+    if not actor.is_admin:
+        raise PermissionError("admins only")
+    db.delete(user.id)
+"""
+
+
+def preset(title, note, cite, after, before=BASE):
+    return {"title": title, "note": note, "cite": cite, "before": before, "after": after}
 
 
 PRESETS = [
@@ -54,6 +61,13 @@ PRESETS = [
         "Client retries 3 times",
         "5",
         BASE.replace("retries = 3", "retries = 10"),
+    ),
+    preset(
+        "Admin check removed",
+        "Only admins can delete a user",
+        "4",
+        "def delete_user(actor, user):\n    db.delete(user.id)\n",
+        before=GUARDED,
     ),
 ]
 

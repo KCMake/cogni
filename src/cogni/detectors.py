@@ -50,6 +50,7 @@ class Verdict:
     path: str  # where the evidence is now
     lines: tuple[int, int] | None = None
     lost: tuple[tuple[str, str], ...] = ()  # facts that can no longer be found
+    cautions: tuple[str, ...] = ()  # trusted, but something worth a second look
 
     @property
     def trusted(self) -> bool:
@@ -192,6 +193,32 @@ def _lost_guards(anchor: Anchor, tree: Tree, home: str) -> tuple:
     )
 
 
+def _changed_exits(anchor: Anchor, tree: Tree, home: str) -> tuple[str, ...]:
+    """Early checks before a cited statement that were removed, changed or added.
+
+    The statement itself is as it was, so this does not make the memory outdated;
+    but whether and when it runs may have changed."""
+    source = tree.read(home)
+    parsed = None if source is None else parse_file(home, source)
+    if parsed is None:
+        return ()
+    present: dict[tuple[str, str], list[set[str]]] = {}
+    for unit in parsed.units:
+        present.setdefault((unit.scope, unit.key), []).append(set(unit.exits))
+    notes: dict[str, None] = {}  # ordered, without repeats
+    for scope, key, recorded in anchor.exits:
+        before = set(recorded)
+        copies = present.get((scope, key))
+        if not copies or before in copies:
+            continue
+        now = min(copies, key=lambda found: len(found ^ before))
+        for check_ in sorted(before - now):
+            notes[f"no longer before it: {anchor.describe(check_)}"] = None
+        for check_ in sorted(now - before):
+            notes[f"now before it: {parsed.readable.get(check_, check_)}"] = None
+    return tuple(notes)
+
+
 def check(
     anchor: Anchor,
     tree: Tree,
@@ -211,6 +238,8 @@ def check(
         extra += _lost_deps(anchor, tree, verdict.path)
     if extra:
         return Verdict(CHANGED, verdict.path, verdict.lines, verdict.lost + extra)
+    if use_guards and verdict.trusted and anchor.exits:
+        verdict.cautions = _changed_exits(anchor, tree, verdict.path)
     return verdict
 
 

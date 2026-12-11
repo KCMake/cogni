@@ -237,6 +237,7 @@ class _Collector:
         self.scopes: dict[str, tuple[int, int]] = {}
         self.guards: tuple[str, ...] = ()
         self.handlers: tuple[str, ...] = ()  # `try` blocks that could catch a throw
+        self.exits: tuple[str, ...] = ()  # earlier checks that can leave the function
         self.constants: dict[str, str] = {}
         self.imports: dict[str, tuple[int, str, str]] = {}
         self.readable: dict[str, str] = {}
@@ -255,7 +256,9 @@ class _Collector:
         first = node.start_point.row + 1
         last = (end or node).end_point.row + 1
         guards = self.guards + (self.handlers if node.type == "throw_statement" else ())
-        self.units.append(Unit(scope, first, max(first, last), key, refs, guards, show))
+        last = max(first, last)
+        unit = Unit(scope, first, last, key, refs, guards, show, exits=self.exits)
+        self.units.append(unit)
 
     def scope(self, parent: str, name: str, node: Node) -> str:
         full = f"{parent}.{name}" if parent else name
@@ -285,16 +288,16 @@ class _Collector:
             # What runs inside a nested function runs later, and in that one only.
             label = f"inside {_nested_name(body)} {number} of {mark(value, elide=True)}"
             self.readable[label] = f"{_nested_name(body)} in `{_show(value)[:60]}`"
-            outer, handlers = self.guards, self.handlers
-            self.guards, self.handlers = outer + (label,), ()
+            outer, handlers, exits = self.guards, self.handlers, self.exits
+            self.guards, self.handlers, self.exits = outer + (label,), (), ()
             self.statements(_kids(body), scope)
-            self.guards, self.handlers = outer, handlers
+            self.guards, self.handlers, self.exits = outer, handlers, exits
 
     def isolated(self, statements: list[Node], scope: str) -> None:
-        outer = self.guards, self.handlers
-        self.guards, self.handlers = (), ()  # conditions do not cross into a function
+        outer = self.guards, self.handlers, self.exits
+        self.guards, self.handlers, self.exits = (), (), ()  # none cross into a function
         self.statements(statements, scope)
-        self.guards, self.handlers = outer
+        self.guards, self.handlers, self.exits = outer
 
     def guarded(self, guard: str, node: Node | None, scope: str) -> None:
         if node is None:
@@ -308,12 +311,28 @@ class _Collector:
 
     def statements(self, nodes: list[Node], scope: str) -> None:
         decorators: list[Node] = []
+        outer = self.exits
         for node in nodes:
             if node.type == "decorator":
                 decorators.append(node)
                 continue
             self.statement(node, scope, decorators)
+            self.exits += self.leaves(node)
             decorators = []
+        self.exits = outer
+
+    def leaves(self, node: Node) -> tuple[str, ...]:
+        """Checks that decide whether the statements after this one run at all."""
+        if node.type != "if_statement":
+            return ()
+        found: tuple[str, ...] = ()
+        if _exits(node.child_by_field_name("consequence")):
+            test = _unwrap(node.child_by_field_name("condition"))
+            found = (f"if {mark(test)}",)
+        other = node.child_by_field_name("alternative")
+        for child in _kids(other) if other is not None else []:
+            found += self.leaves(child)
+        return found
 
     def statement(self, node: Node, scope: str, decorators: list[Node] | None = None) -> None:
         kind = node.type
@@ -605,9 +624,10 @@ class _Collector:
         if body.type == "statement_block":
             self.isolated(_kids(body), scope)
         else:  # expression-bodied arrow: `=> value` is a return
-            saved, self.guards = self.guards, ()
+            saved = self.guards, self.exits
+            self.guards, self.exits = (), ()
             self.plain(scope, body, _unwrap(body) or body, "return ", f"return {_show(body)}")
-            self.guards = saved
+            self.guards, self.exits = saved
 
     def order(self, scope: str, params: list[Node]) -> None:
         """Positional parameters keep their order (see the Python collector)."""
