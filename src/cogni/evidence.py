@@ -356,11 +356,24 @@ def shape_of(parsed: Parsed, symbol: str) -> set[str]:
     }
 
 
-def capture(path: str, source: str, start: int, end: int, tree=None) -> Anchor:
+def param_name(key: str) -> str | None:
+    words = key.split("=", 1)[0].split()
+    return words[1] if len(words) == 2 and words[0] in ("param", "vararg", "kwarg") else None
+
+
+def capture(
+    path: str,
+    source: str,
+    start: int,
+    end: int,
+    tree=None,
+    only: tuple[str, str] | None = None,
+) -> Anchor:
     """Build an anchor for lines start..end (1-based, inclusive) of a file.
 
     With `tree` given, constants that the cited code reads are recorded too,
-    even when they are defined on another line or in another file.
+    even when they are defined on another line or in another file. With `only`
+    set to (function, parameter), neighbours on the same line are not watched.
     """
     lines = split_lines(source)
     if not 1 <= start <= end <= len(lines):
@@ -373,6 +386,8 @@ def capture(path: str, source: str, start: int, end: int, tree=None) -> Anchor:
         return anchor
     anchor.symbol = innermost_symbol(parsed, start, end)
     cited = [u for u in parsed.units if u.start <= end and u.end >= start]
+    if only:
+        cited = [u for u in cited if u.scope == only[0] and param_name(u.key) == only[1]]
     # A fact that occurs twice in a scope is recorded twice, so that deleting one
     # copy is noticed even though the other still exists.
     wanted = {(u.scope, u.key) for u in cited}

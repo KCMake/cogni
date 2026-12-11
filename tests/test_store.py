@@ -125,3 +125,48 @@ def test_very_wide_citations_are_refused(repo):
     (repo / "big.py").write_text("class Big:\n" + "    x = 1\n" * 100)
     with pytest.raises(CogniError, match="limit"):
         Store().remember("x", ["big.py::Big"])
+
+
+def test_outdated_output_says_what_the_value_is_now(repo):
+    from cogni import render
+
+    (repo / "pool.py").write_text("LIMIT = 4\n\ndef run(n=LIMIT, retry=2):\n    return n\n")
+    store = Store()
+    store.remember("run uses 4 workers and retries twice", ["pool.py:3"])
+    store.remember("LIMIT is 4", ["pool.py::LIMIT"])
+    edit(repo, "LIMIT = 4", "LIMIT = 16")
+    edit(repo, "retry=2", "retry=9")
+    shown = "\n".join(render.checked(c, store.tree()) for c in store.verify_all())
+    assert shown.count("it is now: LIMIT = 16") == 2
+    assert "it is now: param retry=9" in shown
+
+
+def test_long_functions_are_shown_around_the_cited_line(repo):
+    from cogni import render
+
+    body = "".join(f"    step_{i}()\n" for i in range(60))
+    (repo / "pool.py").write_text("def long():\n" + body)
+    store = Store()
+    store.remember("calls step 50", ["pool.py:52"])
+    edit(repo, "step_50()", "step_fifty()")
+    assert "step_fifty()" in render.checked(store.verify_all()[0], store.tree())
+
+
+def test_the_same_memory_is_not_saved_twice(repo):
+    store = Store()
+    first = store.remember("size is 10", ["pool.py::Pool.size"])
+    assert store.remember("Size   is 10", ["pool.py::Pool.size"]).id == first.id
+    assert store.remember("size is 10", ["pool.py::MAX"]).id != first.id
+
+
+def test_citing_one_parameter_ignores_its_neighbours(repo):
+    (repo / "pool.py").write_text("LIMIT = 4\n\ndef run(n=LIMIT, retry=2):\n    return n\n")
+    store = Store()
+    memory = store.remember("run uses 4 workers", ["pool.py::run(n)"])
+    edit(repo, "retry=2", "retry=9")
+    assert store.verify(memory).status == "verified"
+    assert store.verify(store.confirm(memory.id)).status == "verified"
+    edit(repo, "retry=9", "retry=7")
+    assert store.verify(store.get(memory.id)).status == "verified"
+    edit(repo, "LIMIT = 4", "LIMIT = 5")
+    assert store.verify(store.get(memory.id)).status == "changed"

@@ -56,8 +56,8 @@ def build(store: Store | None = None) -> Server:
 
     @server.tool()
     def update_memory(memory_id: str, text: str, citations: list[str] | None = None) -> str:
-        """Correct a memory. The previous wording is kept as history. Give new
-        citations if the cited code changed."""
+        """Correct a memory, or re-confirm one wrongly marked OUTDATED by passing
+        the same text with new citations. The old wording is kept as history."""
         return guarded(lambda: render.saved(store.update(memory_id, text, citations)))
 
     @server.tool()

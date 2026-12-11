@@ -19,7 +19,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from .detectors import CHANGED, MISSING, MOVED, VERIFIED, Verdict, check, find_lines
-from .evidence import Anchor, capture, parse
+from .evidence import Anchor, capture, param_name, parse
 from .worktree import WorkTree, find_secret
 
 UNCITED = "uncited"
@@ -85,7 +85,8 @@ def parse_citation(tree: WorkTree, citation: str) -> Anchor:
             "Cite the few lines that prove the fact, for example one method or assignment."
         )
     try:
-        anchor = capture(path, source, start, end, tree=tree)
+        only = (symbol, param) if param else None
+        anchor = capture(path, source, start, end, tree=tree, only=only)
     except ValueError as error:
         raise CogniError(str(error)) from None
     # Cited lines and referenced constants are written to disk and often committed.
@@ -101,8 +102,7 @@ def _locate(path: str, source: str, symbol: str, param: str | None) -> tuple[int
         raise CogniError(f"{path} is not valid Python, so cite line numbers instead")
     if param is not None:
         for unit in parsed.units:
-            words = unit.key.split("=", 1)[0].split()
-            if unit.scope == symbol and len(words) == 2 and words[1] == param:
+            if unit.scope == symbol and param_name(unit.key) == param:
                 return unit.start, unit.end
         raise CogniError(f"{symbol} in {path} has no parameter {param!r}")
     if symbol in parsed.scopes:
@@ -113,6 +113,16 @@ def _locate(path: str, source: str, symbol: str, param: str | None) -> tuple[int
             return unit.start, unit.end
     known = ", ".join(sorted(parsed.scopes)[:15]) or "none"
     raise CogniError(f"nothing called {symbol!r} in {path}; functions and classes: {known}")
+
+
+def _only(anchor: Anchor) -> tuple[str, str] | None:
+    """Was this a single-parameter citation? Then keep it one when re-anchoring."""
+    if len(anchor.facts) == 1:
+        scope, key = anchor.facts[0]
+        name = param_name(key)
+        if name:
+            return scope, name
+    return None
 
 
 @dataclass
@@ -265,7 +275,15 @@ class Store:
     def remember(self, text: str, citations: list[str] | None = None) -> Memory:
         tree = self.tree()
         anchors = [parse_citation(tree, c) for c in citations or []]
-        memory = Memory(secrets.token_hex(4), self._clean(text), anchors)
+        text = self._clean(text)
+        for existing in self.all():  # agents often re-learn the same thing
+            same_text = " ".join(existing.text.lower().split()) == " ".join(text.lower().split())
+            same_code = [(a.path, a.facts, a.text) for a in existing.anchors] == [
+                (a.path, a.facts, a.text) for a in anchors
+            ]
+            if same_text and same_code:
+                return existing
+        memory = Memory(secrets.token_hex(4), text, anchors)
         self._save(memory)
         return memory
 
@@ -299,7 +317,7 @@ class Store:
             # Prefer the exact cited text: with repeated statements, the span of
             # the matching facts can be wider than what was originally cited.
             lines = find_lines(source, old.text, old.start) or verdict.lines
-            anchors.append(capture(verdict.path, source, *lines, tree=tree))
+            anchors.append(capture(verdict.path, source, *lines, tree=tree, only=_only(old)))
         return anchors
 
     def forget(self, memory_id: str) -> None:

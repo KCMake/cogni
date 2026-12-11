@@ -154,14 +154,16 @@ def check(
 ) -> Verdict:
     """The Cogni detector: are the cited facts, and what they rely on, intact?"""
     verdict = _check_facts(anchor, tree, follow_moves)
+    if verdict.status == MISSING:
+        return verdict
+    # Collect every reason, so the reader is told everything that changed.
+    extra: tuple = ()
     if use_guards and verdict.trusted and anchor.guards:
-        lost = _lost_guards(anchor, tree, verdict.path)
-        if lost:
-            return Verdict(CHANGED, verdict.path, verdict.lines, lost)
-    if use_deps and verdict.trusted and anchor.deps:
-        lost = _lost_deps(anchor, tree, verdict.path)
-        if lost:
-            return Verdict(CHANGED, verdict.path, verdict.lines, lost)
+        extra += _lost_guards(anchor, tree, verdict.path)
+    if use_deps and anchor.deps:
+        extra += _lost_deps(anchor, tree, verdict.path)
+    if extra:
+        return Verdict(CHANGED, verdict.path, verdict.lines, verdict.lost + extra)
     return verdict
 
 

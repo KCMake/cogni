@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 
 from .detectors import MOVED
-from .evidence import parse, symbol_text
+from .evidence import parse, split_lines
 from .store import UNCITED, WIDE_CITATION, Checked, Memory
 from .worktree import WorkTree
 
@@ -37,12 +37,39 @@ def clip(text: str, limit: int = SNIPPET_LINES) -> str:
     return inert("\n".join(lines[:limit] + more), "      ")
 
 
-def current_code(tree: WorkTree, path: str, symbol: str) -> str | None:
+def current_code(tree: WorkTree, path: str, symbol: str, near: int) -> str | None:
+    """The function or class as it is now, windowed around the cited spot."""
     source = tree.read(path)
     if source is None or not symbol:
         return None
     parsed = parse(source)
-    return None if parsed is None else symbol_text(source, parsed, symbol)
+    if parsed is None or symbol not in parsed.scopes:
+        return None
+    first, last = parsed.scopes[symbol]
+    start = min(max(first, near - SNIPPET_LINES // 3), max(first, last - SNIPPET_LINES + 1))
+    skipped = [f"... {start - first} lines above"] if start > first else []
+    return "\n".join(skipped + split_lines(source)[start - 1 : last])
+
+
+def replacement(tree: WorkTree, anchor, path: str, scope: str, key: str) -> str | None:
+    """For a changed assignment or default, what it says today."""
+    if " = " in key:
+        label = key.split(" = ", 1)[0] + " = "
+    elif key.startswith("param ") and "=" in key:
+        label = key.split("=", 1)[0] + "="
+    else:
+        return None
+    if (scope, key) in anchor.facts:
+        paths = [path]
+    else:  # a constant the cited code reads, possibly defined in another file
+        paths = [path if p == anchor.path else p for p, k in anchor.deps if k == key]
+    for candidate in paths:
+        source = tree.read(candidate)
+        parsed = None if source is None else parse(source)
+        for unit in parsed.units if parsed else []:
+            if unit.scope == scope and unit.key.startswith(label):
+                return unit.show
+    return None
 
 
 def checked(item: Checked, tree: WorkTree) -> str:
@@ -62,7 +89,10 @@ def checked(item: Checked, tree: WorkTree) -> str:
             place = f" in {scope}" if scope else ""
             lost = " ".join(anchor.describe(key).split())[:100]
             out.append(inert(f"no longer found{place}: {lost}", "    "))
-        code = current_code(tree, verdict.path, anchor.symbol)
+            today = replacement(tree, anchor, verdict.path, scope, key)
+            if today:
+                out.append(inert(f"it is now: {' '.join(today.split())[:100]}", "    "))
+        code = current_code(tree, verdict.path, anchor.symbol, (verdict.lines or lines)[0])
         if code:
             out.append(f"    {anchor.symbol} now:")
             out.append(clip(code))
