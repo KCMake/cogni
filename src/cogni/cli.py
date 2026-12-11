@@ -24,7 +24,7 @@ def parser() -> argparse.ArgumentParser:
         "--cite",
         action="append",
         default=[],
-        help="file.py:10-12, file.py::name or file.py::func(param); repeatable",
+        help="file.py:10-12, file.ts::name or file.py::func(param); repeatable",
     )
 
     recall = commands.add_parser("recall", help="search memories and check them")
