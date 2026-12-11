@@ -18,7 +18,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 
-from .detectors import CHANGED, MISSING, MOVED, VERIFIED, Verdict, check
+from .detectors import CHANGED, MISSING, MOVED, VERIFIED, Verdict, check, find_lines
 from .evidence import Anchor, capture, parse
 from .worktree import WorkTree, find_secret
 
@@ -296,7 +296,10 @@ class Store:
                     "so give new citations (for example file.py::name)"
                 )
             source = tree.read(verdict.path)
-            anchors.append(capture(verdict.path, source, *verdict.lines, tree=tree))
+            # Prefer the exact cited text: with repeated statements, the span of
+            # the matching facts can be wider than what was originally cited.
+            lines = find_lines(source, old.text, old.start) or verdict.lines
+            anchors.append(capture(verdict.path, source, *lines, tree=tree))
         return anchors
 
     def forget(self, memory_id: str) -> None:

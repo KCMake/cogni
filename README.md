@@ -37,6 +37,13 @@ claude mcp add --scope user cogni -- cogni mcp
 ```
 
 The agent gets four tools: `recall`, `remember`, `update_memory` and `forget`.
+Agents use memory more reliably when the project asks them to, so add this to your
+`CLAUDE.md` or `AGENTS.md`:
+
+```markdown
+Use the cogni tools. Call recall before working in an unfamiliar area, and remember
+non-obvious facts with the narrowest citation that proves them.
+```
 You can also use it by hand:
 
 ```bash
@@ -103,11 +110,15 @@ English.
 
 - Memories are plain JSON in `.cogni/`, one file each, so they show up in code
   review and rarely conflict in git.
-- They contain copies of the cited lines. Cogni refuses to cite files outside the
-  repository or files that usually hold secrets, but check before committing
-  `.cogni/` to a public repository.
-- Memory text reaches your agent's context. Review `.cogni/` in repositories you
-  did not write, as you would any file that instructs an agent.
+- They contain copies of the cited lines. Cogni refuses files outside the
+  repository, files that usually hold secrets, and lines containing well-known key
+  formats. That is a safety net, not a guarantee: check before committing `.cogni/`
+  to a public repository.
+- `.cogni/` can arrive with a cloned repository, so it is treated as untrusted
+  input: crafted ids cannot touch other files, and memory text cannot forge a
+  VERIFIED label.
+- Memory text still reaches your agent's context, so a hostile note can try to
+  instruct it. Review `.cogni/` in repositories you did not write.
 
 ## Develop
 

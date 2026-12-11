@@ -51,14 +51,16 @@ class Verdict:
         return self.status in TRUSTED
 
 
-def _find_lines(source: str, cited: str) -> tuple[int, int] | None:
-    """Locate the cited block anywhere in the file, ignoring whitespace."""
+def find_lines(source: str, cited: str, near: int = 1) -> tuple[int, int] | None:
+    """Locate the cited block, ignoring whitespace; the copy closest to `near`."""
     want = squash(cited).split("\n")
     have = [(i + 1, " ".join(l.split())) for i, l in enumerate(split_lines(source)) if l.strip()]
-    for i in range(len(have) - len(want) + 1):
-        if all(have[i + j][1] == want[j] for j in range(len(want))):
-            return have[i][0], have[i + len(want) - 1][0]
-    return None
+    spans = [
+        (have[i][0], have[i + len(want) - 1][0])
+        for i in range(len(have) - len(want) + 1)
+        if all(have[i + j][1] == want[j] for j in range(len(want)))
+    ]
+    return min(spans, key=lambda span: abs(span[0] - near), default=None)
 
 
 def _facts_in(source: str, anchor: Anchor):
@@ -169,7 +171,7 @@ def _check_facts(anchor: Anchor, tree: Tree, follow_moves: bool) -> Verdict:
     if not anchor.facts:  # not Python, or only comments/docstrings were cited
         if source is None:
             return Verdict(MISSING, anchor.path)
-        span = _find_lines(source, anchor.text)
+        span = find_lines(source, anchor.text)
         if span is None:
             return Verdict(CHANGED, anchor.path)
         return Verdict(VERIFIED, anchor.path, span)
@@ -237,7 +239,7 @@ def lines_fixed(anchor: Anchor, tree: Tree) -> bool:
 
 def lines_search(anchor: Anchor, tree: Tree) -> bool:
     source = tree.read(anchor.path)
-    return source is None or _find_lines(source, anchor.text) is None
+    return source is None or find_lines(source, anchor.text) is None
 
 
 def lines_search_moves(anchor: Anchor, tree: Tree) -> bool:
@@ -249,7 +251,7 @@ def lines_search_moves(anchor: Anchor, tree: Tree) -> bool:
     homes = []
     for path in tree.python_files():
         other = tree.read(path)
-        if other is not None and _find_lines(other, anchor.text):
+        if other is not None and find_lines(other, anchor.text):
             homes.append((path, None))
     return len(_prefer_same_name(anchor.path, homes)) != 1
 
