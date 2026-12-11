@@ -59,7 +59,10 @@ def main(roots, per_repo=1500):
                 skipped += 1
                 continue
             total += 1
-            for name, view in (("fresh", tree), ("shifted", Shifted(tree, path))):
+            views = [("fresh", tree), ("shifted", Shifted(tree, path))]
+            if source.startswith("#!") and start == 1 and end > 1:
+                views.pop()  # the extra lines would land inside the cited block
+            for name, view in views:
                 if not check(anchor, view).trusted:
                     failures[name] += 1
                     if len(examples) < 8:

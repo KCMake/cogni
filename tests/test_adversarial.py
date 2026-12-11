@@ -286,3 +286,9 @@ def test_a_statement_that_moves_to_another_callback(make_tree):
 def test_changes_that_do_and_do_not_matter(make_tree, path, old, new, cite, expected):
     result = outcome(make_tree, {path: old}, {path: new}, path, cite)
     assert result == expected
+
+
+def test_a_case_that_falls_through_into_the_cited_one(make_tree):
+    old = 'function f(r) {\n  switch (r) {\n    case "owner":\n      return true;\n  }\n}\n'
+    new = old.replace('case "owner":', 'case "guest":\n    case "owner":')
+    assert outcome(make_tree, {"a.ts": old}, {"a.ts": new}, "a.ts", "return true") == FLAG

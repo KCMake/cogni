@@ -485,15 +485,24 @@ class _Collector:
             scope, node, f"switch {mark(value)}", f"switch ({_show(value)})", value, _refs(value)
         )
         body = node.child_by_field_name("body")
+        falling: list[tuple[str, str]] = []  # empty cases that run into the next one
         for case in _kids(body) if body is not None else []:
             test = case.child_by_field_name("value")
             key = f"case {mark(value, test)}" if test is not None else f"default of {mark(value)}"
             show = f"case {_show(test)}" if test is not None else "default"
             self.add(scope, case, key, show, test or case.child(0), _refs(test))
             self.readable[key] = show
+            falling.append((key, show))
+            inside = [c for c in _kids(case) if c != test]
+            if not inside:
+                continue
+            labels = sorted(falling)
+            guard = " | ".join(k for k, _ in labels)
+            self.readable[guard] = " / ".join(shown for _, shown in labels)
+            falling = []
             outer = self.guards
-            self.guards = outer + (key,)
-            self.statements([c for c in _kids(case) if c != test], scope)
+            self.guards = outer + (guard,)
+            self.statements(inside, scope)
             self.guards = outer
 
     # -- declarations --------------------------------------------------------
