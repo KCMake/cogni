@@ -7,8 +7,8 @@ changes and the memory does not. A stale note is worse than no note, because the
 agent acts on it with confidence.
 
 Cogni stores each memory with the lines that prove it. Before handing a memory
-back, it checks that the proof still holds. It runs locally, calls no AI model
-and needs no API key.
+back, it checks that the proof still holds. It understands Python and TypeScript,
+runs locally, calls no AI model and needs no API key.
 
 ```
 [e0f8c3fd] OUTDATED: the cited code changed. Do not rely on this.
@@ -66,16 +66,24 @@ It takes real facts from old commits of open-source projects, jumps forward 25 t
 400 commits, works out which facts are still true, and asks each method which
 memories it would flag.
 
-![False alarm rate by method](docs/false-alarms.svg)
+Each language was measured on projects that were not used to design the method:
 
-On six projects that were not used to design the method (20,241 checks, 1,799 of
-them outdated), Cogni caught **97.2%** of outdated memories (95% interval
-94.3 to 99.4%) while wrongly flagging **2.5%** of true ones (1.9 to 3.2%).
+| Test set | Checks (outdated) | Method | Outdated memories caught | True memories wrongly flagged |
+|---|---|---|---|---|
+| Python: 6 projects | 20,241 (1,799) | **Cogni** | **97.2%** | **2.5%** |
+| | | search for the cited text | 96.5% | 9.4% |
+| TypeScript: 5 projects | 23,696 (632) | **Cogni** | **98.3%** | **1.1%** |
+| | | search for the cited text | 69.8% | 1.8% |
 
-Three things that came out of it:
+95% intervals for Cogni: Python 94.3 to 99.4% caught and 1.9 to 3.2% wrongly
+flagged; TypeScript 97.1 to 99.5% and 0.7 to 1.7%.
+
+![False alarm rate by method, Python test set](docs/false-alarms.svg)
+
+Three things that came out of the Python study:
 
 1. **Hashing the whole file is nearly useless as a signal.** It flagged 73% of
-   memories that were still true.
+   memories that were still true (43% on TypeScript).
 2. **How narrowly you cite matters about as much as the method.** Cogni's false
    alarms were 2.5% when citing the exact lines, 9% with three extra lines on each
    side, and 26% when citing the whole function.
@@ -90,7 +98,10 @@ limits. The most important limits:
   raises). Claims about runtime behaviour are not measured.
 - The comparison methods are my own minimal versions of each idea, not the
   existing tools themselves.
-- Fact checking is Python only. Other files fall back to text search.
+- Fact checking covers Python and TypeScript (`.ts`, `.tsx`, `.mts`, `.cts`).
+  JavaScript and other files fall back to text search.
+- Type annotations are ignored, so changing only a type does not flag a memory.
+  Interfaces and type aliases are the exception: there the types are the facts.
 
 ## How it works
 
@@ -102,7 +113,9 @@ Instead of hashing text, Cogni reads the syntax tree and records small facts:
 | `def get(url, timeout=T):` | the parameters and defaults of `get`, and the value of `T` |
 | `raise ValueError(...)` under `if x < 0:` | the statement and the condition it runs under |
 
-So comments, formatting, type hints and moved lines do not matter. A changed
+Python is read with its built-in `ast` module and TypeScript with
+[tree-sitter](https://tree-sitter.github.io/tree-sitter/). So comments, formatting,
+type hints and moved lines do not matter. A changed
 value, condition or referenced constant does. If a function moves to another file,
 Cogni follows it, but only if exactly one place matches and it resembles the
 original.
@@ -130,7 +143,9 @@ English.
 pip install -e ".[dev]"
 pytest
 python playground/build.py        # after changing the detector
-python bench/stalebench.py path/to/a/git/clone
+python bench/stalebench.py path/to/a/python/clone
+npm install typescript@5            # the TypeScript answer key needs Node
+NODE_PATH=node_modules python bench/stalebench_ts.py path/to/a/typescript/clone
 ```
 
 ## Related work

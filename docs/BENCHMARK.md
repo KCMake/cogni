@@ -118,7 +118,61 @@ By project:
 | uvicorn | 131 | 100.0% | 3.0% | 10.5% |
 | werkzeug | 418 | 100.0% | 2.4% | 15.5% |
 
+## TypeScript
+
+Same design, with a separate answer key: Cogni reads TypeScript with tree-sitter,
+while `bench/ts_truth.js` grades it using Microsoft's TypeScript compiler.
+
+| Set | Projects | Role |
+|---|---|---|
+| Development | hono, zod, tRPC | designing and debugging |
+| Test | TanStack Query, Vue core, Nest, Redux Toolkit, Vite | named in a commit before being cloned |
+
+The method was frozen at commit `9b3e7af`. The first test run scored 98.1% caught
+and 1.1% false alarms (`bench/results/ts-final-frozen.md`). That run logged errors
+from the answer key: a method named `constructor` or `toString` collided with a
+built-in JavaScript property and dropped its file from grading. With only the
+answer key fixed, the score is **98.3% caught, 1.1% false alarms**
+(`bench/results/ts-final.md`).
+
+Exact citations, 23,696 checks, 632 outdated:
+
+| Detector | Caught | False alarms | Precision |
+|---|---|---|---|
+| file-hash | 100.0% | 42.7% | 6.0% |
+| line-range | 97.3% | 30.0% | 8.2% |
+| line-search | 69.8% | 1.8% | 51.6% |
+| symbol-ast-hash | 98.6% | 14.2% | 16.0% |
+| cogni-no-deps | 96.8% | 1.1% | 70.8% |
+| **cogni** | **98.3%** | **1.1%** | **71.0%** |
+
+| Project | Outdated | Caught | False alarms | Text search false alarms |
+|---|---|---|---|---|
+| core | 81 | 100.0% | 0.7% | 0.8% |
+| nest | 21 | 95.2% | 0.6% | 0.7% |
+| query | 48 | 95.8% | 0.2% | 0.6% |
+| redux-toolkit | 340 | 97.6% | 3.7% | 5.1% |
+| vite | 142 | 100.0% | 1.0% | 2.6% |
+
+How to read this:
+
+- **Redux Toolkit supplies over half of the outdated cases.** Without it, Cogni
+  scores 99.0% / 0.6% and text search 77.7% / 1.2%.
+- **The gain differs from Python.** On Python, Cogni mainly raises fewer false
+  alarms than text search. On TypeScript, false alarms are close and the gain is
+  mainly in catches, especially changed conditions (36.7% to 100% on
+  `raises-when`).
+- **Precision is lower than on Python** because outdated memories were rarer
+  (2.7% of checks against 8.9%): about 3 in 10 TypeScript warnings are wrong.
+- **Wide citations are still noisy:** 4.0% false alarms with three extra lines,
+  11.3% when citing a whole function.
+- Disagreements on the test projects were not read by hand, so the answer key may
+  hold other errors. I wrote both keys, so they share my idea of what a fact is.
+
 ## The trade-offs, stated plainly
+
+For the Python test set:
+
 
 - **Following moved code costs catches.** Without it, Cogni caught 100% but raised
   6.7% false alarms instead of 2.5%.
@@ -136,7 +190,7 @@ By project:
    a fact read from that statement is usually still true. The benchmark mostly
    separates methods by false alarms; the `indirect-default` and `raises-when`
    kinds exist to test facts that depend on something outside the cited lines.
-3. **Python libraries only**, all mature and well maintained.
+3. **Mature, well-maintained open-source projects only.**
 4. **Citations are generated, not written by an agent.** Real agents will cite
    less precisely, which is why the padded and whole-symbol rows exist.
 5. **Not measured:** whether an agent using Cogni finishes tasks better. That is
@@ -149,7 +203,8 @@ By project:
 - A decorator added to a function when only a parameter was cited.
 - A value changed through an attribute or at runtime, not by editing the
   assignment.
-- Dependencies other than `UPPER_CASE` constants, for example a helper function.
+- Dependencies other than constants, for example a helper function.
+- In TypeScript, a changed type annotation outside an interface or type alias.
 
 ## Reproduce
 
@@ -158,6 +213,14 @@ git clone https://github.com/pallets/werkzeug.git   # and the others
 python bench/stalebench.py werkzeug tqdm uvicorn kombu loguru poetry-core \
     --out results.json
 python bench/report.py results.rows.jsonl
+```
+
+For TypeScript (needs Node and `npm install typescript@5`):
+
+```bash
+git clone https://github.com/vitejs/vite.git        # and the others
+NODE_PATH=node_modules python bench/stalebench_ts.py query core nest redux-toolkit vite \
+    --out results-ts.json
 ```
 
 Sampling is seeded. Exact numbers depend on each project's latest commit, which is

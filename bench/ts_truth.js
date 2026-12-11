@@ -136,20 +136,6 @@ function analyse(source, tsx) {
 
   function calls(node, qual, add) {
     const found = [];
-    const visit = (n) => {
-      if (ts.isFunctionDeclaration(n) || ts.isClassDeclaration(n)) return;
-      if (ts.isVariableDeclaration(n) && isFunctionValue(unwrap(n.initializer))) return;
-      if (ts.isBlock(n) && !isFunctionValue(n.parent)) return; // handled as statements
-      if (ts.isCallExpression(n)) {
-        const callee = norm(n.expression).replace(/ /g, "");
-        if (!callee.includes("(")) {
-          add("calls", callee);
-          found.push(callee);
-        }
-      }
-      ts.forEachChild(n, visit);
-    };
-    // Blocks inside inline callbacks still count as calls made here.
     const deep = (n) => {
       if (ts.isFunctionDeclaration(n) || ts.isClassDeclaration(n)) return;
       if (ts.isVariableDeclaration(n) && isFunctionValue(unwrap(n.initializer))) return;
