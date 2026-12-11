@@ -82,9 +82,10 @@ function analyse(source, tsx) {
   );
   if (sf.parseDiagnostics && sf.parseDiagnostics.length) return null;
 
-  const scopes = {}; // qualified name -> list of fact sets (a name can be reused)
+  // No prototype: source names such as "constructor" are ordinary keys here.
+  const scopes = Object.create(null); // qualified name -> list of fact sets (a name can be reused)
   const claims = [];
-  const imports = {};
+  const imports = Object.create(null);
 
   const claim = (kind, qual, fact, node, lines) => {
     const [start, end] = lines || span(node);
