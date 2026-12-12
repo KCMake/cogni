@@ -349,6 +349,105 @@ def test_command_line_writes_a_file_that_check_accepts(repo, tmp_path, capsys):
     assert json.loads(capsys.readouterr().out)["problems"] == 0
 
 
+TRICKY = """\
+import x
+class Base(object): pass
+class A(Base, metaclass=Meta): pass
+class B(pkg.Base[int], Mixin): pass
+class C(
+    Base,
+): pass
+class Base2(Base): pass  # class Z(Base): pass
+def helper(a, b=other(1)):
+    return helper2(helper(a)) + obj.helper (b) + xhelper(a) + helper_(a)
+async def spare(x): return await spare(x)
+class spare(Base): pass
+s = "helper(1)"; helper(helper(1))
+print(len(a)) if isinstance(a, B) else getattr(a, "helper")(2)
+"""
+
+
+def snapshot_of(texts: dict[str, str]) -> mt.Snapshot:
+    snap = object.__new__(mt.Snapshot)
+    snap.sha = "x"
+    snap.blobs = {}
+    snap.texts = texts
+    return snap
+
+
+def test_one_pass_counts_equal_the_name_by_name_reference():
+    snap = snapshot_of(
+        {"pkg/a.py": TRICKY, "pkg/b.py": TRICKY.replace("helper", "other"), "tests/t.py": TRICKY}
+    )
+    names = {
+        "Base",
+        "A",
+        "B",
+        "C",
+        "Base2",
+        "helper",
+        "helper2",
+        "spare",
+        "other",
+        "len",
+        "print",
+        "x",
+    }
+    for name in sorted(names):
+        claim = {"name": name}
+        assert mt.check_calls(snap, claim) == mt.check_calls_slow(snap, claim), name
+        assert mt.check_fanout(snap, claim) == mt.check_fanout_slow(snap, claim), name
+    # A, B (qualified), C, Base2 and spare, in each of two library files
+    assert mt.check_fanout(snap, {"name": "Base"}) == 10
+    assert mt.check_calls(snap, {"name": "helper"}) == 5
+
+
+def test_one_pass_counts_equal_the_reference_on_this_repository():
+    root = Path(mt.__file__).resolve().parents[2]
+    texts = {
+        str(p.relative_to(root)): p.read_text()
+        for p in sorted((root / "src").rglob("*.py")) + sorted((root / "bench").rglob("*.py"))
+    }
+    snap = snapshot_of(texts)
+    for name in ("Store", "remember", "verify", "main", "render", "git", "write", "Counter"):
+        claim = {"name": name}
+        assert mt.check_calls(snap, claim) == mt.check_calls_slow(snap, claim), name
+        assert mt.check_fanout(snap, claim) == mt.check_fanout_slow(snap, claim), name
+
+
+def test_census_counts_what_each_family_could_yield(repo):
+    row = mt.census_world(repo, 1)
+    assert row["old"] != row["new"] and row["gap"] == 1
+    default = row["families"]["default"]
+    assert default["facts"] == 2 and default["stale"] == 1
+    assert (default["pass"], default["pass_stale"], default["pass_stale_capped"]) == (2, 1, 1)
+    assert default["pass_stale_constants"] == 1
+    # two uses of Base before, three after: a candidate under the relaxed gate, not the strict one
+    fanout = row["families"]["fanout"]
+    assert (fanout["facts"], fanout["stale"], fanout["strict"], fanout["pass_stale"]) == (
+        1,
+        1,
+        0,
+        0,
+    )
+    assert row["families"]["calls"]["stale"] == 1
+
+
+def test_census_command_is_deterministic_and_totals_the_worlds(repo, tmp_path, capsys):
+    out = tmp_path / "census.json"
+    argv = ["census", "--repo", str(repo), "--repo", str(repo), "--gap", "1", "--out", str(out)]
+    mt.main(argv)
+    first = out.read_text()
+    mt.main(argv)
+    assert out.read_text() == first
+    data = json.loads(first)
+    assert (
+        data["totals"]["default"]["pass_stale"]
+        == 2 * data["worlds"][0]["families"]["default"]["pass_stale"]
+    )
+    capsys.readouterr()
+
+
 # ------------------------------------------------------------------ grading ---
 
 

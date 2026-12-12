@@ -3,6 +3,7 @@
 
     make_tasks_v2.py generate --repo PATH [--repo PATH ...] --out tasks.json [--n 10]
     make_tasks_v2.py check tasks.json --repo PATH [--repo PATH ...]
+    make_tasks_v2.py census --repo PATH [--repo PATH ...] [--pin NAME=SHA] [--out census.json]
     make_tasks_v2.py power [--tasks 60 120 ...]
     make_tasks_v2.py grade tasks.json TASK_ID "final message text"
 
@@ -129,6 +130,30 @@ class Snapshot:
 
     def python_files(self) -> list[str]:
         return [p for p in sorted(self.texts) if sb.is_library(p)]
+
+    @functools.cached_property
+    def call_counts(self) -> Counter:
+        """name -> occurrences of `name(`, not counting `def name(` or `class name(`.
+
+        One pass for every name; check_calls_slow is the one-name-at-a-time reference."""
+        total: Counter = Counter()
+        for text in library_texts(self):
+            for line in uncommented(text).splitlines():
+                total.update(CALL_ANY.findall(line))
+                total.subtract(DEFINITION_ANY.findall(line))
+        return total
+
+    @functools.cached_property
+    def base_counts(self) -> Counter:
+        """name -> classes whose bases name it (check_fanout_slow is the reference)."""
+        total: Counter = Counter()
+        for text in library_texts(self):
+            for match in CLASS_HEADER.finditer(uncommented(text)):
+                for base in split_bases(match.group(1)):
+                    if "=" in base.split("[")[0]:
+                        continue  # keyword argument such as metaclass=Meta
+                    total[re.split(r"[\[\s]", base)[0].rsplit(".", 1)[-1]] += 1
+        return total
 
 
 # ------------------------------------------------- facts, from syntax trees ---
@@ -324,6 +349,11 @@ def split_bases(text: str) -> list[str]:
 
 def check_fanout(snap: Snapshot, claim: dict) -> int:
     """Classes whose parenthesised bases name the class, found by regular expression."""
+    return snap.base_counts[claim["name"]]
+
+
+def check_fanout_slow(snap: Snapshot, claim: dict) -> int:
+    """The same count, scanning every file for this one name (reference for tests)."""
     total = 0
     for text in library_texts(snap):
         for match in CLASS_HEADER.finditer(uncommented(text)):
@@ -335,8 +365,17 @@ def check_fanout(snap: Snapshot, claim: dict) -> int:
     return total
 
 
+CALL_ANY = re.compile(r"(?<!\w)(\w+)\s*\(")
+DEFINITION_ANY = re.compile(r"\b(?:def|class)\s+(\w+)\s*\(")
+
+
 def check_calls(snap: Snapshot, claim: dict) -> int:
     """Occurrences of `name(`, not counting `def name(` or `class name(`."""
+    return snap.call_counts[claim["name"]]
+
+
+def check_calls_slow(snap: Snapshot, claim: dict) -> int:
+    """The same count, scanning every file for this one name (reference for tests)."""
     name = re.escape(claim["name"])
     call = re.compile(rf"(?<!\w){name}\s*\(")
     definition = re.compile(rf"\b(?:def|class)\s+{name}\s*\(")
@@ -707,16 +746,13 @@ def select(pool: list[dict], n: int, first_slot: int = 0) -> list[dict]:
     return chosen
 
 
-def build_world(
-    repo: Path,
-    n: int,
-    gap: int,
-    seed: int,
-    gates: Gates,
-    use_cogni: bool,
-    new_sha: str | None = None,
-    first_slot: int = 0,
-) -> tuple[list[dict], dict]:
+def world_pool(
+    repo: Path, gap: int, gates: Gates, new_sha: str | None = None
+) -> tuple[dict, list[dict], list[dict], Counter]:
+    """Both commits of a repository and every candidate fact between them.
+
+    Returns (commits, found, pool, dropped): `found` is every candidate the syntax trees
+    give, `pool` those on which the text-based verifier agrees (each with an id)."""
     world = repo.name
     history = git(repo, "rev-list", "--first-parent", "--reverse", new_sha or "HEAD").split()
     gap = min(gap, len(history) // 2)
@@ -731,6 +767,23 @@ def build_world(
             pool.append(cand)
         else:
             dropped["disputed between tree and text derivations"] += 1
+    commits = {"old": old_sha, "new": new_sha, "gap": gap, "history": len(history)}
+    return commits, found, pool, dropped
+
+
+def build_world(
+    repo: Path,
+    n: int,
+    gap: int,
+    seed: int,
+    gates: Gates,
+    use_cogni: bool,
+    new_sha: str | None = None,
+    first_slot: int = 0,
+) -> tuple[list[dict], dict]:
+    world = repo.name
+    commits, _, pool, dropped = world_pool(repo, gap, gates, new_sha)
+    gap, old_sha, new_sha = commits["gap"], commits["old"], commits["new"]
     random.Random(f"{seed}:{world}").shuffle(pool)
     chosen = select(pool, n, first_slot)
 
@@ -901,6 +954,76 @@ def generate(args: argparse.Namespace) -> None:
     print(json.dumps(out["summary"] | {"self_check": checks}))
 
 
+# ------------------------------------------------------------------ census ---
+
+
+def census_world(repo: Path, gap: int, new_sha: str | None = None) -> dict:
+    """How many tasks of each family a repository can yield, with nothing selected.
+
+    Facts are counted under the relaxed spread gate (2 uses), then narrowed to what
+    passes the strict gates (`costly`: a default defined in another file at the new
+    commit; at least 12 uses over at least 4 files) and the text-based verifier. For the
+    stale ones the cap of two targets per cited file is applied, which is the most the
+    selection step could ever take from this repository."""
+    commits, found, pool, dropped = world_pool(repo, gap, Gates.relaxed(), new_sha)
+    families = {}
+    for family in FAMILIES:
+        facts = [c for c in found if c["claim"]["family"] == family]
+        passing = [c for c in pool if c["claim"]["family"] == family and c["costly"]]
+        stale = [c for c in passing if c["v0"] != c["v1"]]
+        files = Counter(c["cited"][0] for c in stale)
+        row = {
+            "facts": len(facts),
+            "stale": sum(c["v0"] != c["v1"] for c in facts),
+            "strict": sum(c["costly"] for c in facts),
+            "strict_stale": sum(c["costly"] and c["v0"] != c["v1"] for c in facts),
+            "pass": len(passing),
+            "pass_stale": len(stale),
+            "pass_stale_capped": sum(min(2, n) for n in files.values()),
+            "pass_stale_touched": sum(c["touched"] for c in stale),
+        }
+        if family == "default":
+            row["pass_stale_constants"] = len(
+                {
+                    (
+                        c["evidence"]["new"]["chain"][-1]["path"],
+                        c["evidence"]["new"]["chain"][-1]["line"],
+                    )
+                    for c in stale
+                }
+            )
+        families[family] = row
+    return {
+        "world": repo.name,
+        "old": commits["old"],
+        "new": commits["new"],
+        "gap": commits["gap"],
+        "first_parent_commits": commits["history"],
+        "families": families,
+        "dropped": dict(sorted(dropped.items())),
+    }
+
+
+def census(args: argparse.Namespace) -> None:
+    pinned = dict(p.split("=", 1) for p in args.pin or [])
+    worlds = []
+    for repo in map(Path, args.repo):
+        worlds.append(census_world(repo, args.gap, pinned.get(repo.name)))
+        print(json.dumps(worlds[-1]), file=sys.stderr)
+    totals = {
+        family: {
+            key: sum(w["families"][family][key] for w in worlds)
+            for key in worlds[0]["families"][family]
+        }
+        for family in FAMILIES
+    }
+    out = {"version": 1, "gap": args.gap, "worlds": worlds, "totals": totals}
+    text = json.dumps(out, indent=1) + "\n"
+    if args.out:
+        Path(args.out).write_text(text)
+    print(text, end="")
+
+
 def check(args: argparse.Namespace) -> None:
     data = json.loads(Path(args.tasks).read_text())
     repos = {Path(r).name: Path(r) for r in args.repo}
@@ -1045,6 +1168,11 @@ def main(argv: list[str] | None = None) -> None:
     gen.add_argument("--pin", action="append", help="NAME=SHA: the new commit for a repository")
     gen.add_argument("--relaxed", action="store_true", help="dry run on small repositories")
     gen.add_argument("--no-cogni", action="store_true")
+    cen = sub.add_parser("census", help="count what each family could yield; selects nothing")
+    cen.add_argument("--repo", action="append", required=True)
+    cen.add_argument("--gap", type=int, default=400)
+    cen.add_argument("--pin", action="append", help="NAME=SHA: the new commit for a repository")
+    cen.add_argument("--out")
     chk = sub.add_parser("check")
     chk.add_argument("tasks")
     chk.add_argument("--repo", action="append", required=True)
@@ -1059,6 +1187,8 @@ def main(argv: list[str] | None = None) -> None:
         generate(args)
     elif args.command == "check":
         check(args)
+    elif args.command == "census":
+        census(args)
     elif args.command == "power":
         print(power_report(args.tasks))
     else:
