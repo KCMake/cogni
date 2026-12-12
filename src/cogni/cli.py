@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -23,10 +24,22 @@ def parser() -> argparse.ArgumentParser:
         "Exit codes: 0 fine, 1 `check` found outdated memories, 2 a mistake in the command.",
     )
     top.add_argument("--version", action="version", version=__version__)
+    where = argparse.ArgumentParser(add_help=False)
+    where.add_argument(
+        "--root",
+        metavar="DIR",
+        # SUPPRESS: a subcommand that is not given --root must not erase the top-level one.
+        default=argparse.SUPPRESS,
+        help="use DIR as the project, even if it has no .git or other project files; "
+        "without this Cogni looks upwards for .cogni or .git, and refuses to create .cogni "
+        "in your home folder or a folder that does not look like a project",
+    )
+    top.add_argument("--root", metavar="DIR", default=None, help=argparse.SUPPRESS)
     commands = top.add_subparsers(dest="command", required=True, metavar="command")
 
     add = commands.add_parser(
         "add",
+        parents=[where],
         help="save a fact, with the code that proves it",
         description="Save a fact about the code and print its id. Cite the narrowest code "
         "that proves it. Without a citation the memory is stored but can never be checked.",
@@ -43,6 +56,7 @@ def parser() -> argparse.ArgumentParser:
 
     recall = commands.add_parser(
         "recall",
+        parents=[where],
         help="search memories; each is checked against the code",
         description="Search memories by keyword and check each result against the code. "
         "With no words, show the newest. Results are labelled VERIFIED, OUTDATED or UNCHECKED.",
@@ -54,6 +68,7 @@ def parser() -> argparse.ArgumentParser:
 
     check = commands.add_parser(
         "check",
+        parents=[where],
         help="verify every memory; exit 1 if any is outdated",
         description="Check every memory against the code and print the outdated ones and "
         "any with a caution, then a one-line count. Exits 1 if any memory is outdated or "
@@ -78,7 +93,7 @@ def parser() -> argparse.ArgumentParser:
             "new citations.",
         ),
     ):
-        command = commands.add_parser(name, help=help_text, description=long_text)
+        command = commands.add_parser(name, parents=[where], help=help_text, description=long_text)
         command.add_argument("id", help="the memory's id, as printed by add and recall")
         if name == "update":
             command.add_argument("text", help="the new wording")
@@ -89,7 +104,7 @@ def parser() -> argparse.ArgumentParser:
             help="new citation, in the same forms as for add; repeat for more than one",
         )
 
-    forget = commands.add_parser("forget", help="delete a memory")
+    forget = commands.add_parser("forget", parents=[where], help="delete a memory")
     forget.add_argument("id", help="the memory's id, as printed by add and recall")
     commands.add_parser(
         "demo",
@@ -99,6 +114,7 @@ def parser() -> argparse.ArgumentParser:
     )
     commands.add_parser(
         "mcp",
+        parents=[where],
         help="run the MCP server for coding agents (started by the agent, not by you)",
         description="Run the MCP server on standard input and output. You normally do not run "
         "this yourself: register it with your agent, for example "
@@ -179,10 +195,13 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "mcp":
         from .server import main as serve
 
+        if args.root:
+            os.environ["COGNI_ROOT"] = str(Path(args.root).resolve())
+
         serve()
         return 0
     try:
-        store = Store()
+        store = Store(Path(args.root) if args.root else None)
         if args.command == "add":
             print(render.saved(store.remember(args.text, from_here(store, args.cite))))
         elif args.command == "recall":
