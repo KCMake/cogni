@@ -15,13 +15,20 @@ import hashlib
 import posixpath
 import sys
 import warnings
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from typing import cast
 
 from .cache import bounded
 
 CAUTION_LEVEL = 1  # raised when anchors record something new that cautions use
+# Raised when fact keys change. Anchors written before the change (level 0) are matched with
+# the old keys, so a memory made by an earlier Cogni does not turn into a false alarm.
+DETECTOR_LEVEL = 4
 MODULE = ""  # scope name for code that is not inside any function or class
+
+# Facts about how something is declared (TypeScript `const`), not about its contents. They
+# are kept out of the fingerprints that recognise moved code and out of the text-search baselines.
+DECLARED = "const "
 
 PYTHON = (".py", ".pyi")
 TYPESCRIPT = (".ts", ".tsx", ".mts", ".cts")
@@ -151,6 +158,9 @@ class Parsed:
     # Kinds: decorators, bases, keywords, implements. Used only for cautions, so it is
     # kept out of `units`, which decide whether a memory is outdated.
     layout: dict[tuple[str, str], list[tuple[str, ...]]] = field(default_factory=dict)
+    # Units of a def that a later def of the same name in the same block has replaced.
+    # They are not facts about the code that runs; kept only to read old memories.
+    shadowed: list[Unit] = field(default_factory=list)
 
     def keys(self, scope: str) -> set[str]:
         return {u.key for u in self.units if u.scope == scope}
@@ -276,18 +286,68 @@ def _swallowing(handlers: list[ast.ExceptHandler]) -> list[str]:
 
 
 def _params(fn: ast.FunctionDef | ast.AsyncFunctionDef):
-    """Yield (kind, arg, default) for every parameter."""
+    """Yield (kind, arg, default) for every parameter.
+
+    Kinds: param (either way), posonly (before `/`), kwonly (after `*`), vararg, kwarg."""
     a = fn.args
     positional = a.posonlyargs + a.args
     defaults = [None] * (len(positional) - len(a.defaults)) + list(a.defaults)
-    for arg, default in zip(positional, defaults):
-        yield "param", arg, default
+    for i, (arg, default) in enumerate(zip(positional, defaults)):
+        # A parameter before `/` can no longer be passed by name, one after `*` only by name.
+        yield "posonly" if i < len(a.posonlyargs) else "param", arg, default
     if a.vararg:
         yield "vararg", a.vararg, None
     for arg, default in zip(a.kwonlyargs, a.kw_defaults):
-        yield "param", arg, default
+        yield "kwonly", arg, default
     if a.kwarg:
         yield "kwarg", a.kwarg, None
+
+
+PLAIN_DECORATORS = {
+    "staticmethod",
+    "classmethod",
+    "property",
+    "abstractmethod",
+    "abc.abstractmethod",
+    "cached_property",
+    "functools.cached_property",
+}
+
+
+def _replaced(statements: list[ast.stmt]) -> set[int]:
+    """Positions of plain defs that a later def of the same name in this block replaces.
+
+    Only when nothing else can keep the first one alive: it carries no decorator that
+    could register it (only `staticmethod`, `property` and the like), the later one does
+    not build on it (`@name.setter`, `@name.register`), and nothing reads the name in
+    between. Overloads and property setters are therefore left alone."""
+    functions = (ast.FunctionDef, ast.AsyncFunctionDef)
+    dead: set[int] = set()
+    latest: dict[str, int] = {}
+    for i, node in enumerate(statements):
+        if not isinstance(node, functions):
+            continue
+        name = node.name
+        j = latest.get(name)
+        latest[name] = i
+        if j is None or not name.strip("_"):
+            continue
+        first = cast(ast.FunctionDef, statements[j])
+        if any(_src(d) not in PLAIN_DECORATORS for d in first.decorator_list):
+            continue
+        if any(
+            isinstance(n, ast.Name) and n.id == name
+            for d in node.decorator_list
+            for n in ast.walk(d)
+        ):
+            continue
+        between = statements[j + 1 : i]
+        if any(
+            isinstance(n, ast.Name) and n.id == name for stmt in between for n in ast.walk(stmt)
+        ):
+            continue
+        dead.add(j)
+    return dead
 
 
 class _Collector:
@@ -301,6 +361,7 @@ class _Collector:
         self.bases: dict[str, list[str]] = {}
         self.readable: dict[str, str] = {}
         self.layout: dict[tuple[str, str], list[tuple[str, ...]]] = {}
+        self.shadowed: list[Unit] = []  # units of defs that a later def replaced
 
     def swallows(self, names: list[str], what: str) -> tuple[str, ...]:
         """Cautions-only marker for code that runs where errors are swallowed."""
@@ -342,8 +403,13 @@ class _Collector:
 
     def body(self, statements: list[ast.stmt], scope: str) -> None:
         outer = self.exits
-        for node in statements:
+        replaced = _replaced(statements)
+        for i, node in enumerate(statements):
+            before = len(self.units)
             self.statement(node, scope)
+            if i in replaced:  # what a def that is overridden says is not true of the code
+                self.shadowed += self.units[before:]
+                del self.units[before:]
             self.exits += self.leaves(node)
         self.exits = outer
 
@@ -382,19 +448,21 @@ class _Collector:
             else:
                 self.guarded(f"else of {key}", node.orelse, scope)
         elif isinstance(node, (ast.For, ast.AsyncFor)):
-            key = f"for {mark(node.target, node.iter)}"
-            show = f"for {_src(node.target)} in {_src(node.iter)}"
+            word = "async for" if isinstance(node, ast.AsyncFor) else "for"
+            key = f"{word} {mark(node.target, node.iter)}"
+            show = f"{word} {_src(node.target)} in {_src(node.iter)}"
             self.add(scope, node, key, show, node.iter, _refs(node.iter))
             self.guarded(key, node.body, scope)
             self.body(node.orelse, scope)
         elif isinstance(node, (ast.With, ast.AsyncWith)):
             outer = self.guards
+            word = "async with" if isinstance(node, ast.AsyncWith) else "with"
             for item in node.items:
                 expr = item.context_expr
-                key = f"with {mark(expr)}"
-                self.add(scope, node, key, f"with {_src(expr)}", expr, _refs(expr))
-                self.readable[key] = f"with {_src(expr)}"
-            self.guards = outer + tuple(f"with {mark(i.context_expr)}" for i in node.items)
+                key = f"{word} {mark(expr)}"
+                self.add(scope, node, key, f"{word} {_src(expr)}", expr, _refs(expr))
+                self.readable[key] = f"{word} {_src(expr)}"
+            self.guards = outer + tuple(f"{word} {mark(i.context_expr)}" for i in node.items)
             outer_suppressing, outer_exits = self.suppressing, self.exits
             for item in node.items:
                 call = item.context_expr
@@ -503,7 +571,8 @@ class _Collector:
             for kind, arg, default in _params(node):
                 # Type annotations are left out on purpose: typing clean-ups
                 # rarely change what a function does.
-                key = show = f"{kind} {arg.arg}"
+                key = f"{kind} {arg.arg}"
+                show = f"{PARAM_LABEL.get(kind, kind)} {arg.arg}"
                 if default is not None:
                     key += f"={mark(default)}"
                     show += f"={_src(default)}"
@@ -538,6 +607,7 @@ def parse(source: str) -> Parsed | None:
     except (SyntaxError, ValueError, RecursionError):
         return None
     parsed = Parsed(collector.units, collector.scopes, bases=collector.bases)
+    parsed.shadowed = collector.shadowed
     parsed.layout = collector.layout
     parsed.readable = {u.key: u.show for u in collector.units} | collector.readable
     classes = {u.scope for u in collector.units if u.key == "class"}
@@ -691,7 +761,7 @@ def _find_attribute(tree, path: str, parsed: Parsed, name: str, scope: str, hops
 def _defines(key: str) -> bool:
     """Facts about a definition itself, as opposed to statements that run."""
     return key in ("def", "async def", "class", "interface", "enum") or key.startswith(
-        ("param ", "vararg ", "kwarg ", "@", "base ")
+        ("param ", "posonly ", "kwonly ", "vararg ", "kwarg ", DECLARED, "@", "base ")
     )
 
 
@@ -724,7 +794,7 @@ def _check_types(data: dict) -> None:
     ):
         if name in data and not isinstance(data[name], str):
             raise ValueError(f"{name} is not text")
-    for name in ("start", "end", "caution_level"):
+    for name in ("start", "end", "caution_level", "detector"):
         if name in data and type(data[name]) is not int:
             raise ValueError(f"{name} is not a number")
     for name in ("path", "symbol"):  # shown on their own lines in the output
@@ -763,6 +833,7 @@ class Anchor:
     exits: list[tuple[str, str, list[str]]] = field(default_factory=list)  # for cautions
     layout: list[tuple[str, str, list[str]]] = field(default_factory=list)  # for cautions
     caution_level: int = 0  # 0: written before `layout` and the "~" exits existed
+    detector: int = 0  # DETECTOR_LEVEL that wrote the keys in `facts` and `guards`; 0 before 4
     shape: str = ""  # hashes of the enclosing code, used to recognise a move
     readable: dict[str, str] = field(default_factory=dict)  # for messages only
     python: str = ""  # "3.14": the Python that read this file when it was cited
@@ -793,6 +864,30 @@ class Anchor:
         return cls(**data)
 
 
+def old_key(key: str) -> str:
+    """The key an anchor written before DETECTOR_LEVEL 4 would have for this fact."""
+    head, _, rest = key.partition(" ")
+    if head in ("kwonly", "posonly"):
+        return f"param {rest}"
+    if head == "async" and rest.startswith(("for ", "with ")):
+        return rest
+    return key
+
+
+def as_written_before_v4(parsed: Parsed) -> Parsed:
+    """The same syntax tree, described the way Cogni did before DETECTOR_LEVEL 4.
+
+    Parameters of every kind are `param`, `async for` and `async with` are `for` and
+    `with`, and a def that a later def replaces still counts. An anchor from an older
+    Cogni is compared against this, so reading it with a newer Cogni flags nothing new."""
+
+    def old(unit: Unit) -> Unit:
+        return replace(unit, key=old_key(unit.key), guards=tuple(old_key(g) for g in unit.guards))
+
+    units = sorted([*parsed.units, *parsed.shadowed], key=lambda u: u.start)
+    return replace(parsed, units=[old(u) for u in units], shadowed=[])
+
+
 def innermost_symbol(parsed: Parsed, start: int, end: int) -> str:
     holding = [(b - a, name) for name, (a, b) in parsed.scopes.items() if a <= start and end <= b]
     return min(holding)[1] if holding else MODULE
@@ -812,7 +907,8 @@ def symbol_ast_form(parsed: Parsed, symbol: str) -> str:
     return "\n".join(
         f"{u.scope}|{u.key}"
         for u in parsed.units
-        if not symbol or u.scope == symbol or u.scope.startswith(prefix)
+        if not u.key.startswith(DECLARED)
+        and (not symbol or u.scope == symbol or u.scope.startswith(prefix))
     )
 
 
@@ -822,13 +918,17 @@ def shape_of(parsed: Parsed, symbol: str) -> set[str]:
     return {
         digest(f"{u.scope}|{u.key}")[:8]
         for u in parsed.units
-        if u.scope == symbol or u.scope.startswith(prefix)
+        if not u.key.startswith(DECLARED) and (u.scope == symbol or u.scope.startswith(prefix))
     }
+
+
+PARAM_KINDS = ("param", "posonly", "kwonly", "vararg", "kwarg")
+PARAM_LABEL = {"posonly": "positional-only param", "kwonly": "keyword-only param"}
 
 
 def param_name(key: str) -> str | None:
     words = key.split("=", 1)[0].split()
-    return words[1] if len(words) == 2 and words[0] in ("param", "vararg", "kwarg") else None
+    return words[1] if len(words) == 2 and words[0] in PARAM_KINDS else None
 
 
 def capture(
@@ -888,6 +988,7 @@ def capture(
     )
     anchor.exits = [(s, k, list(e)) for s, k, e in exits]
     anchor.caution_level = CAUTION_LEVEL
+    anchor.detector = DETECTOR_LEVEL
     anchor.layout = _layout_of(parsed, {u.scope for u in cited})
     if anchor.symbol:
         anchor.shape = " ".join(sorted(shape_of(parsed, anchor.symbol.split(".")[0]))[:300])

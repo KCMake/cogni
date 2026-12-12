@@ -1,0 +1,54 @@
+{
+  "id": "ba057cb9",
+  "text": "get hands off to send",
+  "created": "2026-12-12T16:22:47.883803Z",
+  "updated": "2026-12-12T16:22:47.883815Z",
+  "anchors": [
+    {
+      "path": "pkg/api.py",
+      "start": 8,
+      "end": 8,
+      "text": "        return self.send(url, retries)",
+      "symbol": "Client.get",
+      "facts": [
+        [
+          "Client.get",
+          "#e57d302cf6329533"
+        ]
+      ],
+      "file_hash": "033213452087f91e",
+      "symbol_text_hash": "9ee8b897ede727c7",
+      "symbol_ast_hash": "09ef3ac0d9fbd09b",
+      "deps": [],
+      "reads": [],
+      "guards": [
+        [
+          "Client.get",
+          "#e57d302cf6329533",
+          []
+        ]
+      ],
+      "exits": [
+        [
+          "Client.get",
+          "#e57d302cf6329533",
+          []
+        ]
+      ],
+      "layout": [
+        [
+          "Client",
+          "keywords",
+          []
+        ]
+      ],
+      "caution_level": 1,
+      "shape": "0389b6af 0e9c6bae 1472309f 164d5dff 1ba8c0a5 28a87a3d 2af5677e 3623e41e 50b4fe15 5d84049b 659a4614 67e6d847 709e6758 81be1511 81d2da7e 87656748 8e22d6f9 a58be5d0 c514fab2 c8eb5062 d0d14ea7 d6193710 d651098c df235715 e048e8e6 e080ea7f e32f8425",
+      "readable": {
+        "#e57d302cf6329533": "return self.send(url, retries)"
+      },
+      "python": "3.13"
+    }
+  ],
+  "history": []
+}

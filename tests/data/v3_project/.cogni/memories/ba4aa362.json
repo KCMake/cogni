@@ -1,0 +1,54 @@
+{
+  "id": "ba4aa362",
+  "text": "send returns the timeout",
+  "created": "2026-12-12T16:22:47.881444Z",
+  "updated": "2026-12-12T16:22:47.881457Z",
+  "anchors": [
+    {
+      "path": "pkg/api.py",
+      "start": 20,
+      "end": 20,
+      "text": "        return timeout",
+      "symbol": "Client.send",
+      "facts": [
+        [
+          "Client.send",
+          "#54275286c57091d0"
+        ]
+      ],
+      "file_hash": "033213452087f91e",
+      "symbol_text_hash": "eaf9d8ea26e44420",
+      "symbol_ast_hash": "fd8b09682c937be9",
+      "deps": [],
+      "reads": [],
+      "guards": [
+        [
+          "Client.send",
+          "#54275286c57091d0",
+          []
+        ]
+      ],
+      "exits": [
+        [
+          "Client.send",
+          "#54275286c57091d0",
+          []
+        ]
+      ],
+      "layout": [
+        [
+          "Client",
+          "keywords",
+          []
+        ]
+      ],
+      "caution_level": 1,
+      "shape": "0389b6af 0e9c6bae 1472309f 164d5dff 1ba8c0a5 28a87a3d 2af5677e 3623e41e 50b4fe15 5d84049b 659a4614 67e6d847 709e6758 81be1511 81d2da7e 87656748 8e22d6f9 a58be5d0 c514fab2 c8eb5062 d0d14ea7 d6193710 d651098c df235715 e048e8e6 e080ea7f e32f8425",
+      "readable": {
+        "#54275286c57091d0": "return timeout"
+      },
+      "python": "3.13"
+    }
+  ],
+  "history": []
+}

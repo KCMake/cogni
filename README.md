@@ -254,9 +254,19 @@ says VERIFIED when:
   decorators or base classes are reordered, or a class option (`metaclass=`, a
   `@dataclass(...)` argument) or TypeScript `implements` changes. These now carry a
   caution (below) but the memory is still VERIFIED, because the cited code is as it was
-- a parameter becomes keyword-only or positional-only and only that parameter was cited;
-  a lowercase module variable that is read changes (Python follows only UPPER_CASE
-  constants; TypeScript follows any)
+- a lowercase module variable that the cited code reads changes (Python follows only
+  UPPER_CASE constants; TypeScript follows any). Following lowercase names that are
+  assigned once was built and measured, and not kept: on the development projects it
+  caught nothing the answer key calls outdated and added 23 flagged memories that are
+  still true (`bench/PREREGISTRATION-v4.md`)
+- a later `def` of the same name replaces the cited one, but the first carries a decorator
+  other than `staticmethod`, `classmethod`, `property` or `abstractmethod`, the second
+  builds on it (`@name.setter`), or the name is read in between. The plain case is caught
+- TypeScript `let` and `var` are not told apart, and `let` or `var` becoming `const` is
+  not a change (only `const` becoming `let` or `var` is)
+- base classes are reordered (`class A(B, C)` to `class A(C, B)`). This stays a caution,
+  not a change: it did not occur in the replay or in the last 1,400 to 1,500 commits of
+  the three Python development projects, so there was no data to promote it
 - the file is neither Python nor TypeScript. YAML, JSON, TOML and INI files are checked by
   key path and value, so a value moved under another key is caught, but everything else is
   checked as text (next section), which cannot see a changed condition, a renamed variable

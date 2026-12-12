@@ -1,0 +1,65 @@
+{
+  "id": "4a6239a1",
+  "text": "fetch_all reads a file",
+  "created": "2026-12-12T16:22:47.882587Z",
+  "updated": "2026-12-12T16:22:47.882599Z",
+  "anchors": [
+    {
+      "path": "pkg/api.py",
+      "start": 28,
+      "end": 29,
+      "text": "    with open(\"x\") as handle:\n        handle.read()",
+      "symbol": "fetch_all",
+      "facts": [
+        [
+          "fetch_all",
+          "#bb0a25f4ef14d760"
+        ],
+        [
+          "fetch_all",
+          "with #df287fc399037443"
+        ]
+      ],
+      "file_hash": "033213452087f91e",
+      "symbol_text_hash": "163afadc25cc7ecd",
+      "symbol_ast_hash": "2628e46178216b3e",
+      "deps": [],
+      "reads": [],
+      "guards": [
+        [
+          "fetch_all",
+          "#bb0a25f4ef14d760",
+          [
+            "with #df287fc399037443"
+          ]
+        ],
+        [
+          "fetch_all",
+          "with #df287fc399037443",
+          []
+        ]
+      ],
+      "exits": [
+        [
+          "fetch_all",
+          "#bb0a25f4ef14d760",
+          []
+        ],
+        [
+          "fetch_all",
+          "with #df287fc399037443",
+          []
+        ]
+      ],
+      "layout": [],
+      "caution_level": 1,
+      "shape": "07f8c085 1b882de7 24b8622b 413d375a 588d8b48 65875090 7435a0f2 9b35d3b7 aa0775b0 ac92b1bf",
+      "readable": {
+        "#bb0a25f4ef14d760": "handle.read()",
+        "with #df287fc399037443": "with open('x')"
+      },
+      "python": "3.13"
+    }
+  ],
+  "history": []
+}

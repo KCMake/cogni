@@ -156,4 +156,4 @@ def test_identities_are_the_same_on_every_python_version():
         '        raise ValueError(f"bad {i}")\n'
     )
     found = digest("|".join(f"{u.scope}:{u.key}" for u in parse(source).units))
-    assert found == "3ab465c1114156bf"
+    assert found == "b0bbe3901c3b3cdd"

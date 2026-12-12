@@ -1,0 +1,48 @@
+{
+  "id": "fb424fb0",
+  "text": "LIMIT is 5",
+  "created": "2026-12-12T16:22:47.892590Z",
+  "updated": "2026-12-12T16:22:47.892602Z",
+  "anchors": [
+    {
+      "path": "pkg/util.ts",
+      "start": 1,
+      "end": 1,
+      "text": "export const LIMIT = 5;",
+      "symbol": "",
+      "facts": [
+        [
+          "",
+          "LIMIT = #26f4429c3f4005e1"
+        ]
+      ],
+      "file_hash": "499428a52097a04d",
+      "symbol_text_hash": "499428a52097a04d",
+      "symbol_ast_hash": "6ec62dc4f066b9d3",
+      "deps": [],
+      "reads": [],
+      "guards": [
+        [
+          "",
+          "LIMIT = #26f4429c3f4005e1",
+          []
+        ]
+      ],
+      "exits": [
+        [
+          "",
+          "LIMIT = #26f4429c3f4005e1",
+          []
+        ]
+      ],
+      "layout": [],
+      "caution_level": 1,
+      "shape": "",
+      "readable": {
+        "LIMIT = #26f4429c3f4005e1": "LIMIT = 5"
+      },
+      "python": ""
+    }
+  ],
+  "history": []
+}

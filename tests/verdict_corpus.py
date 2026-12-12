@@ -6,6 +6,10 @@ with the detector as it was before the cautions for unreachable code, swallowed
 errors, decorator order and class options were added (commit 7a091e6). The test in
 `test_cautions_more.py` checks that the current detector still gives the same
 status, location and lost facts for each pair.
+
+One row was edited by hand for detector version 4: `ts:func:7:const LIMIT = 5` now reports
+line 4 as the place of the facts that are still found (the new `const LIMIT` fact), where
+it reported none. Its status and lost facts are unchanged.
 """
 
 import json

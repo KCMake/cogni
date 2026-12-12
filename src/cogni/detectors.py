@@ -18,10 +18,12 @@ from typing import Protocol
 
 from .evidence import (
     CAUTION_LEVEL,
+    DETECTOR_LEVEL,
     MODULE,
     PYTHON,
     TYPESCRIPT,
     Anchor,
+    as_written_before_v4,
     cannot_parse,
     digest,
     find_constant,
@@ -92,9 +94,17 @@ def _holding(tree: Tree, like: str, names: list[str]) -> list[tuple[str, str]]:
     return found
 
 
+def _parsed(path: str, source: str, anchor: Anchor):
+    """The file's facts, in the vocabulary the anchor was written in."""
+    parsed = parse_file(path, source)
+    if parsed is not None and anchor.detector < DETECTOR_LEVEL and path.endswith(PYTHON):
+        return as_written_before_v4(parsed)
+    return parsed
+
+
 def _facts_in(path: str, source: str, anchor: Anchor):
     """Return (lost facts, line span of the found ones) for a candidate file."""
-    parsed = parse_file(path, source)
+    parsed = _parsed(path, source, anchor)
     if parsed is None:
         return tuple(anchor.facts), None
     wanted = set(anchor.facts)
@@ -120,7 +130,7 @@ def _resembles(path: str, source: str, anchor: Anchor) -> bool:
     """Guard against unrelated code that merely shares a name, like `Channel`."""
     if not anchor.shape:
         return True
-    parsed = parse_file(path, source)
+    parsed = _parsed(path, source, anchor)
     if parsed is None:
         return False
     found = shape_of(parsed, anchor.symbol.split(".")[0])
@@ -186,7 +196,11 @@ def _still_runs(before: tuple[str, ...], now: tuple[str, ...]) -> bool:
     around code, but taking one away loses something the code used to have."""
 
     def split(guards):
-        soft = [g for g in guards if g == "finally" or g.startswith(("with ", "for "))]
+        soft = [
+            g
+            for g in guards
+            if g == "finally" or g.startswith(("with ", "for ", "async with ", "async for "))
+        ]
         return [g for g in guards if g not in soft], set(soft)
 
     strict_before, soft_before = split(before)
@@ -197,7 +211,7 @@ def _still_runs(before: tuple[str, ...], now: tuple[str, ...]) -> bool:
 def _lost_guards(anchor: Anchor, tree: Tree, home: str) -> tuple:
     """Cited statements that now run under different conditions."""
     source = tree.read(home)
-    parsed = None if source is None else parse_file(home, source)
+    parsed = None if source is None else _parsed(home, source, anchor)
     if parsed is None:
         return ()
     have = {(u.scope, u.key, u.guards) for u in parsed.units}
@@ -229,7 +243,7 @@ def _changed_exits(anchor: Anchor, tree: Tree, home: str) -> tuple[str, ...]:
     The statement itself is as it was, so this does not make the memory outdated;
     but whether and when it runs may have changed."""
     source = tree.read(home)
-    parsed = None if source is None else parse_file(home, source)
+    parsed = None if source is None else _parsed(home, source, anchor)
     if parsed is None:
         return ()
     # Anchors written before "~" marks existed cannot say whether one was already there.
@@ -316,7 +330,7 @@ def _changed_layout(anchor: Anchor, tree: Tree, home: str) -> tuple[str, ...]:
     code itself changing: the order of decorators and bases, arguments passed to a
     decorator, class keywords such as `metaclass=`, TypeScript `implements`."""
     source = tree.read(home)
-    parsed = None if source is None else parse_file(home, source)
+    parsed = None if source is None else _parsed(home, source, anchor)
     if parsed is None or not anchor.layout:
         return ()
     notes: dict[str, None] = {}
