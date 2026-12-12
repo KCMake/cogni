@@ -11,12 +11,13 @@ we ask: is every one of those facts still present in that function or class?
 from __future__ import annotations
 
 import ast
-import functools
 import hashlib
 import posixpath
 import warnings
 from dataclasses import asdict, dataclass, field
 from typing import cast
+
+from .cache import bounded
 
 MODULE = ""  # scope name for code that is not inside any function or class
 
@@ -381,7 +382,7 @@ class _Collector:
                 self.units.append(unit)
 
 
-@functools.lru_cache(maxsize=4096)
+@bounded()
 def parse(source: str) -> Parsed | None:
     """Parse Python source; None if it is not valid Python."""
     try:

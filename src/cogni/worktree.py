@@ -7,10 +7,14 @@ usually holds secrets.
 
 from __future__ import annotations
 
+import contextlib
 import fnmatch
 import os
 import re
 import subprocess
+import threading
+import time
+from collections.abc import Iterator, Sequence
 from pathlib import Path
 
 from .evidence import TYPESCRIPT
@@ -105,6 +109,10 @@ def find_secret(text: str) -> str | None:
     return next((kind for kind, pattern in SECRET_VALUES if pattern.search(text)), None)
 
 
+def _suffixes(like: str) -> tuple[str, ...]:
+    return TYPESCRIPT if like.endswith(TYPESCRIPT) else (".py",)
+
+
 class UnsafePath(ValueError):
     pass
 
@@ -114,10 +122,41 @@ def looks_secret(path: str) -> bool:
     return any(fnmatch.fnmatch(name, pattern) for pattern in SECRET_PATTERNS)
 
 
+# A file whose timestamp is this close to the moment we read it may be rewritten
+# without the timestamp changing (file systems keep time in coarse ticks), so a
+# remembered read is only trusted once the file has been quiet for longer than this.
+QUIET_NS = 2_000_000_000
+CACHE_CHARS = 64_000_000  # most file text one WorkTree keeps; the oldest reads are dropped
+
+
+class _Read:
+    """What we last saw at a path."""
+
+    __slots__ = ("sig", "text", "trusted")
+
+    def __init__(self, sig: tuple | None, text: str | None, trusted: bool):
+        self.sig, self.text, self.trusted = sig, text, trusted
+
+
 class WorkTree:
+    """The repository as it is now.
+
+    Reads are remembered, so a check that looks through every file for moved code
+    reads each file once. A remembered read is used only while the file still has
+    the same size, timestamps and identity on disk, so a tree that lives for a
+    long time never returns text that has since changed. Inside `snapshot()` that
+    check is skipped as well: the repository is treated as frozen for one run.
+    """
+
     def __init__(self, root: Path):
         self.root = Path(root).resolve()
+        self._base = str(self.root)
         self._files: dict[tuple[str, ...], list[str]] = {}
+        self._reads: dict[str, _Read] = {}
+        self._held = 0  # characters of text in `_reads`
+        self._frozen = 0
+        self._holding: dict[tuple[tuple[str, ...], str], tuple[str, ...]] = {}
+        self._lock = threading.RLock()
 
     def relative(self, path: str) -> str:
         """Normalise a user-supplied path to a repository-relative one."""
@@ -131,7 +170,64 @@ class WorkTree:
             raise UnsafePath(f"{path} is internal and cannot be cited")
         return rel
 
+    @contextlib.contextmanager
+    def snapshot(self) -> Iterator[WorkTree]:
+        """Treat the files as frozen while one check runs.
+
+        Each file is read from disk at most once inside the block, and files that
+        change meanwhile are not noticed. Reads made before the block are not
+        reused, so a snapshot always starts from what is on disk now.
+        """
+        with self._lock:
+            if not self._frozen:
+                self._reads.clear()
+                self._files.clear()
+                self._held = 0
+            self._frozen += 1
+        try:
+            yield self
+        finally:
+            with self._lock:
+                self._frozen -= 1
+                if not self._frozen:
+                    self._holding.clear()
+
     def read(self, path: str) -> str | None:
+        with self._lock:
+            known = self._reads.get(path)
+            if known is not None and self._frozen:
+                return known.text
+        try:
+            info = self._stat(path)
+        except (OSError, ValueError):  # missing, a link loop, or a name no file can have
+            return self._remember(path, None, None, False)
+        sig = (info.st_mtime_ns, info.st_size, info.st_ino, info.st_dev, info.st_ctime_ns)
+        if known is not None and known.trusted and known.sig == sig:
+            return known.text
+        started = time.time_ns()
+        text = self._load(path)
+        if known is not None and known.sig == sig and known.text == text:
+            text = known.text  # the same object, so caches keyed on the text still hit
+        return self._remember(path, sig, text, started - info.st_mtime_ns > QUIET_NS)
+
+    def _stat(self, path: str) -> os.stat_result:
+        return os.stat(os.path.join(self._base, path))
+
+    def _remember(self, path: str, sig: tuple | None, text: str | None, quiet: bool) -> str | None:
+        with self._lock:
+            old = self._reads.pop(path, None)
+            if old is not None:
+                self._held -= len(old.text or "")
+            if text is None and sig is None and not self._frozen:
+                return None  # a missing file costs one stat; it is remembered only in a snapshot
+            self._reads[path] = _Read(sig, text, quiet and sig is not None)
+            self._held += len(text or "")
+            while self._held > CACHE_CHARS and len(self._reads) > 1:
+                oldest = self._reads.pop(next(iter(self._reads)))
+                self._held -= len(oldest.text or "")
+        return text
+
+    def _load(self, path: str) -> str | None:
         try:
             full = self.root / self.relative(path)
             if not full.is_file() or full.stat().st_size > MAX_BYTES:
@@ -144,6 +240,30 @@ class WorkTree:
         except UnicodeDecodeError:  # keep every byte distinct, so edits still show
             return data.decode("latin-1")
 
+    def holding(self, like: str, names: Sequence[str]) -> list[tuple[str, str]]:
+        """(path, text) of each readable code file, in the language of `like`, whose
+        text contains every one of `names`, in the order of `code_files`.
+
+        The same answer as reading every file and testing `name in text`; inside a
+        snapshot each name is searched for only once."""
+        suffixes = _suffixes(like)
+        pool = self.code_files(like)
+        for name in names:
+            memo = (suffixes, name)
+            with self._lock:
+                paths = self._holding.get(memo) if self._frozen else None
+            if paths is None and self._frozen:
+                paths = tuple(p for p in self.code_files(like) if name in (self.read(p) or ""))
+                with self._lock:
+                    self._holding[memo] = paths
+            if paths is None:  # no snapshot: only the files that are still candidates
+                pool = [p for p in pool if name in (self.read(p) or "")]
+            else:
+                allowed = set(paths)
+                pool = [p for p in pool if p in allowed]
+        texts = ((p, self.read(p)) for p in pool)
+        return [(p, t) for p, t in texts if t is not None]
+
     def too_large(self, path: str) -> bool:
         try:
             return (self.root / self.relative(path)).stat().st_size > MAX_BYTES
@@ -151,7 +271,7 @@ class WorkTree:
             return False
 
     def code_files(self, like: str) -> list[str]:
-        suffixes = TYPESCRIPT if like.endswith(TYPESCRIPT) else (".py",)
+        suffixes = _suffixes(like)
         if suffixes not in self._files:
             self._files[suffixes] = self._list(suffixes)
         return self._files[suffixes]

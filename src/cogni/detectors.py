@@ -69,6 +69,19 @@ def find_lines(source: str, cited: str, near: int = 1) -> tuple[int, int] | None
     return min(spans, key=lambda span: abs(span[0] - near), default=None)
 
 
+def _holding(tree: Tree, like: str, names: list[str]) -> list[tuple[str, str]]:
+    """(path, text) of each readable code file whose text contains all of `names`."""
+    fast = getattr(tree, "holding", None)
+    if fast is not None:  # a WorkTree searches each name once per check run
+        return fast(like, names)
+    found = []
+    for path in tree.code_files(like):
+        text = tree.read(path)
+        if text is not None and all(name in text for name in names):
+            found.append((path, text))
+    return found
+
+
 def _facts_in(path: str, source: str, anchor: Anchor):
     """Return (lost facts, line span of the found ones) for a candidate file."""
     parsed = parse_file(path, source)
@@ -140,12 +153,10 @@ def _lost_deps(anchor: Anchor, tree: Tree, home: str) -> tuple:
                 lost.append((MODULE, key))
             continue
         homes = []
-        for other_path in tree.code_files(path):
-            other = tree.read(other_path)
-            if other is not None and name in other:
-                found_in = parse_file(other_path, other)
-                if found_in is not None and found_in.constants.get(name) == key:
-                    homes.append((other_path, None))
+        for other_path, other in _holding(tree, path, [name]):
+            found_in = parse_file(other_path, other)
+            if found_in is not None and found_in.constants.get(name) == key:
+                homes.append((other_path, None))
         if len(_prefer_same_name(path, homes)) != 1:
             lost.append((MODULE, key))
     return tuple(dict.fromkeys(lost))
@@ -281,11 +292,8 @@ def _check_facts(anchor: Anchor, tree: Tree, follow_moves: bool) -> Verdict:
             if scope == MODULE and " = " in key and label.isidentifier() and label != "type":
                 names.append(label)
         homes = []
-        for path in tree.code_files(anchor.path):
+        for path, other in _holding(tree, anchor.path, names):
             if path == anchor.path:
-                continue
-            other = tree.read(path)
-            if other is None or any(n not in other for n in names):
                 continue
             other_lost, other_span = _facts_in(path, other, anchor)
             if not other_lost:
