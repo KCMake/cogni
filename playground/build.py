@@ -77,7 +77,10 @@ def script_json(value):
 
 
 def main():
-    sources = {n: (ROOT / "src" / "cogni" / n).read_text() for n in ("evidence.py", "detectors.py")}
+    sources = {
+        n: (ROOT / "src" / "cogni" / n).read_text()
+        for n in ("cache.py", "evidence.py", "detectors.py")
+    }
     page = (ROOT / "playground" / "template.html").read_text()
     page = (
         page.replace("__SOURCES__", script_json(sources))

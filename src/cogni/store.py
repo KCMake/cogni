@@ -346,7 +346,7 @@ class Store:
         self.folder = self.root / ".cogni" / "memories"
 
     def tree(self) -> WorkTree:
-        return WorkTree(self.root)  # fresh each time: files change between calls
+        return WorkTree(self.root)  # fresh for each call; a tree that is kept re-checks files
 
     # -- reading -------------------------------------------------------------
 
@@ -397,7 +397,8 @@ class Store:
 
     def verify_all(self) -> list[Checked]:
         tree = self.tree()
-        return [self.verify(m, tree) for m in self.all()]
+        with tree.snapshot():  # one run: each file is read once, however many memories look in it
+            return [self.verify(m, tree) for m in self.all()]
 
     def recall(self, query: str = "", limit: int = 5) -> list[Checked]:
         memories = self.all()
@@ -411,7 +412,8 @@ class Store:
         else:
             memories = memories[::-1]
         tree = self.tree()
-        return [self.verify(m, tree) for m in memories[: max(1, limit)]]
+        with tree.snapshot():
+            return [self.verify(m, tree) for m in memories[: max(1, limit)]]
 
     # -- writing -------------------------------------------------------------
 

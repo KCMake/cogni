@@ -7,12 +7,12 @@ declarations the types *are* the content, so there they are kept.
 
 from __future__ import annotations
 
-import functools
 import re
 
 import tree_sitter_typescript
 from tree_sitter import Language, Node, Parser
 
+from .cache import bounded
 from .evidence import MODULE, Parsed, Unit, digest, is_constant_name
 
 _TS = Parser(Language(tree_sitter_typescript.language_typescript()))
@@ -828,7 +828,7 @@ def _tree(source: str, tsx: bool):
     return None
 
 
-@functools.lru_cache(maxsize=4096)
+@bounded()
 def parse(source: str, tsx: bool = False) -> Parsed | None:
     """Parse TypeScript source; None if the grammar cannot read all of it."""
     tree = _tree(source, tsx)
