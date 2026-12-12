@@ -6,6 +6,7 @@ import difflib
 import textwrap
 import unicodedata
 
+from . import textfacts
 from .detectors import MOVED, UNPARSED, VERIFIED
 from .evidence import parse_file, split_lines
 from .store import UNCITED, WIDE_CITATION, Checked, Memory
@@ -125,6 +126,8 @@ def checked(item: Checked, tree: WorkTree) -> str:
         where += f"-{lines[1]}" if lines[1] != lines[0] else ""
         if verdict.trusted:
             note = f" (was in {one_line(anchor.path)})" if verdict.status == MOVED else ""
+            weak = textfacts.limits_note(anchor)
+            note += f" ({weak})" if weak else ""
             out.append(f"  evidence: {where}{note}")
             for caution in verdict.cautions[:4]:
                 out.append(inert(one_line(caution, 120), "    "))
@@ -141,6 +144,9 @@ def checked(item: Checked, tree: WorkTree) -> str:
             place = f" in {one_line(scope)}" if scope else ""
             out += lost_fact(anchor.describe(key), place)
             today = replacement(tree, anchor, verdict.path, scope, key)
+            if today is None and anchor.tkind in textfacts.STRUCTURED:
+                now = tree.read(verdict.path) or ""
+                today = textfacts.now_value(anchor, now, key.split(" = ")[0])
             if today:
                 out.append(inert(f"it is now: {one_line(today, 100)}", "    "))
         code = current_code(tree, verdict.path, anchor.symbol, (verdict.lines or lines)[0])

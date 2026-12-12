@@ -719,6 +719,8 @@ def _check_types(data: dict) -> None:
         "ast_hash",
         "shape",
         "python",
+        "tkind",
+        "tcontext",
     ):
         if name in data and not isinstance(data[name], str):
             raise ValueError(f"{name} is not text")
@@ -728,7 +730,7 @@ def _check_types(data: dict) -> None:
     for name in ("path", "symbol"):  # shown on their own lines in the output
         if not data.get(name, "").isprintable():
             raise ValueError(f"{name} contains control characters")
-    for name, length in (("facts", 2), ("deps", 2), ("reads", 3)):
+    for name, length in (("facts", 2), ("deps", 2), ("reads", 3), ("tfacts", 2)):
         if not all(strings(item, length) for item in data.get(name, [])):
             raise ValueError(f"{name} is malformed")
     if not all(p.isprintable() for p, _ in data.get("deps", [])):
@@ -764,6 +766,11 @@ class Anchor:
     shape: str = ""  # hashes of the enclosing code, used to recognise a move
     readable: dict[str, str] = field(default_factory=dict)  # for messages only
     python: str = ""  # "3.14": the Python that read this file when it was cited
+    # Files that are neither Python nor TypeScript (see textfacts.py). Anchors written
+    # before these existed have tkind "" and are checked as they always were.
+    tkind: str = ""  # "yaml", "json", "toml", "ini" (key paths) or "text"
+    tfacts: list[tuple[str, str]] = field(default_factory=list)  # (key path, value)
+    tcontext: str = ""  # hash of the line before the cited block; "" if there was none
 
     def describe(self, key: str) -> str:
         return self.readable.get(key, key)
@@ -778,6 +785,7 @@ class Anchor:
         _check_types(data)
         data["facts"] = [tuple(f) for f in data.get("facts", [])]
         data["deps"] = [tuple(d) for d in data.get("deps", [])]
+        data["tfacts"] = [tuple(f) for f in data.get("tfacts", [])]
         data["reads"] = [tuple(r) for r in data.get("reads", [])]
         data["guards"] = [(s, k, list(g)) for s, k, g in data.get("guards", [])]
         data["exits"] = [(s, k, list(g)) for s, k, g in data.get("exits", [])]
@@ -845,6 +853,10 @@ def capture(
     anchor = Anchor(path, start, end, "\n".join(lines[start - 1 : end]), file_hash=digest(source))
     parsed = parse_file(path, source)
     if parsed is None:
+        if not path.endswith(PYTHON + TYPESCRIPT):
+            from . import textfacts  # other files: key paths, or text with its context
+
+            textfacts.annotate(anchor, source)
         return anchor
     if path.endswith(PYTHON):
         anchor.python = python_label()

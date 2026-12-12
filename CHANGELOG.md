@@ -34,7 +34,7 @@ method; they are not package versions.
   or referenced constant does. When a function moves to another file, Cogni follows it
   if exactly one candidate matches and resembles the original.
 - **TypeScript support** (`.ts`, `.tsx`, `.mts`, `.cts`) through tree-sitter, with the
-  same kinds of facts. Other files are checked by searching for the cited text.
+  same kinds of facts. Other files are checked as text (see Changed).
 - **Constants followed further:** through base classes, `from m import *`,
   `import pkg.mod` with `pkg.mod.NAME`, tuple unpacking and TypeScript `export * from`.
   A `raise` inside `contextlib.suppress` counts as caught.
@@ -70,6 +70,30 @@ method; they are not package versions.
   limits and the small agent pilot (which found no benefit) are in `docs/BENCHMARK.md`
   and `bench/`.
 - Ruff and mypy checks, and a CI workflow.
+
+### Changed
+
+- **Honest checks for files that are not Python or TypeScript** (new `textfacts.py`).
+  Before, any identical line anywhere in the file verified: a YAML `debug: false` moved
+  from under `prod:` to under `dev:` still said VERIFIED, and so did a copy of a cited
+  line elsewhere in a `.js` file. Now:
+  - YAML, JSON, TOML and INI-style files (`.yml`, `.yaml`, `.json`, `.toml`, `.ini`,
+    `.cfg`, `.properties`, `.editorconfig`, `.gitconfig`) are checked by key path and
+    value. A changed value, a key under another parent, or a removed key is OUTDATED, and
+    the output says what the key is now. Comments, blank lines, indentation width, quote
+    style and key order are ignored. Small scanners in the standard library only; the
+    YAML one reads plain block YAML and falls back to text on anchors, tags, several
+    documents and similar. List items that shifted position, and keys that now appear
+    twice, are VERIFIED WITH A CAUTION.
+  - Every other text file keeps leading indentation, and needs the same line before the
+    cited block. A block found only after a different line is VERIFIED WITH A CAUTION
+    ("found elsewhere in the file, context differs").
+  - `.js` and `.jsx` are explicitly text only: `cogni add` says so, and checks print
+    "(checked as text only)".
+  - Memories made by earlier versions (no new fields in the anchor) are checked as before
+    and are not rewritten. `confirm` and `update` store the new form.
+  - Verdicts for `.py`, `.pyi` and TypeScript files do not change.
+  - The line before a cited block is stored as a hash, never as text.
 
 ### Safety
 
