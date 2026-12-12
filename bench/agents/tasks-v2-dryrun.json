@@ -1,0 +1,1759 @@
+{
+ "version": 2,
+ "seed": 1,
+ "gates": "relaxed (dry run only)",
+ "gate_values": {
+  "min_count": 2,
+  "min_files": 1
+ },
+ "worlds": [
+  {
+   "world": "click",
+   "old": "0a81393fdf41edb0ab9d2f527eccdc8ce38d7d42",
+   "new": "656c391b60c93f2cb052967f7e9c66a8d678900d",
+   "gap": 400,
+   "pool": 81,
+   "pool_by_family": {
+    "calls": 73,
+    "fanout": 8
+   },
+   "pool_stale": 25,
+   "pool_costly": 0,
+   "asked": 4,
+   "made": 4,
+   "cogni_refused_targets": 0,
+   "dropped": {
+    "calls: below the spread gate": 106,
+    "calls: not defined exactly once, in one file, at both commits": 95,
+    "disputed between tree and text derivations": 8,
+    "fanout: below the spread gate": 47,
+    "fanout: not defined exactly once, in one file, at both commits": 9
+   }
+  },
+  {
+   "world": "requests",
+   "old": "23f6faa7cd36a95aa08da7885ad0adf41dd94ec0",
+   "new": "76dfda3dbbe33933fa68700320ad889a3b97aa6a",
+   "gap": 400,
+   "pool": 37,
+   "pool_by_family": {
+    "calls": 31,
+    "fanout": 6
+   },
+   "pool_stale": 7,
+   "pool_costly": 0,
+   "asked": 3,
+   "made": 3,
+   "cogni_refused_targets": 0,
+   "dropped": {
+    "calls: below the spread gate": 101,
+    "calls: not defined exactly once, in one file, at both commits": 36,
+    "default: not resolvable at the new commit": 1,
+    "disputed between tree and text derivations": 4,
+    "fanout: below the spread gate": 36,
+    "fanout: not defined exactly once, in one file, at both commits": 1
+   }
+  },
+  {
+   "world": "jinja",
+   "old": "a7ba0b637805c53d442e975e3864d3ea38d8743f",
+   "new": "5ef70112a1ff19c05324ff889dd30405b1002044",
+   "gap": 400,
+   "pool": 147,
+   "pool_by_family": {
+    "calls": 119,
+    "default": 14,
+    "fanout": 14
+   },
+   "pool_stale": 37,
+   "pool_costly": 15,
+   "asked": 3,
+   "made": 3,
+   "cogni_refused_targets": 0,
+   "dropped": {
+    "calls: below the spread gate": 207,
+    "calls: not defined exactly once, in one file, at both commits": 167,
+    "disputed between tree and text derivations": 22,
+    "fanout: below the spread gate": 122,
+    "fanout: not defined exactly once, in one file, at both commits": 17
+   }
+  }
+ ],
+ "self_check": {
+  "tasks": 10,
+  "values_rechecked": 120,
+  "problems": 0
+ },
+ "summary": {
+  "tasks": 10,
+  "stale": 5,
+  "costly": 1,
+  "by_family": {
+   "calls": 1,
+   "default": 1,
+   "fanout": 8
+  }
+ },
+ "tasks": [
+  {
+   "world": "click",
+   "family": "fanout",
+   "claim": {
+    "family": "fanout",
+    "path": "src/click/types.py",
+    "path_new": "src/click/types.py",
+    "qual": "ParamType",
+    "name": "ParamType"
+   },
+   "stale": false,
+   "touched": true,
+   "costly": false,
+   "cost": {
+    "count": 11,
+    "files": 1
+   },
+   "question": "How many classes in the library code directly subclass `ParamType` (the class defined in `src/click/types.py`)? A class counts once if `ParamType` or `<module>.ParamType` is among its base classes. Library code means every `.py` file except those under a directory named `benchmarks`, `docs`, `examples`, `scripts`, `t`, `test`, `tests`, `testsuite`, and except files whose name starts with `test_` or `conftest`.",
+   "answer_format": "a whole number",
+   "gold": "11",
+   "note_value": "11",
+   "old": "0a81393fdf41edb0ab9d2f527eccdc8ce38d7d42",
+   "new": "656c391b60c93f2cb052967f7e9c66a8d678900d",
+   "evidence": {},
+   "notes": [
+    {
+     "id": "1e4ccf8e",
+     "family": "calls",
+     "claim": {
+      "family": "calls",
+      "path": "src/click/_compat.py",
+      "path_new": "src/click/_compat.py",
+      "qual": "_force_correct_text_stream",
+      "name": "_force_correct_text_stream"
+     },
+     "evidence": {},
+     "text": "`_force_correct_text_stream` (defined in `src/click/_compat.py`) is called from 2 places in the library.",
+     "cited": "src/click/_compat.py:243-251",
+     "value": "2",
+     "value_now": "2",
+     "still_true": true,
+     "touched": true,
+     "role": "other"
+    },
+    {
+     "id": "77af6104",
+     "family": "calls",
+     "claim": {
+      "family": "calls",
+      "path": "src/click/_termui_impl.py",
+      "path_new": "src/click/_termui_impl.py",
+      "qual": "ProgressBar.render_progress",
+      "name": "render_progress"
+     },
+     "evidence": {},
+     "text": "`render_progress` (defined in `src/click/_termui_impl.py`) is called from 5 places in the library.",
+     "cited": "src/click/_termui_impl.py:212",
+     "value": "5",
+     "value_now": "6",
+     "still_true": false,
+     "touched": true,
+     "role": "other"
+    },
+    {
+     "id": "e74c5148",
+     "family": "calls",
+     "claim": {
+      "family": "calls",
+      "path": "src/click/core.py",
+      "path_new": "src/click/core.py",
+      "qual": "Command.get_help_option",
+      "name": "get_help_option"
+     },
+     "evidence": {},
+     "text": "`get_help_option` (defined in `src/click/core.py`) is called from 2 places in the library.",
+     "cited": "src/click/core.py:1259",
+     "value": "2",
+     "value_now": "2",
+     "still_true": true,
+     "touched": true,
+     "role": "other"
+    },
+    {
+     "id": "c9411ea4",
+     "family": "calls",
+     "claim": {
+      "family": "calls",
+      "path": "src/click/decorators.py",
+      "path_new": "src/click/decorators.py",
+      "qual": "_param_memo",
+      "name": "_param_memo"
+     },
+     "evidence": {},
+     "text": "`_param_memo` (defined in `src/click/decorators.py`) is called from 2 places in the library.",
+     "cited": "src/click/decorators.py:200",
+     "value": "2",
+     "value_now": "2",
+     "still_true": true,
+     "touched": true,
+     "role": "other"
+    },
+    {
+     "id": "ba7cb574",
+     "family": "calls",
+     "claim": {
+      "family": "calls",
+      "path": "src/click/types.py",
+      "path_new": "src/click/types.py",
+      "qual": "ParamType.split_envvar_value",
+      "name": "split_envvar_value"
+     },
+     "evidence": {},
+     "text": "`split_envvar_value` (defined in `src/click/types.py`) is called from 2 places in the library.",
+     "cited": "src/click/types.py:111",
+     "value": "2",
+     "value_now": "3",
+     "still_true": false,
+     "touched": true,
+     "role": "other"
+    },
+    {
+     "id": "03dc3d54",
+     "family": "fanout",
+     "claim": {
+      "family": "fanout",
+      "path": "src/click/types.py",
+      "path_new": "src/click/types.py",
+      "qual": "ParamType",
+      "name": "ParamType"
+     },
+     "evidence": {},
+     "text": "`ParamType` (in `src/click/types.py`) has 11 direct subclasses in the library.",
+     "cited": "src/click/types.py:22",
+     "value": "11",
+     "value_now": "11",
+     "still_true": true,
+     "touched": true,
+     "role": "target"
+    }
+   ],
+   "arms": {
+    "none": "",
+    "plain": "- `_force_correct_text_stream` (defined in `src/click/_compat.py`) is called from 2 places in the library. (evidence: src/click/_compat.py:243-251)\n- `render_progress` (defined in `src/click/_termui_impl.py`) is called from 5 places in the library. (evidence: src/click/_termui_impl.py:212)\n- `get_help_option` (defined in `src/click/core.py`) is called from 2 places in the library. (evidence: src/click/core.py:1259)\n- `_param_memo` (defined in `src/click/decorators.py`) is called from 2 places in the library. (evidence: src/click/decorators.py:200)\n- `split_envvar_value` (defined in `src/click/types.py`) is called from 2 places in the library. (evidence: src/click/types.py:111)\n- `ParamType` (in `src/click/types.py`) has 11 direct subclasses in the library. (evidence: src/click/types.py:22)\n",
+    "cogni": "[1e4ccf8e] VERIFIED against the current code\n  `_force_correct_text_stream` (defined in `src/click/_compat.py`) is called from 2 places in the library.\n  evidence: src/click/_compat.py:241-248\n\n[77af6104] VERIFIED against the current code\n  `render_progress` (defined in `src/click/_termui_impl.py`) is called from 5 places in the library.\n  evidence: src/click/_termui_impl.py:250\n\n[e74c5148] VERIFIED against the current code\n  `get_help_option` (defined in `src/click/core.py`) is called from 2 places in the library.\n  evidence: src/click/core.py:1215\n\n[c9411ea4] VERIFIED against the current code\n  `_param_memo` (defined in `src/click/decorators.py`) is called from 2 places in the library.\n  evidence: src/click/decorators.py:310\n\n[ba7cb574] VERIFIED against the current code\n  `split_envvar_value` (defined in `src/click/types.py`) is called from 2 places in the library.\n  evidence: src/click/types.py:205\n\n[03dc3d54] VERIFIED against the current code\n  `ParamType` (in `src/click/types.py`) has 11 direct subclasses in the library.\n  evidence: src/click/types.py:65\n",
+    "oracle": "[1e4ccf8e] VERIFIED against the current code\n  `_force_correct_text_stream` (defined in `src/click/_compat.py`) is called from 2 places in the library.\n  evidence: src/click/_compat.py:243-251\n\n[77af6104] OUTDATED: the cited code changed. Do not rely on this.\n  `render_progress` (defined in `src/click/_termui_impl.py`) is called from 5 places in the library.\n  evidence: src/click/_termui_impl.py:212\n    the correct value in this snapshot is: 6\n\n[e74c5148] VERIFIED against the current code\n  `get_help_option` (defined in `src/click/core.py`) is called from 2 places in the library.\n  evidence: src/click/core.py:1259\n\n[c9411ea4] VERIFIED against the current code\n  `_param_memo` (defined in `src/click/decorators.py`) is called from 2 places in the library.\n  evidence: src/click/decorators.py:200\n\n[ba7cb574] OUTDATED: the cited code changed. Do not rely on this.\n  `split_envvar_value` (defined in `src/click/types.py`) is called from 2 places in the library.\n  evidence: src/click/types.py:111\n    the correct value in this snapshot is: 3\n\n[03dc3d54] VERIFIED against the current code\n  `ParamType` (in `src/click/types.py`) has 11 direct subclasses in the library.\n  evidence: src/click/types.py:22\n",
+    "oracle_label": "[1e4ccf8e] VERIFIED against the current code\n  `_force_correct_text_stream` (defined in `src/click/_compat.py`) is called from 2 places in the library.\n  evidence: src/click/_compat.py:243-251\n\n[77af6104] OUTDATED: the cited code changed. Do not rely on this.\n  `render_progress` (defined in `src/click/_termui_impl.py`) is called from 5 places in the library.\n  evidence: src/click/_termui_impl.py:212\n\n[e74c5148] VERIFIED against the current code\n  `get_help_option` (defined in `src/click/core.py`) is called from 2 places in the library.\n  evidence: src/click/core.py:1259\n\n[c9411ea4] VERIFIED against the current code\n  `_param_memo` (defined in `src/click/decorators.py`) is called from 2 places in the library.\n  evidence: src/click/decorators.py:200\n\n[ba7cb574] OUTDATED: the cited code changed. Do not rely on this.\n  `split_envvar_value` (defined in `src/click/types.py`) is called from 2 places in the library.\n  evidence: src/click/types.py:111\n\n[03dc3d54] VERIFIED against the current code\n  `ParamType` (in `src/click/types.py`) has 11 direct subclasses in the library.\n  evidence: src/click/types.py:22\n"
+   },
+   "cogni_status": {
+    "1e4ccf8e": "verified",
+    "77af6104": "verified",
+    "e74c5148": "verified",
+    "c9411ea4": "verified",
+    "ba7cb574": "verified",
+    "03dc3d54": "verified"
+   },
+   "id": "T001"
+  },
+  {
+   "world": "click",
+   "family": "fanout",
+   "claim": {
+    "family": "fanout",
+    "path": "src/click/exceptions.py",
+    "path_new": "src/click/exceptions.py",
+    "qual": "UsageError",
+    "name": "UsageError"
+   },
+   "stale": true,
+   "touched": true,
+   "costly": false,
+   "cost": {
+    "count": 6,
+    "files": 1
+   },
+   "question": "How many classes in the library code directly subclass `UsageError` (the class defined in `src/click/exceptions.py`)? A class counts once if `UsageError` or `<module>.UsageError` is among its base classes. Library code means every `.py` file except those under a directory named `benchmarks`, `docs`, `examples`, `scripts`, `t`, `test`, `tests`, `testsuite`, and except files whose name starts with `test_` or `conftest`.",
+   "answer_format": "a whole number",
+   "gold": "6",
+   "note_value": "4",
+   "old": "0a81393fdf41edb0ab9d2f527eccdc8ce38d7d42",
+   "new": "656c391b60c93f2cb052967f7e9c66a8d678900d",
+   "evidence": {},
+   "notes": [
+    {
+     "id": "061130b6",
+     "family": "calls",
+     "claim": {
+      "family": "calls",
+      "path": "src/click/_compat.py",
+      "path_new": "src/click/_compat.py",
+      "qual": "strip_ansi",
+      "name": "strip_ansi"
+     },
+     "evidence": {},
+     "text": "`strip_ansi` (defined in `src/click/_compat.py`) is called from 7 places in the library.",
+     "cited": "src/click/_compat.py:493",
+     "value": "7",
+     "value_now": "5",
+     "still_true": false,
+     "touched": true,
+     "role": "other"
+    },
+    {
+     "id": "2c7117e9",
+     "family": "calls",
+     "claim": {
+      "family": "calls",
+      "path": "src/click/_winconsole.py",
+      "path_new": "src/click/_winconsole.py",
+      "qual": "get_buffer",
+      "name": "get_buffer"
+     },
+     "evidence": {},
+     "text": "`get_buffer` (defined in `src/click/_winconsole.py`) is called from 2 places in the library.",
+     "cited": "src/click/_winconsole.py:93",
+     "value": "2",
+     "value_now": "2",
+     "still_true": true,
+     "touched": true,
+     "role": "other"
+    },
+    {
+     "id": "03dc3d54",
+     "family": "fanout",
+     "claim": {
+      "family": "fanout",
+      "path": "src/click/types.py",
+      "path_new": "src/click/types.py",
+      "qual": "ParamType",
+      "name": "ParamType"
+     },
+     "evidence": {},
+     "text": "`ParamType` (in `src/click/types.py`) has 11 direct subclasses in the library.",
+     "cited": "src/click/types.py:22",
+     "value": "11",
+     "value_now": "11",
+     "still_true": true,
+     "touched": true,
+     "role": "other"
+    },
+    {
+     "id": "d171971c",
+     "family": "fanout",
+     "claim": {
+      "family": "fanout",
+      "path": "src/click/exceptions.py",
+      "path_new": "src/click/exceptions.py",
+      "qual": "UsageError",
+      "name": "UsageError"
+     },
+     "evidence": {},
+     "text": "`UsageError` (in `src/click/exceptions.py`) has 4 direct subclasses in the library.",
+     "cited": "src/click/exceptions.py:46",
+     "value": "4",
+     "value_now": "6",
+     "still_true": false,
+     "touched": true,
+     "role": "target"
+    },
+    {
+     "id": "8ce1461e",
+     "family": "calls",
+     "claim": {
+      "family": "calls",
+      "path": "src/click/core.py",
+      "path_new": "src/click/core.py",
+      "qual": "augment_usage_errors",
+      "name": "augment_usage_errors"
+     },
+     "evidence": {},
+     "text": "`augment_usage_errors` (defined in `src/click/core.py`) is called from 2 places in the library.",
+     "cited": "src/click/core.py:97-99",
+     "value": "2",
+     "value_now": "2",
+     "still_true": true,
+     "touched": true,
+     "role": "other"
+    },
+    {
+     "id": "1e3c0300",
+     "family": "calls",
+     "claim": {
+      "family": "calls",
+      "path": "src/click/formatting.py",
+      "path_new": "src/click/formatting.py",
+      "qual": "HelpFormatter.getvalue",
+      "name": "getvalue"
+     },
+     "evidence": {},
+     "text": "`getvalue` (defined in `src/click/formatting.py`) is called from 4 places in the library.",
+     "cited": "src/click/formatting.py:278",
+     "value": "4",
+     "value_now": "5",
+     "still_true": false,
+     "touched": true,
+     "role": "other"
+    }
+   ],
+   "arms": {
+    "none": "",
+    "plain": "- `strip_ansi` (defined in `src/click/_compat.py`) is called from 7 places in the library. (evidence: src/click/_compat.py:493)\n- `get_buffer` (defined in `src/click/_winconsole.py`) is called from 2 places in the library. (evidence: src/click/_winconsole.py:93)\n- `ParamType` (in `src/click/types.py`) has 11 direct subclasses in the library. (evidence: src/click/types.py:22)\n- `UsageError` (in `src/click/exceptions.py`) has 4 direct subclasses in the library. (evidence: src/click/exceptions.py:46)\n- `augment_usage_errors` (defined in `src/click/core.py`) is called from 2 places in the library. (evidence: src/click/core.py:97-99)\n- `getvalue` (defined in `src/click/formatting.py`) is called from 4 places in the library. (evidence: src/click/formatting.py:278)\n",
+    "cogni": "[061130b6] VERIFIED against the current code\n  `strip_ansi` (defined in `src/click/_compat.py`) is called from 7 places in the library.\n  evidence: src/click/_compat.py:491\n\n[2c7117e9] VERIFIED against the current code\n  `get_buffer` (defined in `src/click/_winconsole.py`) is called from 2 places in the library.\n  evidence: src/click/_winconsole.py:101\n\n[03dc3d54] VERIFIED against the current code\n  `ParamType` (in `src/click/types.py`) has 11 direct subclasses in the library.\n  evidence: src/click/types.py:65\n\n[d171971c] VERIFIED against the current code\n  `UsageError` (in `src/click/exceptions.py`) has 4 direct subclasses in the library.\n  evidence: src/click/exceptions.py:68\n\n[8ce1461e] VERIFIED against the current code\n  `augment_usage_errors` (defined in `src/click/core.py`) is called from 2 places in the library.\n  evidence: src/click/core.py:155-156\n\n[1e3c0300] VERIFIED against the current code\n  `getvalue` (defined in `src/click/formatting.py`) is called from 4 places in the library.\n  evidence: src/click/formatting.py:306\n",
+    "oracle": "[061130b6] OUTDATED: the cited code changed. Do not rely on this.\n  `strip_ansi` (defined in `src/click/_compat.py`) is called from 7 places in the library.\n  evidence: src/click/_compat.py:493\n    the correct value in this snapshot is: 5\n\n[2c7117e9] VERIFIED against the current code\n  `get_buffer` (defined in `src/click/_winconsole.py`) is called from 2 places in the library.\n  evidence: src/click/_winconsole.py:93\n\n[03dc3d54] VERIFIED against the current code\n  `ParamType` (in `src/click/types.py`) has 11 direct subclasses in the library.\n  evidence: src/click/types.py:22\n\n[d171971c] OUTDATED: the cited code changed. Do not rely on this.\n  `UsageError` (in `src/click/exceptions.py`) has 4 direct subclasses in the library.\n  evidence: src/click/exceptions.py:46\n    the correct value in this snapshot is: 6\n\n[8ce1461e] VERIFIED against the current code\n  `augment_usage_errors` (defined in `src/click/core.py`) is called from 2 places in the library.\n  evidence: src/click/core.py:97-99\n\n[1e3c0300] OUTDATED: the cited code changed. Do not rely on this.\n  `getvalue` (defined in `src/click/formatting.py`) is called from 4 places in the library.\n  evidence: src/click/formatting.py:278\n    the correct value in this snapshot is: 5\n",
+    "oracle_label": "[061130b6] OUTDATED: the cited code changed. Do not rely on this.\n  `strip_ansi` (defined in `src/click/_compat.py`) is called from 7 places in the library.\n  evidence: src/click/_compat.py:493\n\n[2c7117e9] VERIFIED against the current code\n  `get_buffer` (defined in `src/click/_winconsole.py`) is called from 2 places in the library.\n  evidence: src/click/_winconsole.py:93\n\n[03dc3d54] VERIFIED against the current code\n  `ParamType` (in `src/click/types.py`) has 11 direct subclasses in the library.\n  evidence: src/click/types.py:22\n\n[d171971c] OUTDATED: the cited code changed. Do not rely on this.\n  `UsageError` (in `src/click/exceptions.py`) has 4 direct subclasses in the library.\n  evidence: src/click/exceptions.py:46\n\n[8ce1461e] VERIFIED against the current code\n  `augment_usage_errors` (defined in `src/click/core.py`) is called from 2 places in the library.\n  evidence: src/click/core.py:97-99\n\n[1e3c0300] OUTDATED: the cited code changed. Do not rely on this.\n  `getvalue` (defined in `src/click/formatting.py`) is called from 4 places in the library.\n  evidence: src/click/formatting.py:278\n"
+   },
+   "cogni_status": {
+    "061130b6": "verified",
+    "2c7117e9": "verified",
+    "03dc3d54": "verified",
+    "d171971c": "verified",
+    "8ce1461e": "verified",
+    "1e3c0300": "verified"
+   },
+   "id": "T002"
+  },
+  {
+   "world": "click",
+   "family": "fanout",
+   "claim": {
+    "family": "fanout",
+    "path": "src/click/core.py",
+    "path_new": "src/click/core.py",
+    "qual": "Parameter",
+    "name": "Parameter"
+   },
+   "stale": false,
+   "touched": true,
+   "costly": false,
+   "cost": {
+    "count": 2,
+    "files": 1
+   },
+   "question": "How many classes in the library code directly subclass `Parameter` (the class defined in `src/click/core.py`)? A class counts once if `Parameter` or `<module>.Parameter` is among its base classes. Library code means every `.py` file except those under a directory named `benchmarks`, `docs`, `examples`, `scripts`, `t`, `test`, `tests`, `testsuite`, and except files whose name starts with `test_` or `conftest`.",
+   "answer_format": "a whole number",
+   "gold": "2",
+   "note_value": "2",
+   "old": "0a81393fdf41edb0ab9d2f527eccdc8ce38d7d42",
+   "new": "656c391b60c93f2cb052967f7e9c66a8d678900d",
+   "evidence": {},
+   "notes": [
+    {
+     "id": "89c110a6",
+     "family": "calls",
+     "claim": {
+      "family": "calls",
+      "path": "src/click/core.py",
+      "path_new": "src/click/core.py",
+      "qual": "Command.get_help_option_names",
+      "name": "get_help_option_names"
+     },
+     "evidence": {},
+     "text": "`get_help_option_names` (defined in `src/click/core.py`) is called from 1 place in the library.",
+     "cited": "src/click/core.py:1251",
+     "value": "1",
+     "value_now": "2",
+     "still_true": false,
+     "touched": true,
+     "role": "other"
+    },
+    {
+     "id": "7b892932",
+     "family": "calls",
+     "claim": {
+      "family": "calls",
+      "path": "src/click/termui.py",
+      "path_new": "src/click/termui.py",
+      "qual": "_build_prompt",
+      "name": "_build_prompt"
+     },
+     "evidence": {},
+     "text": "`_build_prompt` (defined in `src/click/termui.py`) is called from 3 places in the library.",
+     "cited": "src/click/termui.py:59-66",
+     "value": "3",
+     "value_now": "3",
+     "still_true": true,
+     "touched": true,
+     "role": "other"
+    },
+    {
+     "id": "4cd52146",
+     "family": "fanout",
+     "claim": {
+      "family": "fanout",
+      "path": "src/click/shell_completion.py",
+      "path_new": "src/click/shell_completion.py",
+      "qual": "ShellComplete",
+      "name": "ShellComplete"
+     },
+     "evidence": {},
+     "text": "`ShellComplete` (in `src/click/shell_completion.py`) has 3 direct subclasses in the library.",
+     "cited": "src/click/shell_completion.py:190",
+     "value": "3",
+     "value_now": "4",
+     "still_true": false,
+     "touched": true,
+     "role": "other"
+    },
+    {
+     "id": "d7be0b14",
+     "family": "fanout",
+     "claim": {
+      "family": "fanout",
+      "path": "src/click/core.py",
+      "path_new": "src/click/core.py",
+      "qual": "Parameter",
+      "name": "Parameter"
+     },
+     "evidence": {},
+     "text": "`Parameter` (in `src/click/core.py`) has 2 direct subclasses in the library.",
+     "cited": "src/click/core.py:1926",
+     "value": "2",
+     "value_now": "2",
+     "still_true": true,
+     "touched": true,
+     "role": "target"
+    },
+    {
+     "id": "8086db7e",
+     "family": "calls",
+     "claim": {
+      "family": "calls",
+      "path": "src/click/_compat.py",
+      "path_new": "src/click/_compat.py",
+      "qual": "_is_binary_writer",
+      "name": "_is_binary_writer"
+     },
+     "evidence": {},
+     "text": "`_is_binary_writer` (defined in `src/click/_compat.py`) is called from 2 places in the library.",
+     "cited": "src/click/_compat.py:165",
+     "value": "2",
+     "value_now": "2",
+     "still_true": true,
+     "touched": true,
+     "role": "other"
+    },
+    {
+     "id": "db5e22c0",
+     "family": "calls",
+     "claim": {
+      "family": "calls",
+      "path": "src/click/_termui_impl.py",
+      "path_new": "src/click/_termui_impl.py",
+      "qual": "ProgressBar.format_progress_line",
+      "name": "format_progress_line"
+     },
+     "evidence": {},
+     "text": "`format_progress_line` (defined in `src/click/_termui_impl.py`) is called from 2 places in the library.",
+     "cited": "src/click/_termui_impl.py:185",
+     "value": "2",
+     "value_now": "2",
+     "still_true": true,
+     "touched": true,
+     "role": "other"
+    }
+   ],
+   "arms": {
+    "none": "",
+    "plain": "- `get_help_option_names` (defined in `src/click/core.py`) is called from 1 place in the library. (evidence: src/click/core.py:1251)\n- `_build_prompt` (defined in `src/click/termui.py`) is called from 3 places in the library. (evidence: src/click/termui.py:59-66)\n- `ShellComplete` (in `src/click/shell_completion.py`) has 3 direct subclasses in the library. (evidence: src/click/shell_completion.py:190)\n- `Parameter` (in `src/click/core.py`) has 2 direct subclasses in the library. (evidence: src/click/core.py:1926)\n- `_is_binary_writer` (defined in `src/click/_compat.py`) is called from 2 places in the library. (evidence: src/click/_compat.py:165)\n- `format_progress_line` (defined in `src/click/_termui_impl.py`) is called from 2 places in the library. (evidence: src/click/_termui_impl.py:185)\n",
+    "cogni": "[89c110a6] VERIFIED against the current code\n  `get_help_option_names` (defined in `src/click/core.py`) is called from 1 place in the library.\n  evidence: src/click/core.py:1200\n\n[7b892932] VERIFIED against the current code\n  `_build_prompt` (defined in `src/click/termui.py`) is called from 3 places in the library.\n  evidence: src/click/termui.py:108-114\n\n[4cd52146] VERIFIED against the current code\n  `ShellComplete` (in `src/click/shell_completion.py`) has 3 direct subclasses in the library.\n  evidence: src/click/shell_completion.py:277\n\n[d7be0b14] VERIFIED against the current code\n  `Parameter` (in `src/click/core.py`) has 2 direct subclasses in the library.\n  evidence: src/click/core.py:2612\n\n[8086db7e] VERIFIED against the current code\n  `_is_binary_writer` (defined in `src/click/_compat.py`) is called from 2 places in the library.\n  evidence: src/click/_compat.py:163\n\n[db5e22c0] VERIFIED against the current code\n  `format_progress_line` (defined in `src/click/_termui_impl.py`) is called from 2 places in the library.\n  evidence: src/click/_termui_impl.py:223\n",
+    "oracle": "[89c110a6] OUTDATED: the cited code changed. Do not rely on this.\n  `get_help_option_names` (defined in `src/click/core.py`) is called from 1 place in the library.\n  evidence: src/click/core.py:1251\n    the correct value in this snapshot is: 2\n\n[7b892932] VERIFIED against the current code\n  `_build_prompt` (defined in `src/click/termui.py`) is called from 3 places in the library.\n  evidence: src/click/termui.py:59-66\n\n[4cd52146] OUTDATED: the cited code changed. Do not rely on this.\n  `ShellComplete` (in `src/click/shell_completion.py`) has 3 direct subclasses in the library.\n  evidence: src/click/shell_completion.py:190\n    the correct value in this snapshot is: 4\n\n[d7be0b14] VERIFIED against the current code\n  `Parameter` (in `src/click/core.py`) has 2 direct subclasses in the library.\n  evidence: src/click/core.py:1926\n\n[8086db7e] VERIFIED against the current code\n  `_is_binary_writer` (defined in `src/click/_compat.py`) is called from 2 places in the library.\n  evidence: src/click/_compat.py:165\n\n[db5e22c0] VERIFIED against the current code\n  `format_progress_line` (defined in `src/click/_termui_impl.py`) is called from 2 places in the library.\n  evidence: src/click/_termui_impl.py:185\n",
+    "oracle_label": "[89c110a6] OUTDATED: the cited code changed. Do not rely on this.\n  `get_help_option_names` (defined in `src/click/core.py`) is called from 1 place in the library.\n  evidence: src/click/core.py:1251\n\n[7b892932] VERIFIED against the current code\n  `_build_prompt` (defined in `src/click/termui.py`) is called from 3 places in the library.\n  evidence: src/click/termui.py:59-66\n\n[4cd52146] OUTDATED: the cited code changed. Do not rely on this.\n  `ShellComplete` (in `src/click/shell_completion.py`) has 3 direct subclasses in the library.\n  evidence: src/click/shell_completion.py:190\n\n[d7be0b14] VERIFIED against the current code\n  `Parameter` (in `src/click/core.py`) has 2 direct subclasses in the library.\n  evidence: src/click/core.py:1926\n\n[8086db7e] VERIFIED against the current code\n  `_is_binary_writer` (defined in `src/click/_compat.py`) is called from 2 places in the library.\n  evidence: src/click/_compat.py:165\n\n[db5e22c0] VERIFIED against the current code\n  `format_progress_line` (defined in `src/click/_termui_impl.py`) is called from 2 places in the library.\n  evidence: src/click/_termui_impl.py:185\n"
+   },
+   "cogni_status": {
+    "89c110a6": "verified",
+    "7b892932": "verified",
+    "4cd52146": "verified",
+    "d7be0b14": "verified",
+    "8086db7e": "verified",
+    "db5e22c0": "verified"
+   },
+   "id": "T003"
+  },
+  {
+   "world": "requests",
+   "family": "fanout",
+   "claim": {
+    "family": "fanout",
+    "path": "requests/exceptions.py",
+    "path_new": "src/requests/exceptions.py",
+    "qual": "ConnectionError",
+    "name": "ConnectionError"
+   },
+   "stale": false,
+   "touched": true,
+   "costly": false,
+   "cost": {
+    "count": 3,
+    "files": 1
+   },
+   "question": "How many classes in the library code directly subclass `ConnectionError` (the class defined in `src/requests/exceptions.py`)? A class counts once if `ConnectionError` or `<module>.ConnectionError` is among its base classes. Library code means every `.py` file except those under a directory named `benchmarks`, `docs`, `examples`, `scripts`, `t`, `test`, `tests`, `testsuite`, and except files whose name starts with `test_` or `conftest`.",
+   "answer_format": "a whole number",
+   "gold": "3",
+   "note_value": "3",
+   "old": "23f6faa7cd36a95aa08da7885ad0adf41dd94ec0",
+   "new": "76dfda3dbbe33933fa68700320ad889a3b97aa6a",
+   "evidence": {},
+   "notes": [
+    {
+     "id": "1d4b059f",
+     "family": "calls",
+     "claim": {
+      "family": "calls",
+      "path": "requests/utils.py",
+      "path_new": "src/requests/utils.py",
+      "qual": "select_proxy",
+      "name": "select_proxy"
+     },
+     "evidence": {},
+     "text": "`select_proxy` (defined in `requests/utils.py`) is called from 2 places in the library.",
+     "cited": "requests/utils.py:772",
+     "value": "2",
+     "value_now": "3",
+     "still_true": false,
+     "touched": true,
+     "role": "other"
+    },
+    {
+     "id": "69e9acf2",
+     "family": "fanout",
+     "claim": {
+      "family": "fanout",
+      "path": "requests/exceptions.py",
+      "path_new": "src/requests/exceptions.py",
+      "qual": "ConnectionError",
+      "name": "ConnectionError"
+     },
+     "evidence": {},
+     "text": "`ConnectionError` (in `requests/exceptions.py`) has 3 direct subclasses in the library.",
+     "cited": "requests/exceptions.py:32",
+     "value": "3",
+     "value_now": "3",
+     "still_true": true,
+     "touched": true,
+     "role": "target"
+    },
+    {
+     "id": "9b4a108a",
+     "family": "fanout",
+     "claim": {
+      "family": "fanout",
+      "path": "requests/models.py",
+      "path_new": "src/requests/models.py",
+      "qual": "RequestHooksMixin",
+      "name": "RequestHooksMixin"
+     },
+     "evidence": {},
+     "text": "`RequestHooksMixin` (in `requests/models.py`) has 2 direct subclasses in the library.",
+     "cited": "requests/models.py:174",
+     "value": "2",
+     "value_now": "2",
+     "still_true": true,
+     "touched": true,
+     "role": "other"
+    },
+    {
+     "id": "d30dd9f9",
+     "family": "calls",
+     "claim": {
+      "family": "calls",
+      "path": "requests/help.py",
+      "path_new": "src/requests/help.py",
+      "qual": "main",
+      "name": "main"
+     },
+     "evidence": {},
+     "text": "`main` (defined in `requests/help.py`) is called from 2 places in the library.",
+     "cited": "requests/help.py:113",
+     "value": "2",
+     "value_now": "1",
+     "still_true": false,
+     "touched": true,
+     "role": "other"
+    },
+    {
+     "id": "480987ac",
+     "family": "calls",
+     "claim": {
+      "family": "calls",
+      "path": "requests/sessions.py",
+      "path_new": "src/requests/sessions.py",
+      "qual": "SessionRedirectMixin.get_redirect_target",
+      "name": "get_redirect_target"
+     },
+     "evidence": {},
+     "text": "`get_redirect_target` (defined in `requests/sessions.py`) is called from 2 places in the library.",
+     "cited": "requests/sessions.py:98",
+     "value": "2",
+     "value_now": "2",
+     "still_true": true,
+     "touched": true,
+     "role": "other"
+    },
+    {
+     "id": "e5cbde17",
+     "family": "calls",
+     "claim": {
+      "family": "calls",
+      "path": "requests/hooks.py",
+      "path_new": "src/requests/hooks.py",
+      "qual": "default_hooks",
+      "name": "default_hooks"
+     },
+     "evidence": {},
+     "text": "`default_hooks` (defined in `requests/hooks.py`) is called from 3 places in the library.",
+     "cited": "requests/hooks.py:17",
+     "value": "3",
+     "value_now": "3",
+     "still_true": true,
+     "touched": true,
+     "role": "other"
+    }
+   ],
+   "arms": {
+    "none": "",
+    "plain": "- `select_proxy` (defined in `requests/utils.py`) is called from 2 places in the library. (evidence: requests/utils.py:772)\n- `ConnectionError` (in `requests/exceptions.py`) has 3 direct subclasses in the library. (evidence: requests/exceptions.py:32)\n- `RequestHooksMixin` (in `requests/models.py`) has 2 direct subclasses in the library. (evidence: requests/models.py:174)\n- `main` (defined in `requests/help.py`) is called from 2 places in the library. (evidence: requests/help.py:113)\n- `get_redirect_target` (defined in `requests/sessions.py`) is called from 2 places in the library. (evidence: requests/sessions.py:98)\n- `default_hooks` (defined in `requests/hooks.py`) is called from 3 places in the library. (evidence: requests/hooks.py:17)\n",
+    "cogni": "[1d4b059f] VERIFIED (the code moved)\n  `select_proxy` (defined in `requests/utils.py`) is called from 2 places in the library.\n  evidence: src/requests/utils.py:885 (was in requests/utils.py)\n\n[69e9acf2] VERIFIED (the code moved)\n  `ConnectionError` (in `requests/exceptions.py`) has 3 direct subclasses in the library.\n  evidence: src/requests/exceptions.py:70 (was in requests/exceptions.py)\n\n[9b4a108a] OUTDATED: the cited code is gone. Do not rely on this.\n  `RequestHooksMixin` (in `requests/models.py`) has 2 direct subclasses in the library.\n  evidence: requests/models.py:174 missing\n    no longer found in RequestHooksMixin: base object\n    no longer found in RequestHooksMixin: class\n    when it was written:\n      class RequestHooksMixin(object):\n\n[d30dd9f9] VERIFIED (the code moved)\n  `main` (defined in `requests/help.py`) is called from 2 places in the library.\n  evidence: src/requests/help.py:126 (was in requests/help.py)\n\n[480987ac] VERIFIED (the code moved)\n  `get_redirect_target` (defined in `requests/sessions.py`) is called from 2 places in the library.\n  evidence: src/requests/sessions.py:134 (was in requests/sessions.py)\n\n[e5cbde17] VERIFIED (the code moved)\n  `default_hooks` (defined in `requests/hooks.py`) is called from 3 places in the library.\n  evidence: src/requests/hooks.py:25 (was in requests/hooks.py)\n",
+    "oracle": "[1d4b059f] OUTDATED: the cited code changed. Do not rely on this.\n  `select_proxy` (defined in `requests/utils.py`) is called from 2 places in the library.\n  evidence: requests/utils.py:772\n    the correct value in this snapshot is: 3\n\n[69e9acf2] VERIFIED against the current code\n  `ConnectionError` (in `requests/exceptions.py`) has 3 direct subclasses in the library.\n  evidence: requests/exceptions.py:32\n\n[9b4a108a] VERIFIED against the current code\n  `RequestHooksMixin` (in `requests/models.py`) has 2 direct subclasses in the library.\n  evidence: requests/models.py:174\n\n[d30dd9f9] OUTDATED: the cited code changed. Do not rely on this.\n  `main` (defined in `requests/help.py`) is called from 2 places in the library.\n  evidence: requests/help.py:113\n    the correct value in this snapshot is: 1\n\n[480987ac] VERIFIED against the current code\n  `get_redirect_target` (defined in `requests/sessions.py`) is called from 2 places in the library.\n  evidence: requests/sessions.py:98\n\n[e5cbde17] VERIFIED against the current code\n  `default_hooks` (defined in `requests/hooks.py`) is called from 3 places in the library.\n  evidence: requests/hooks.py:17\n",
+    "oracle_label": "[1d4b059f] OUTDATED: the cited code changed. Do not rely on this.\n  `select_proxy` (defined in `requests/utils.py`) is called from 2 places in the library.\n  evidence: requests/utils.py:772\n\n[69e9acf2] VERIFIED against the current code\n  `ConnectionError` (in `requests/exceptions.py`) has 3 direct subclasses in the library.\n  evidence: requests/exceptions.py:32\n\n[9b4a108a] VERIFIED against the current code\n  `RequestHooksMixin` (in `requests/models.py`) has 2 direct subclasses in the library.\n  evidence: requests/models.py:174\n\n[d30dd9f9] OUTDATED: the cited code changed. Do not rely on this.\n  `main` (defined in `requests/help.py`) is called from 2 places in the library.\n  evidence: requests/help.py:113\n\n[480987ac] VERIFIED against the current code\n  `get_redirect_target` (defined in `requests/sessions.py`) is called from 2 places in the library.\n  evidence: requests/sessions.py:98\n\n[e5cbde17] VERIFIED against the current code\n  `default_hooks` (defined in `requests/hooks.py`) is called from 3 places in the library.\n  evidence: requests/hooks.py:17\n"
+   },
+   "cogni_status": {
+    "1d4b059f": "moved",
+    "69e9acf2": "moved",
+    "9b4a108a": "missing",
+    "d30dd9f9": "moved",
+    "480987ac": "moved",
+    "e5cbde17": "moved"
+   },
+   "id": "T004"
+  },
+  {
+   "world": "jinja",
+   "family": "default",
+   "claim": {
+    "family": "default",
+    "path": "jinja2/environment.py",
+    "path_new": "src/jinja2/environment.py",
+    "qual": "Environment.__init__",
+    "arg": "variable_end_string"
+   },
+   "stale": false,
+   "touched": true,
+   "costly": true,
+   "cost": {
+    "hops": 1,
+    "files": 2
+   },
+   "question": "In `src/jinja2/environment.py`, the parameter `variable_end_string` of `Environment.__init__` has a named constant as its default. What value does the parameter take when a caller does not pass it? Answer with the literal value that constant holds in this snapshot.",
+   "answer_format": "a Python literal, for example `5`, `'utf-8'`, `None` or `(1, 2)`",
+   "gold": "'}}'",
+   "note_value": "'}}'",
+   "old": "a7ba0b637805c53d442e975e3864d3ea38d8743f",
+   "new": "5ef70112a1ff19c05324ff889dd30405b1002044",
+   "evidence": {
+    "old": {
+     "value": "'}}'",
+     "name": "VARIABLE_END_STRING",
+     "chain": [
+      {
+       "path": "jinja2/environment.py",
+       "line": 16,
+       "end": 21,
+       "text": "from jinja2.defaults import BLOCK_START_STRING, \\\n     BLOCK_END_STRING, VARIABLE_START_STRING, VARIABLE_END_STRING, \\\n     COMMENT_START_STRING, COMMENT_END_STRING, LINE_STATEMENT_PREFIX, \\\n     LINE_COMMENT_PREFIX, TRIM_BLOCKS, NEWLINE_SEQUENCE, \\\n     DEFAULT_FILTERS, DEFAULT_TESTS, DEFAULT_NAMESPACE, \\\n     DEFAULT_POLICIES, KEEP_TRAILING_NEWLINE, LSTRIP_BLOCKS"
+      },
+      {
+       "path": "jinja2/defaults.py",
+       "line": 19,
+       "end": 19,
+       "text": "VARIABLE_END_STRING = '}}'"
+      }
+     ],
+     "sig": [
+      264,
+      298
+     ]
+    },
+    "new": {
+     "value": "'}}'",
+     "name": "VARIABLE_END_STRING",
+     "chain": [
+      {
+       "path": "src/jinja2/environment.py",
+       "line": 35,
+       "end": 35,
+       "text": "from .defaults import VARIABLE_END_STRING"
+      },
+      {
+       "path": "src/jinja2/defaults.py",
+       "line": 17,
+       "end": 17,
+       "text": "VARIABLE_END_STRING = \"}}\""
+      }
+     ],
+     "sig": [
+      295,
+      331
+     ]
+    }
+   },
+   "notes": [
+    {
+     "id": "b627203b",
+     "family": "calls",
+     "claim": {
+      "family": "calls",
+      "path": "jinja2/environment.py",
+      "path_new": "src/jinja2/environment.py",
+      "qual": "Environment._parse",
+      "name": "_parse"
+     },
+     "evidence": {},
+     "text": "`_parse` (defined in `jinja2/environment.py`) is called from 2 places in the library.",
+     "cited": "jinja2/environment.py:497",
+     "value": "2",
+     "value_now": "2",
+     "still_true": true,
+     "touched": true,
+     "role": "other"
+    },
+    {
+     "id": "67494506",
+     "family": "default",
+     "claim": {
+      "family": "default",
+      "path": "jinja2/environment.py",
+      "path_new": "src/jinja2/environment.py",
+      "qual": "Environment.__init__",
+      "arg": "variable_end_string"
+     },
+     "evidence": {
+      "old": {
+       "value": "'}}'",
+       "name": "VARIABLE_END_STRING",
+       "chain": [
+        {
+         "path": "jinja2/environment.py",
+         "line": 16,
+         "end": 21,
+         "text": "from jinja2.defaults import BLOCK_START_STRING, \\\n     BLOCK_END_STRING, VARIABLE_START_STRING, VARIABLE_END_STRING, \\\n     COMMENT_START_STRING, COMMENT_END_STRING, LINE_STATEMENT_PREFIX, \\\n     LINE_COMMENT_PREFIX, TRIM_BLOCKS, NEWLINE_SEQUENCE, \\\n     DEFAULT_FILTERS, DEFAULT_TESTS, DEFAULT_NAMESPACE, \\\n     DEFAULT_POLICIES, KEEP_TRAILING_NEWLINE, LSTRIP_BLOCKS"
+        },
+        {
+         "path": "jinja2/defaults.py",
+         "line": 19,
+         "end": 19,
+         "text": "VARIABLE_END_STRING = '}}'"
+        }
+       ],
+       "sig": [
+        264,
+        298
+       ]
+      },
+      "new": {
+       "value": "'}}'",
+       "name": "VARIABLE_END_STRING",
+       "chain": [
+        {
+         "path": "src/jinja2/environment.py",
+         "line": 35,
+         "end": 35,
+         "text": "from .defaults import VARIABLE_END_STRING"
+        },
+        {
+         "path": "src/jinja2/defaults.py",
+         "line": 17,
+         "end": 17,
+         "text": "VARIABLE_END_STRING = \"}}\""
+        }
+       ],
+       "sig": [
+        295,
+        331
+       ]
+      }
+     },
+     "text": "The parameter `variable_end_string` of `Environment.__init__` (in `jinja2/environment.py`) defaults to the constant `VARIABLE_END_STRING`, which is `'}}'`, defined in `jinja2/defaults.py`.",
+     "cited": "jinja2/environment.py:264-298",
+     "value": "'}}'",
+     "value_now": "'}}'",
+     "still_true": true,
+     "touched": true,
+     "role": "target"
+    },
+    {
+     "id": "9a1b7329",
+     "family": "calls",
+     "claim": {
+      "family": "calls",
+      "path": "jinja2/utils.py",
+      "path_new": "src/jinja2/utils.py",
+      "qual": "import_string",
+      "name": "import_string"
+     },
+     "evidence": {},
+     "text": "`import_string` (defined in `jinja2/utils.py`) is called from 2 places in the library.",
+     "cited": "jinja2/utils.py:123",
+     "value": "2",
+     "value_now": "2",
+     "still_true": true,
+     "touched": true,
+     "role": "other"
+    },
+    {
+     "id": "2aa336a0",
+     "family": "calls",
+     "claim": {
+      "family": "calls",
+      "path": "jinja2/compiler.py",
+      "path_new": "src/jinja2/compiler.py",
+      "qual": "CodeGenerator.pull_dependencies",
+      "name": "pull_dependencies"
+     },
+     "evidence": {},
+     "text": "`pull_dependencies` (defined in `jinja2/compiler.py`) is called from 2 places in the library.",
+     "cited": "jinja2/compiler.py:462",
+     "value": "2",
+     "value_now": "2",
+     "still_true": true,
+     "touched": true,
+     "role": "other"
+    },
+    {
+     "id": "e7e3bc21",
+     "family": "calls",
+     "claim": {
+      "family": "calls",
+      "path": "jinja2/lexer.py",
+      "path_new": "src/jinja2/lexer.py",
+      "qual": "TokenStream.next_if",
+      "name": "next_if"
+     },
+     "evidence": {},
+     "text": "`next_if` (defined in `jinja2/lexer.py`) is called from 1 place in the library.",
+     "cited": "jinja2/lexer.py:338",
+     "value": "1",
+     "value_now": "2",
+     "still_true": false,
+     "touched": true,
+     "role": "other"
+    },
+    {
+     "id": "2f9cfd80",
+     "family": "calls",
+     "claim": {
+      "family": "calls",
+      "path": "jinja2/compiler.py",
+      "path_new": "src/jinja2/compiler.py",
+      "qual": "CodeGenerator.writeline",
+      "name": "writeline"
+     },
+     "evidence": {},
+     "text": "`writeline` (defined in `jinja2/compiler.py`) is called from 113 places in the library.",
+     "cited": "jinja2/compiler.py:397",
+     "value": "113",
+     "value_now": "123",
+     "still_true": false,
+     "touched": true,
+     "role": "other"
+    }
+   ],
+   "arms": {
+    "none": "",
+    "plain": "- `_parse` (defined in `jinja2/environment.py`) is called from 2 places in the library. (evidence: jinja2/environment.py:497)\n- The parameter `variable_end_string` of `Environment.__init__` (in `jinja2/environment.py`) defaults to the constant `VARIABLE_END_STRING`, which is `'}}'`, defined in `jinja2/defaults.py`. (evidence: jinja2/environment.py:264-298)\n- `import_string` (defined in `jinja2/utils.py`) is called from 2 places in the library. (evidence: jinja2/utils.py:123)\n- `pull_dependencies` (defined in `jinja2/compiler.py`) is called from 2 places in the library. (evidence: jinja2/compiler.py:462)\n- `next_if` (defined in `jinja2/lexer.py`) is called from 1 place in the library. (evidence: jinja2/lexer.py:338)\n- `writeline` (defined in `jinja2/compiler.py`) is called from 113 places in the library. (evidence: jinja2/compiler.py:397)\n",
+    "cogni": "[b627203b] VERIFIED (the code moved)\n  `_parse` (defined in `jinja2/environment.py`) is called from 2 places in the library.\n  evidence: src/jinja2/environment.py:617-618 (was in jinja2/environment.py)\n\n[67494506] VERIFIED (the code moved)\n  The parameter `variable_end_string` of `Environment.__init__` (in `jinja2/environment.py`) defaults to the constant `VARIABLE_END_STRING`, which is `'}}'`, defined in `jinja2/defaults.py`.\n  evidence: src/jinja2/environment.py:295-318 (was in jinja2/environment.py)\n\n[9a1b7329] VERIFIED (the code moved)\n  `import_string` (defined in `jinja2/utils.py`) is called from 2 places in the library.\n  evidence: src/jinja2/utils.py:140 (was in jinja2/utils.py)\n\n[2aa336a0] VERIFIED (the code moved)\n  `pull_dependencies` (defined in `jinja2/compiler.py`) is called from 2 places in the library.\n  evidence: src/jinja2/compiler.py:534 (was in jinja2/compiler.py)\n\n[e7e3bc21] VERIFIED (the code moved)\n  `next_if` (defined in `jinja2/lexer.py`) is called from 1 place in the library.\n  evidence: src/jinja2/lexer.py:367 (was in jinja2/lexer.py)\n\n[2f9cfd80] VERIFIED (the code moved)\n  `writeline` (defined in `jinja2/compiler.py`) is called from 113 places in the library.\n  evidence: src/jinja2/compiler.py:465 (was in jinja2/compiler.py)\n",
+    "oracle": "[b627203b] VERIFIED against the current code\n  `_parse` (defined in `jinja2/environment.py`) is called from 2 places in the library.\n  evidence: jinja2/environment.py:497\n\n[67494506] VERIFIED against the current code\n  The parameter `variable_end_string` of `Environment.__init__` (in `jinja2/environment.py`) defaults to the constant `VARIABLE_END_STRING`, which is `'}}'`, defined in `jinja2/defaults.py`.\n  evidence: jinja2/environment.py:264-298\n\n[9a1b7329] VERIFIED against the current code\n  `import_string` (defined in `jinja2/utils.py`) is called from 2 places in the library.\n  evidence: jinja2/utils.py:123\n\n[2aa336a0] VERIFIED against the current code\n  `pull_dependencies` (defined in `jinja2/compiler.py`) is called from 2 places in the library.\n  evidence: jinja2/compiler.py:462\n\n[e7e3bc21] OUTDATED: the cited code changed. Do not rely on this.\n  `next_if` (defined in `jinja2/lexer.py`) is called from 1 place in the library.\n  evidence: jinja2/lexer.py:338\n    the correct value in this snapshot is: 2\n\n[2f9cfd80] OUTDATED: the cited code changed. Do not rely on this.\n  `writeline` (defined in `jinja2/compiler.py`) is called from 113 places in the library.\n  evidence: jinja2/compiler.py:397\n    the correct value in this snapshot is: 123\n",
+    "oracle_label": "[b627203b] VERIFIED against the current code\n  `_parse` (defined in `jinja2/environment.py`) is called from 2 places in the library.\n  evidence: jinja2/environment.py:497\n\n[67494506] VERIFIED against the current code\n  The parameter `variable_end_string` of `Environment.__init__` (in `jinja2/environment.py`) defaults to the constant `VARIABLE_END_STRING`, which is `'}}'`, defined in `jinja2/defaults.py`.\n  evidence: jinja2/environment.py:264-298\n\n[9a1b7329] VERIFIED against the current code\n  `import_string` (defined in `jinja2/utils.py`) is called from 2 places in the library.\n  evidence: jinja2/utils.py:123\n\n[2aa336a0] VERIFIED against the current code\n  `pull_dependencies` (defined in `jinja2/compiler.py`) is called from 2 places in the library.\n  evidence: jinja2/compiler.py:462\n\n[e7e3bc21] OUTDATED: the cited code changed. Do not rely on this.\n  `next_if` (defined in `jinja2/lexer.py`) is called from 1 place in the library.\n  evidence: jinja2/lexer.py:338\n\n[2f9cfd80] OUTDATED: the cited code changed. Do not rely on this.\n  `writeline` (defined in `jinja2/compiler.py`) is called from 113 places in the library.\n  evidence: jinja2/compiler.py:397\n"
+   },
+   "cogni_status": {
+    "b627203b": "moved",
+    "67494506": "moved",
+    "9a1b7329": "moved",
+    "2aa336a0": "moved",
+    "e7e3bc21": "moved",
+    "2f9cfd80": "moved"
+   },
+   "id": "T005"
+  },
+  {
+   "world": "requests",
+   "family": "fanout",
+   "claim": {
+    "family": "fanout",
+    "path": "requests/exceptions.py",
+    "path_new": "src/requests/exceptions.py",
+    "qual": "RequestException",
+    "name": "RequestException"
+   },
+   "stale": true,
+   "touched": true,
+   "costly": false,
+   "cost": {
+    "count": 15,
+    "files": 1
+   },
+   "question": "How many classes in the library code directly subclass `RequestException` (the class defined in `src/requests/exceptions.py`)? A class counts once if `RequestException` or `<module>.RequestException` is among its base classes. Library code means every `.py` file except those under a directory named `benchmarks`, `docs`, `examples`, `scripts`, `t`, `test`, `tests`, `testsuite`, and except files whose name starts with `test_` or `conftest`.",
+   "answer_format": "a whole number",
+   "gold": "15",
+   "note_value": "14",
+   "old": "23f6faa7cd36a95aa08da7885ad0adf41dd94ec0",
+   "new": "76dfda3dbbe33933fa68700320ad889a3b97aa6a",
+   "evidence": {},
+   "notes": [
+    {
+     "id": "96f3e639",
+     "family": "calls",
+     "claim": {
+      "family": "calls",
+      "path": "requests/utils.py",
+      "path_new": "src/requests/utils.py",
+      "qual": "prepend_scheme_if_needed",
+      "name": "prepend_scheme_if_needed"
+     },
+     "evidence": {},
+     "text": "`prepend_scheme_if_needed` (defined in `requests/utils.py`) is called from 1 place in the library.",
+     "cited": "requests/utils.py:894",
+     "value": "1",
+     "value_now": "2",
+     "still_true": false,
+     "touched": true,
+     "role": "other"
+    },
+    {
+     "id": "8ec0b9c0",
+     "family": "calls",
+     "claim": {
+      "family": "calls",
+      "path": "requests/utils.py",
+      "path_new": "src/requests/utils.py",
+      "qual": "should_bypass_proxies",
+      "name": "should_bypass_proxies"
+     },
+     "evidence": {},
+     "text": "`should_bypass_proxies` (defined in `requests/utils.py`) is called from 2 places in the library.",
+     "cited": "requests/utils.py:699",
+     "value": "2",
+     "value_now": "2",
+     "still_true": true,
+     "touched": true,
+     "role": "other"
+    },
+    {
+     "id": "c0853503",
+     "family": "fanout",
+     "claim": {
+      "family": "fanout",
+      "path": "requests/exceptions.py",
+      "path_new": "src/requests/exceptions.py",
+      "qual": "RequestException",
+      "name": "RequestException"
+     },
+     "evidence": {},
+     "text": "`RequestException` (in `requests/exceptions.py`) has 14 direct subclasses in the library.",
+     "cited": "requests/exceptions.py:12",
+     "value": "14",
+     "value_now": "15",
+     "still_true": false,
+     "touched": true,
+     "role": "target"
+    },
+    {
+     "id": "dcb9a63e",
+     "family": "calls",
+     "claim": {
+      "family": "calls",
+      "path": "requests/utils.py",
+      "path_new": "src/requests/utils.py",
+      "qual": "super_len",
+      "name": "super_len"
+     },
+     "evidence": {},
+     "text": "`super_len` (defined in `requests/utils.py`) is called from 2 places in the library.",
+     "cited": "requests/utils.py:108",
+     "value": "2",
+     "value_now": "2",
+     "still_true": true,
+     "touched": true,
+     "role": "other"
+    },
+    {
+     "id": "86795635",
+     "family": "calls",
+     "claim": {
+      "family": "calls",
+      "path": "requests/utils.py",
+      "path_new": "src/requests/utils.py",
+      "qual": "get_encoding_from_headers",
+      "name": "get_encoding_from_headers"
+     },
+     "evidence": {},
+     "text": "`get_encoding_from_headers` (defined in `requests/utils.py`) is called from 2 places in the library.",
+     "cited": "requests/utils.py:480",
+     "value": "2",
+     "value_now": "2",
+     "still_true": true,
+     "touched": true,
+     "role": "other"
+    },
+    {
+     "id": "d30dd9f9",
+     "family": "calls",
+     "claim": {
+      "family": "calls",
+      "path": "requests/help.py",
+      "path_new": "src/requests/help.py",
+      "qual": "main",
+      "name": "main"
+     },
+     "evidence": {},
+     "text": "`main` (defined in `requests/help.py`) is called from 2 places in the library.",
+     "cited": "requests/help.py:113",
+     "value": "2",
+     "value_now": "1",
+     "still_true": false,
+     "touched": true,
+     "role": "other"
+    }
+   ],
+   "arms": {
+    "none": "",
+    "plain": "- `prepend_scheme_if_needed` (defined in `requests/utils.py`) is called from 1 place in the library. (evidence: requests/utils.py:894)\n- `should_bypass_proxies` (defined in `requests/utils.py`) is called from 2 places in the library. (evidence: requests/utils.py:699)\n- `RequestException` (in `requests/exceptions.py`) has 14 direct subclasses in the library. (evidence: requests/exceptions.py:12)\n- `super_len` (defined in `requests/utils.py`) is called from 2 places in the library. (evidence: requests/utils.py:108)\n- `get_encoding_from_headers` (defined in `requests/utils.py`) is called from 2 places in the library. (evidence: requests/utils.py:480)\n- `main` (defined in `requests/help.py`) is called from 2 places in the library. (evidence: requests/help.py:113)\n",
+    "cogni": "[96f3e639] VERIFIED (the code moved)\n  `prepend_scheme_if_needed` (defined in `requests/utils.py`) is called from 1 place in the library.\n  evidence: src/requests/utils.py:1040 (was in requests/utils.py)\n\n[8ec0b9c0] VERIFIED (the code moved)\n  `should_bypass_proxies` (defined in `requests/utils.py`) is called from 2 places in the library.\n  evidence: src/requests/utils.py:810 (was in requests/utils.py)\n\n[c0853503] VERIFIED (the code moved)\n  `RequestException` (in `requests/exceptions.py`) has 14 direct subclasses in the library.\n  evidence: src/requests/exceptions.py:20 (was in requests/exceptions.py)\n\n[dcb9a63e] VERIFIED (the code moved)\n  `super_len` (defined in `requests/utils.py`) is called from 2 places in the library.\n  evidence: src/requests/utils.py:160 (was in requests/utils.py)\n\n[86795635] VERIFIED (the code moved)\n  `get_encoding_from_headers` (defined in `requests/utils.py`) is called from 2 places in the library.\n  evidence: src/requests/utils.py:569 (was in requests/utils.py)\n\n[d30dd9f9] VERIFIED (the code moved)\n  `main` (defined in `requests/help.py`) is called from 2 places in the library.\n  evidence: src/requests/help.py:126 (was in requests/help.py)\n",
+    "oracle": "[96f3e639] OUTDATED: the cited code changed. Do not rely on this.\n  `prepend_scheme_if_needed` (defined in `requests/utils.py`) is called from 1 place in the library.\n  evidence: requests/utils.py:894\n    the correct value in this snapshot is: 2\n\n[8ec0b9c0] VERIFIED against the current code\n  `should_bypass_proxies` (defined in `requests/utils.py`) is called from 2 places in the library.\n  evidence: requests/utils.py:699\n\n[c0853503] OUTDATED: the cited code changed. Do not rely on this.\n  `RequestException` (in `requests/exceptions.py`) has 14 direct subclasses in the library.\n  evidence: requests/exceptions.py:12\n    the correct value in this snapshot is: 15\n\n[dcb9a63e] VERIFIED against the current code\n  `super_len` (defined in `requests/utils.py`) is called from 2 places in the library.\n  evidence: requests/utils.py:108\n\n[86795635] VERIFIED against the current code\n  `get_encoding_from_headers` (defined in `requests/utils.py`) is called from 2 places in the library.\n  evidence: requests/utils.py:480\n\n[d30dd9f9] OUTDATED: the cited code changed. Do not rely on this.\n  `main` (defined in `requests/help.py`) is called from 2 places in the library.\n  evidence: requests/help.py:113\n    the correct value in this snapshot is: 1\n",
+    "oracle_label": "[96f3e639] OUTDATED: the cited code changed. Do not rely on this.\n  `prepend_scheme_if_needed` (defined in `requests/utils.py`) is called from 1 place in the library.\n  evidence: requests/utils.py:894\n\n[8ec0b9c0] VERIFIED against the current code\n  `should_bypass_proxies` (defined in `requests/utils.py`) is called from 2 places in the library.\n  evidence: requests/utils.py:699\n\n[c0853503] OUTDATED: the cited code changed. Do not rely on this.\n  `RequestException` (in `requests/exceptions.py`) has 14 direct subclasses in the library.\n  evidence: requests/exceptions.py:12\n\n[dcb9a63e] VERIFIED against the current code\n  `super_len` (defined in `requests/utils.py`) is called from 2 places in the library.\n  evidence: requests/utils.py:108\n\n[86795635] VERIFIED against the current code\n  `get_encoding_from_headers` (defined in `requests/utils.py`) is called from 2 places in the library.\n  evidence: requests/utils.py:480\n\n[d30dd9f9] OUTDATED: the cited code changed. Do not rely on this.\n  `main` (defined in `requests/help.py`) is called from 2 places in the library.\n  evidence: requests/help.py:113\n"
+   },
+   "cogni_status": {
+    "96f3e639": "moved",
+    "8ec0b9c0": "moved",
+    "c0853503": "moved",
+    "dcb9a63e": "moved",
+    "86795635": "moved",
+    "d30dd9f9": "moved"
+   },
+   "id": "T006"
+  },
+  {
+   "world": "jinja",
+   "family": "fanout",
+   "claim": {
+    "family": "fanout",
+    "path": "jinja2/runtime.py",
+    "path_new": "src/jinja2/runtime.py",
+    "qual": "Undefined",
+    "name": "Undefined"
+   },
+   "stale": true,
+   "touched": true,
+   "costly": false,
+   "cost": {
+    "count": 3,
+    "files": 1
+   },
+   "question": "How many classes in the library code directly subclass `Undefined` (the class defined in `src/jinja2/runtime.py`)? A class counts once if `Undefined` or `<module>.Undefined` is among its base classes. Library code means every `.py` file except those under a directory named `benchmarks`, `docs`, `examples`, `scripts`, `t`, `test`, `tests`, `testsuite`, and except files whose name starts with `test_` or `conftest`.",
+   "answer_format": "a whole number",
+   "gold": "3",
+   "note_value": "2",
+   "old": "a7ba0b637805c53d442e975e3864d3ea38d8743f",
+   "new": "5ef70112a1ff19c05324ff889dd30405b1002044",
+   "evidence": {},
+   "notes": [
+    {
+     "id": "905f578a",
+     "family": "fanout",
+     "claim": {
+      "family": "fanout",
+      "path": "jinja2/ext.py",
+      "path_new": "src/jinja2/ext.py",
+      "qual": "Extension",
+      "name": "Extension"
+     },
+     "evidence": {},
+     "text": "`Extension` (in `jinja2/ext.py`) has 6 direct subclasses in the library.",
+     "cited": "jinja2/ext.py:43",
+     "value": "6",
+     "value_now": "4",
+     "still_true": false,
+     "touched": true,
+     "role": "other"
+    },
+    {
+     "id": "a3f856f3",
+     "family": "calls",
+     "claim": {
+      "family": "calls",
+      "path": "jinja2/runtime.py",
+      "path_new": "src/jinja2/runtime.py",
+      "qual": "Context.resolve",
+      "name": "resolve"
+     },
+     "evidence": {},
+     "text": "`resolve` (defined in `jinja2/runtime.py`) is called from 2 places in the library.",
+     "cited": "jinja2/runtime.py:196",
+     "value": "2",
+     "value_now": "1",
+     "still_true": false,
+     "touched": true,
+     "role": "other"
+    },
+    {
+     "id": "42e81f0c",
+     "family": "calls",
+     "claim": {
+      "family": "calls",
+      "path": "jinja2/lexer.py",
+      "path_new": "src/jinja2/lexer.py",
+      "qual": "TokenStream.push",
+      "name": "push"
+     },
+     "evidence": {},
+     "text": "`push` (defined in `jinja2/lexer.py`) is called from 2 places in the library.",
+     "cited": "jinja2/lexer.py:321",
+     "value": "2",
+     "value_now": "2",
+     "still_true": true,
+     "touched": true,
+     "role": "other"
+    },
+    {
+     "id": "5be55f31",
+     "family": "calls",
+     "claim": {
+      "family": "calls",
+      "path": "jinja2/nodes.py",
+      "path_new": "src/jinja2/nodes.py",
+      "qual": "Node.dump._dump",
+      "name": "_dump"
+     },
+     "evidence": {},
+     "text": "`_dump` (defined in `jinja2/nodes.py`) is called from 3 places in the library.",
+     "cited": "jinja2/nodes.py:246",
+     "value": "3",
+     "value_now": "3",
+     "still_true": true,
+     "touched": true,
+     "role": "other"
+    },
+    {
+     "id": "01e7a4bd",
+     "family": "fanout",
+     "claim": {
+      "family": "fanout",
+      "path": "jinja2/runtime.py",
+      "path_new": "src/jinja2/runtime.py",
+      "qual": "Undefined",
+      "name": "Undefined"
+     },
+     "evidence": {},
+     "text": "`Undefined` (in `jinja2/runtime.py`) has 2 direct subclasses in the library.",
+     "cited": "jinja2/runtime.py:587",
+     "value": "2",
+     "value_now": "3",
+     "still_true": false,
+     "touched": true,
+     "role": "target"
+    },
+    {
+     "id": "7956cc0c",
+     "family": "calls",
+     "claim": {
+      "family": "calls",
+      "path": "jinja2/idtracking.py",
+      "path_new": "src/jinja2/idtracking.py",
+      "qual": "Symbols.analyze_node",
+      "name": "analyze_node"
+     },
+     "evidence": {},
+     "text": "`analyze_node` (defined in `jinja2/idtracking.py`) is called from 13 places in the library.",
+     "cited": "jinja2/idtracking.py:39",
+     "value": "13",
+     "value_now": "13",
+     "still_true": true,
+     "touched": true,
+     "role": "other"
+    }
+   ],
+   "arms": {
+    "none": "",
+    "plain": "- `Extension` (in `jinja2/ext.py`) has 6 direct subclasses in the library. (evidence: jinja2/ext.py:43)\n- `resolve` (defined in `jinja2/runtime.py`) is called from 2 places in the library. (evidence: jinja2/runtime.py:196)\n- `push` (defined in `jinja2/lexer.py`) is called from 2 places in the library. (evidence: jinja2/lexer.py:321)\n- `_dump` (defined in `jinja2/nodes.py`) is called from 3 places in the library. (evidence: jinja2/nodes.py:246)\n- `Undefined` (in `jinja2/runtime.py`) has 2 direct subclasses in the library. (evidence: jinja2/runtime.py:587)\n- `analyze_node` (defined in `jinja2/idtracking.py`) is called from 13 places in the library. (evidence: jinja2/idtracking.py:39)\n",
+    "cogni": "[905f578a] OUTDATED: the cited code is gone. Do not rely on this.\n  `Extension` (in `jinja2/ext.py`) has 6 direct subclasses in the library.\n  evidence: jinja2/ext.py:43 missing\n    no longer found in Extension: base with_metaclass(ExtensionRegistry, object)\n    no longer found in Extension: class\n    when it was written:\n      class Extension(with_metaclass(ExtensionRegistry, object)):\n\n[a3f856f3] VERIFIED (the code moved)\n  `resolve` (defined in `jinja2/runtime.py`) is called from 2 places in the library.\n  evidence: src/jinja2/runtime.py:212 (was in jinja2/runtime.py)\n\n[42e81f0c] VERIFIED (the code moved)\n  `push` (defined in `jinja2/lexer.py`) is called from 2 places in the library.\n  evidence: src/jinja2/lexer.py:350 (was in jinja2/lexer.py)\n\n[5be55f31] VERIFIED (the code moved)\n  `_dump` (defined in `jinja2/nodes.py`) is called from 3 places in the library.\n  evidence: src/jinja2/nodes.py:253 (was in jinja2/nodes.py)\n\n[01e7a4bd] OUTDATED: the cited code is gone. Do not rely on this.\n  `Undefined` (in `jinja2/runtime.py`) has 2 direct subclasses in the library.\n  evidence: jinja2/runtime.py:587 missing\n    no longer found in Undefined: base object\n    no longer found in Undefined: class\n    when it was written:\n      class Undefined(object):\n\n[7956cc0c] VERIFIED (the code moved)\n  `analyze_node` (defined in `jinja2/idtracking.py`) is called from 13 places in the library.\n  evidence: src/jinja2/idtracking.py:49 (was in jinja2/idtracking.py)\n",
+    "oracle": "[905f578a] OUTDATED: the cited code changed. Do not rely on this.\n  `Extension` (in `jinja2/ext.py`) has 6 direct subclasses in the library.\n  evidence: jinja2/ext.py:43\n    the correct value in this snapshot is: 4\n\n[a3f856f3] OUTDATED: the cited code changed. Do not rely on this.\n  `resolve` (defined in `jinja2/runtime.py`) is called from 2 places in the library.\n  evidence: jinja2/runtime.py:196\n    the correct value in this snapshot is: 1\n\n[42e81f0c] VERIFIED against the current code\n  `push` (defined in `jinja2/lexer.py`) is called from 2 places in the library.\n  evidence: jinja2/lexer.py:321\n\n[5be55f31] VERIFIED against the current code\n  `_dump` (defined in `jinja2/nodes.py`) is called from 3 places in the library.\n  evidence: jinja2/nodes.py:246\n\n[01e7a4bd] OUTDATED: the cited code changed. Do not rely on this.\n  `Undefined` (in `jinja2/runtime.py`) has 2 direct subclasses in the library.\n  evidence: jinja2/runtime.py:587\n    the correct value in this snapshot is: 3\n\n[7956cc0c] VERIFIED against the current code\n  `analyze_node` (defined in `jinja2/idtracking.py`) is called from 13 places in the library.\n  evidence: jinja2/idtracking.py:39\n",
+    "oracle_label": "[905f578a] OUTDATED: the cited code changed. Do not rely on this.\n  `Extension` (in `jinja2/ext.py`) has 6 direct subclasses in the library.\n  evidence: jinja2/ext.py:43\n\n[a3f856f3] OUTDATED: the cited code changed. Do not rely on this.\n  `resolve` (defined in `jinja2/runtime.py`) is called from 2 places in the library.\n  evidence: jinja2/runtime.py:196\n\n[42e81f0c] VERIFIED against the current code\n  `push` (defined in `jinja2/lexer.py`) is called from 2 places in the library.\n  evidence: jinja2/lexer.py:321\n\n[5be55f31] VERIFIED against the current code\n  `_dump` (defined in `jinja2/nodes.py`) is called from 3 places in the library.\n  evidence: jinja2/nodes.py:246\n\n[01e7a4bd] OUTDATED: the cited code changed. Do not rely on this.\n  `Undefined` (in `jinja2/runtime.py`) has 2 direct subclasses in the library.\n  evidence: jinja2/runtime.py:587\n\n[7956cc0c] VERIFIED against the current code\n  `analyze_node` (defined in `jinja2/idtracking.py`) is called from 13 places in the library.\n  evidence: jinja2/idtracking.py:39\n"
+   },
+   "cogni_status": {
+    "905f578a": "missing",
+    "a3f856f3": "moved",
+    "42e81f0c": "moved",
+    "5be55f31": "moved",
+    "01e7a4bd": "missing",
+    "7956cc0c": "moved"
+   },
+   "id": "T007"
+  },
+  {
+   "world": "jinja",
+   "family": "fanout",
+   "claim": {
+    "family": "fanout",
+    "path": "jinja2/environment.py",
+    "path_new": "src/jinja2/environment.py",
+    "qual": "Environment",
+    "name": "Environment"
+   },
+   "stale": false,
+   "touched": true,
+   "costly": false,
+   "cost": {
+    "count": 2,
+    "files": 2
+   },
+   "question": "How many classes in the library code directly subclass `Environment` (the class defined in `src/jinja2/environment.py`)? A class counts once if `Environment` or `<module>.Environment` is among its base classes. Library code means every `.py` file except those under a directory named `benchmarks`, `docs`, `examples`, `scripts`, `t`, `test`, `tests`, `testsuite`, and except files whose name starts with `test_` or `conftest`.",
+   "answer_format": "a whole number",
+   "gold": "2",
+   "note_value": "2",
+   "old": "a7ba0b637805c53d442e975e3864d3ea38d8743f",
+   "new": "5ef70112a1ff19c05324ff889dd30405b1002044",
+   "evidence": {},
+   "notes": [
+    {
+     "id": "905f578a",
+     "family": "fanout",
+     "claim": {
+      "family": "fanout",
+      "path": "jinja2/ext.py",
+      "path_new": "src/jinja2/ext.py",
+      "qual": "Extension",
+      "name": "Extension"
+     },
+     "evidence": {},
+     "text": "`Extension` (in `jinja2/ext.py`) has 6 direct subclasses in the library.",
+     "cited": "jinja2/ext.py:43",
+     "value": "6",
+     "value_now": "4",
+     "still_true": false,
+     "touched": true,
+     "role": "other"
+    },
+    {
+     "id": "a05c9241",
+     "family": "calls",
+     "claim": {
+      "family": "calls",
+      "path": "jinja2/compiler.py",
+      "path_new": "src/jinja2/compiler.py",
+      "qual": "CodeGenerator.simple_write",
+      "name": "simple_write"
+     },
+     "evidence": {},
+     "text": "`simple_write` (defined in `jinja2/compiler.py`) is called from 2 places in the library.",
+     "cited": "jinja2/compiler.py:365",
+     "value": "2",
+     "value_now": "2",
+     "still_true": true,
+     "touched": true,
+     "role": "other"
+    },
+    {
+     "id": "498381f6",
+     "family": "fanout",
+     "claim": {
+      "family": "fanout",
+      "path": "jinja2/environment.py",
+      "path_new": "src/jinja2/environment.py",
+      "qual": "Environment",
+      "name": "Environment"
+     },
+     "evidence": {},
+     "text": "`Environment` (in `jinja2/environment.py`) has 2 direct subclasses in the library.",
+     "cited": "jinja2/environment.py:113",
+     "value": "2",
+     "value_now": "2",
+     "still_true": true,
+     "touched": true,
+     "role": "target"
+    },
+    {
+     "id": "323b9d20",
+     "family": "calls",
+     "claim": {
+      "family": "calls",
+      "path": "jinja2/parser.py",
+      "path_new": "src/jinja2/parser.py",
+      "qual": "Parser.parse_expression",
+      "name": "parse_expression"
+     },
+     "evidence": {},
+     "text": "`parse_expression` (defined in `jinja2/parser.py`) is called from 23 places in the library.",
+     "cited": "jinja2/parser.py:426",
+     "value": "23",
+     "value_now": "23",
+     "still_true": true,
+     "touched": true,
+     "role": "other"
+    },
+    {
+     "id": "94b04d80",
+     "family": "fanout",
+     "claim": {
+      "family": "fanout",
+      "path": "jinja2/visitor.py",
+      "path_new": "src/jinja2/visitor.py",
+      "qual": "NodeVisitor",
+      "name": "NodeVisitor"
+     },
+     "evidence": {},
+     "text": "`NodeVisitor` (in `jinja2/visitor.py`) has 6 direct subclasses in the library.",
+     "cited": "jinja2/visitor.py:14",
+     "value": "6",
+     "value_now": "6",
+     "still_true": true,
+     "touched": true,
+     "role": "other"
+    },
+    {
+     "id": "a3f856f3",
+     "family": "calls",
+     "claim": {
+      "family": "calls",
+      "path": "jinja2/runtime.py",
+      "path_new": "src/jinja2/runtime.py",
+      "qual": "Context.resolve",
+      "name": "resolve"
+     },
+     "evidence": {},
+     "text": "`resolve` (defined in `jinja2/runtime.py`) is called from 2 places in the library.",
+     "cited": "jinja2/runtime.py:196",
+     "value": "2",
+     "value_now": "1",
+     "still_true": false,
+     "touched": true,
+     "role": "other"
+    }
+   ],
+   "arms": {
+    "none": "",
+    "plain": "- `Extension` (in `jinja2/ext.py`) has 6 direct subclasses in the library. (evidence: jinja2/ext.py:43)\n- `simple_write` (defined in `jinja2/compiler.py`) is called from 2 places in the library. (evidence: jinja2/compiler.py:365)\n- `Environment` (in `jinja2/environment.py`) has 2 direct subclasses in the library. (evidence: jinja2/environment.py:113)\n- `parse_expression` (defined in `jinja2/parser.py`) is called from 23 places in the library. (evidence: jinja2/parser.py:426)\n- `NodeVisitor` (in `jinja2/visitor.py`) has 6 direct subclasses in the library. (evidence: jinja2/visitor.py:14)\n- `resolve` (defined in `jinja2/runtime.py`) is called from 2 places in the library. (evidence: jinja2/runtime.py:196)\n",
+    "cogni": "[905f578a] OUTDATED: the cited code is gone. Do not rely on this.\n  `Extension` (in `jinja2/ext.py`) has 6 direct subclasses in the library.\n  evidence: jinja2/ext.py:43 missing\n    no longer found in Extension: base with_metaclass(ExtensionRegistry, object)\n    no longer found in Extension: class\n    when it was written:\n      class Extension(with_metaclass(ExtensionRegistry, object)):\n\n[a05c9241] VERIFIED (the code moved)\n  `simple_write` (defined in `jinja2/compiler.py`) is called from 2 places in the library.\n  evidence: src/jinja2/compiler.py:432-433 (was in jinja2/compiler.py)\n\n[498381f6] OUTDATED: the cited code is gone. Do not rely on this.\n  `Environment` (in `jinja2/environment.py`) has 2 direct subclasses in the library.\n  evidence: jinja2/environment.py:113 missing\n    no longer found in Environment: base object\n    no longer found in Environment: class\n    when it was written:\n      class Environment(object):\n\n[323b9d20] VERIFIED (the code moved)\n  `parse_expression` (defined in `jinja2/parser.py`) is called from 23 places in the library.\n  evidence: src/jinja2/parser.py:508 (was in jinja2/parser.py)\n\n[94b04d80] OUTDATED: the cited code is gone. Do not rely on this.\n  `NodeVisitor` (in `jinja2/visitor.py`) has 6 direct subclasses in the library.\n  evidence: jinja2/visitor.py:14 missing\n    no longer found in NodeVisitor: base object\n    no longer found in NodeVisitor: class\n    when it was written:\n      class NodeVisitor(object):\n\n[a3f856f3] VERIFIED (the code moved)\n  `resolve` (defined in `jinja2/runtime.py`) is called from 2 places in the library.\n  evidence: src/jinja2/runtime.py:212 (was in jinja2/runtime.py)\n",
+    "oracle": "[905f578a] OUTDATED: the cited code changed. Do not rely on this.\n  `Extension` (in `jinja2/ext.py`) has 6 direct subclasses in the library.\n  evidence: jinja2/ext.py:43\n    the correct value in this snapshot is: 4\n\n[a05c9241] VERIFIED against the current code\n  `simple_write` (defined in `jinja2/compiler.py`) is called from 2 places in the library.\n  evidence: jinja2/compiler.py:365\n\n[498381f6] VERIFIED against the current code\n  `Environment` (in `jinja2/environment.py`) has 2 direct subclasses in the library.\n  evidence: jinja2/environment.py:113\n\n[323b9d20] VERIFIED against the current code\n  `parse_expression` (defined in `jinja2/parser.py`) is called from 23 places in the library.\n  evidence: jinja2/parser.py:426\n\n[94b04d80] VERIFIED against the current code\n  `NodeVisitor` (in `jinja2/visitor.py`) has 6 direct subclasses in the library.\n  evidence: jinja2/visitor.py:14\n\n[a3f856f3] OUTDATED: the cited code changed. Do not rely on this.\n  `resolve` (defined in `jinja2/runtime.py`) is called from 2 places in the library.\n  evidence: jinja2/runtime.py:196\n    the correct value in this snapshot is: 1\n",
+    "oracle_label": "[905f578a] OUTDATED: the cited code changed. Do not rely on this.\n  `Extension` (in `jinja2/ext.py`) has 6 direct subclasses in the library.\n  evidence: jinja2/ext.py:43\n\n[a05c9241] VERIFIED against the current code\n  `simple_write` (defined in `jinja2/compiler.py`) is called from 2 places in the library.\n  evidence: jinja2/compiler.py:365\n\n[498381f6] VERIFIED against the current code\n  `Environment` (in `jinja2/environment.py`) has 2 direct subclasses in the library.\n  evidence: jinja2/environment.py:113\n\n[323b9d20] VERIFIED against the current code\n  `parse_expression` (defined in `jinja2/parser.py`) is called from 23 places in the library.\n  evidence: jinja2/parser.py:426\n\n[94b04d80] VERIFIED against the current code\n  `NodeVisitor` (in `jinja2/visitor.py`) has 6 direct subclasses in the library.\n  evidence: jinja2/visitor.py:14\n\n[a3f856f3] OUTDATED: the cited code changed. Do not rely on this.\n  `resolve` (defined in `jinja2/runtime.py`) is called from 2 places in the library.\n  evidence: jinja2/runtime.py:196\n"
+   },
+   "cogni_status": {
+    "905f578a": "missing",
+    "a05c9241": "moved",
+    "498381f6": "missing",
+    "323b9d20": "moved",
+    "94b04d80": "missing",
+    "a3f856f3": "moved"
+   },
+   "id": "T008"
+  },
+  {
+   "world": "requests",
+   "family": "calls",
+   "claim": {
+    "family": "calls",
+    "path": "requests/utils.py",
+    "path_new": "src/requests/utils.py",
+    "qual": "select_proxy",
+    "name": "select_proxy"
+   },
+   "stale": true,
+   "touched": true,
+   "costly": false,
+   "cost": {
+    "count": 3,
+    "files": 1
+   },
+   "question": "How many call expressions in the library code have a callee that is `select_proxy` or ends in `.select_proxy`, such as `select_proxy(...)` or `obj.select_proxy(...)`? Do not count the `def` itself. Library code means every `.py` file except those under a directory named `benchmarks`, `docs`, `examples`, `scripts`, `t`, `test`, `tests`, `testsuite`, and except files whose name starts with `test_` or `conftest`.",
+   "answer_format": "a whole number",
+   "gold": "3",
+   "note_value": "2",
+   "old": "23f6faa7cd36a95aa08da7885ad0adf41dd94ec0",
+   "new": "76dfda3dbbe33933fa68700320ad889a3b97aa6a",
+   "evidence": {},
+   "notes": [
+    {
+     "id": "1ba9073a",
+     "family": "calls",
+     "claim": {
+      "family": "calls",
+      "path": "requests/models.py",
+      "path_new": "src/requests/models.py",
+      "qual": "PreparedRequest.prepare_cookies",
+      "name": "prepare_cookies"
+     },
+     "evidence": {},
+     "text": "`prepare_cookies` (defined in `requests/models.py`) is called from 3 places in the library.",
+     "cited": "requests/models.py:557",
+     "value": "3",
+     "value_now": "3",
+     "still_true": true,
+     "touched": true,
+     "role": "other"
+    },
+    {
+     "id": "68d06b80",
+     "family": "calls",
+     "claim": {
+      "family": "calls",
+      "path": "requests/_internal_utils.py",
+      "path_new": "src/requests/_internal_utils.py",
+      "qual": "to_native_string",
+      "name": "to_native_string"
+     },
+     "evidence": {},
+     "text": "`to_native_string` (defined in `requests/_internal_utils.py`) is called from 9 places in the library.",
+     "cited": "requests/_internal_utils.py:14",
+     "value": "9",
+     "value_now": "8",
+     "still_true": false,
+     "touched": true,
+     "role": "other"
+    },
+    {
+     "id": "480987ac",
+     "family": "calls",
+     "claim": {
+      "family": "calls",
+      "path": "requests/sessions.py",
+      "path_new": "src/requests/sessions.py",
+      "qual": "SessionRedirectMixin.get_redirect_target",
+      "name": "get_redirect_target"
+     },
+     "evidence": {},
+     "text": "`get_redirect_target` (defined in `requests/sessions.py`) is called from 2 places in the library.",
+     "cited": "requests/sessions.py:98",
+     "value": "2",
+     "value_now": "2",
+     "still_true": true,
+     "touched": true,
+     "role": "other"
+    },
+    {
+     "id": "96f3e639",
+     "family": "calls",
+     "claim": {
+      "family": "calls",
+      "path": "requests/utils.py",
+      "path_new": "src/requests/utils.py",
+      "qual": "prepend_scheme_if_needed",
+      "name": "prepend_scheme_if_needed"
+     },
+     "evidence": {},
+     "text": "`prepend_scheme_if_needed` (defined in `requests/utils.py`) is called from 1 place in the library.",
+     "cited": "requests/utils.py:894",
+     "value": "1",
+     "value_now": "2",
+     "still_true": false,
+     "touched": true,
+     "role": "other"
+    },
+    {
+     "id": "1d4b059f",
+     "family": "calls",
+     "claim": {
+      "family": "calls",
+      "path": "requests/utils.py",
+      "path_new": "src/requests/utils.py",
+      "qual": "select_proxy",
+      "name": "select_proxy"
+     },
+     "evidence": {},
+     "text": "`select_proxy` (defined in `requests/utils.py`) is called from 2 places in the library.",
+     "cited": "requests/utils.py:772",
+     "value": "2",
+     "value_now": "3",
+     "still_true": false,
+     "touched": true,
+     "role": "target"
+    },
+    {
+     "id": "bdaae8d9",
+     "family": "calls",
+     "claim": {
+      "family": "calls",
+      "path": "requests/cookies.py",
+      "path_new": "src/requests/cookies.py",
+      "qual": "extract_cookies_to_jar",
+      "name": "extract_cookies_to_jar"
+     },
+     "evidence": {},
+     "text": "`extract_cookies_to_jar` (defined in `requests/cookies.py`) is called from 6 places in the library.",
+     "cited": "requests/cookies.py:118",
+     "value": "6",
+     "value_now": "6",
+     "still_true": true,
+     "touched": true,
+     "role": "other"
+    }
+   ],
+   "arms": {
+    "none": "",
+    "plain": "- `prepare_cookies` (defined in `requests/models.py`) is called from 3 places in the library. (evidence: requests/models.py:557)\n- `to_native_string` (defined in `requests/_internal_utils.py`) is called from 9 places in the library. (evidence: requests/_internal_utils.py:14)\n- `get_redirect_target` (defined in `requests/sessions.py`) is called from 2 places in the library. (evidence: requests/sessions.py:98)\n- `prepend_scheme_if_needed` (defined in `requests/utils.py`) is called from 1 place in the library. (evidence: requests/utils.py:894)\n- `select_proxy` (defined in `requests/utils.py`) is called from 2 places in the library. (evidence: requests/utils.py:772)\n- `extract_cookies_to_jar` (defined in `requests/cookies.py`) is called from 6 places in the library. (evidence: requests/cookies.py:118)\n",
+    "cogni": "[1ba9073a] VERIFIED (the code moved)\n  `prepare_cookies` (defined in `requests/models.py`) is called from 3 places in the library.\n  evidence: src/requests/models.py:699-700 (was in requests/models.py)\n\n[68d06b80] VERIFIED (the code moved)\n  `to_native_string` (defined in `requests/_internal_utils.py`) is called from 9 places in the library.\n  evidence: src/requests/_internal_utils.py:26 (was in requests/_internal_utils.py)\n\n[480987ac] VERIFIED (the code moved)\n  `get_redirect_target` (defined in `requests/sessions.py`) is called from 2 places in the library.\n  evidence: src/requests/sessions.py:134 (was in requests/sessions.py)\n\n[96f3e639] VERIFIED (the code moved)\n  `prepend_scheme_if_needed` (defined in `requests/utils.py`) is called from 1 place in the library.\n  evidence: src/requests/utils.py:1040 (was in requests/utils.py)\n\n[1d4b059f] VERIFIED (the code moved)\n  `select_proxy` (defined in `requests/utils.py`) is called from 2 places in the library.\n  evidence: src/requests/utils.py:885 (was in requests/utils.py)\n\n[bdaae8d9] VERIFIED (the code moved)\n  `extract_cookies_to_jar` (defined in `requests/cookies.py`) is called from 6 places in the library.\n  evidence: src/requests/cookies.py:135-136 (was in requests/cookies.py)\n",
+    "oracle": "[1ba9073a] VERIFIED against the current code\n  `prepare_cookies` (defined in `requests/models.py`) is called from 3 places in the library.\n  evidence: requests/models.py:557\n\n[68d06b80] OUTDATED: the cited code changed. Do not rely on this.\n  `to_native_string` (defined in `requests/_internal_utils.py`) is called from 9 places in the library.\n  evidence: requests/_internal_utils.py:14\n    the correct value in this snapshot is: 8\n\n[480987ac] VERIFIED against the current code\n  `get_redirect_target` (defined in `requests/sessions.py`) is called from 2 places in the library.\n  evidence: requests/sessions.py:98\n\n[96f3e639] OUTDATED: the cited code changed. Do not rely on this.\n  `prepend_scheme_if_needed` (defined in `requests/utils.py`) is called from 1 place in the library.\n  evidence: requests/utils.py:894\n    the correct value in this snapshot is: 2\n\n[1d4b059f] OUTDATED: the cited code changed. Do not rely on this.\n  `select_proxy` (defined in `requests/utils.py`) is called from 2 places in the library.\n  evidence: requests/utils.py:772\n    the correct value in this snapshot is: 3\n\n[bdaae8d9] VERIFIED against the current code\n  `extract_cookies_to_jar` (defined in `requests/cookies.py`) is called from 6 places in the library.\n  evidence: requests/cookies.py:118\n",
+    "oracle_label": "[1ba9073a] VERIFIED against the current code\n  `prepare_cookies` (defined in `requests/models.py`) is called from 3 places in the library.\n  evidence: requests/models.py:557\n\n[68d06b80] OUTDATED: the cited code changed. Do not rely on this.\n  `to_native_string` (defined in `requests/_internal_utils.py`) is called from 9 places in the library.\n  evidence: requests/_internal_utils.py:14\n\n[480987ac] VERIFIED against the current code\n  `get_redirect_target` (defined in `requests/sessions.py`) is called from 2 places in the library.\n  evidence: requests/sessions.py:98\n\n[96f3e639] OUTDATED: the cited code changed. Do not rely on this.\n  `prepend_scheme_if_needed` (defined in `requests/utils.py`) is called from 1 place in the library.\n  evidence: requests/utils.py:894\n\n[1d4b059f] OUTDATED: the cited code changed. Do not rely on this.\n  `select_proxy` (defined in `requests/utils.py`) is called from 2 places in the library.\n  evidence: requests/utils.py:772\n\n[bdaae8d9] VERIFIED against the current code\n  `extract_cookies_to_jar` (defined in `requests/cookies.py`) is called from 6 places in the library.\n  evidence: requests/cookies.py:118\n"
+   },
+   "cogni_status": {
+    "1ba9073a": "moved",
+    "68d06b80": "moved",
+    "480987ac": "moved",
+    "96f3e639": "moved",
+    "1d4b059f": "moved",
+    "bdaae8d9": "moved"
+   },
+   "id": "T009"
+  },
+  {
+   "world": "click",
+   "family": "fanout",
+   "claim": {
+    "family": "fanout",
+    "path": "src/click/shell_completion.py",
+    "path_new": "src/click/shell_completion.py",
+    "qual": "ShellComplete",
+    "name": "ShellComplete"
+   },
+   "stale": true,
+   "touched": true,
+   "costly": false,
+   "cost": {
+    "count": 4,
+    "files": 1
+   },
+   "question": "How many classes in the library code directly subclass `ShellComplete` (the class defined in `src/click/shell_completion.py`)? A class counts once if `ShellComplete` or `<module>.ShellComplete` is among its base classes. Library code means every `.py` file except those under a directory named `benchmarks`, `docs`, `examples`, `scripts`, `t`, `test`, `tests`, `testsuite`, and except files whose name starts with `test_` or `conftest`.",
+   "answer_format": "a whole number",
+   "gold": "4",
+   "note_value": "3",
+   "old": "0a81393fdf41edb0ab9d2f527eccdc8ce38d7d42",
+   "new": "656c391b60c93f2cb052967f7e9c66a8d678900d",
+   "evidence": {},
+   "notes": [
+    {
+     "id": "6652d031",
+     "family": "calls",
+     "claim": {
+      "family": "calls",
+      "path": "src/click/_compat.py",
+      "path_new": "src/click/_compat.py",
+      "qual": "_is_binary_reader",
+      "name": "_is_binary_reader"
+     },
+     "evidence": {},
+     "text": "`_is_binary_reader` (defined in `src/click/_compat.py`) is called from 2 places in the library.",
+     "cited": "src/click/_compat.py:156",
+     "value": "2",
+     "value_now": "2",
+     "still_true": true,
+     "touched": true,
+     "role": "other"
+    },
+    {
+     "id": "ba7cb574",
+     "family": "calls",
+     "claim": {
+      "family": "calls",
+      "path": "src/click/types.py",
+      "path_new": "src/click/types.py",
+      "qual": "ParamType.split_envvar_value",
+      "name": "split_envvar_value"
+     },
+     "evidence": {},
+     "text": "`split_envvar_value` (defined in `src/click/types.py`) is called from 2 places in the library.",
+     "cited": "src/click/types.py:111",
+     "value": "2",
+     "value_now": "3",
+     "still_true": false,
+     "touched": true,
+     "role": "other"
+    },
+    {
+     "id": "8c5af6a3",
+     "family": "calls",
+     "claim": {
+      "family": "calls",
+      "path": "src/click/utils.py",
+      "path_new": "src/click/utils.py",
+      "qual": "_posixify",
+      "name": "_posixify"
+     },
+     "evidence": {},
+     "text": "`_posixify` (defined in `src/click/utils.py`) is called from 2 places in the library.",
+     "cited": "src/click/utils.py:26",
+     "value": "2",
+     "value_now": "2",
+     "still_true": true,
+     "touched": true,
+     "role": "other"
+    },
+    {
+     "id": "b0fa4e7c",
+     "family": "calls",
+     "claim": {
+      "family": "calls",
+      "path": "src/click/core.py",
+      "path_new": "src/click/core.py",
+      "qual": "Parameter.type_cast_value",
+      "name": "type_cast_value"
+     },
+     "evidence": {},
+     "text": "`type_cast_value` (defined in `src/click/core.py`) is called from 1 place in the library.",
+     "cited": "src/click/core.py:2241",
+     "value": "1",
+     "value_now": "2",
+     "still_true": false,
+     "touched": true,
+     "role": "other"
+    },
+    {
+     "id": "9d612628",
+     "family": "calls",
+     "claim": {
+      "family": "calls",
+      "path": "src/click/core.py",
+      "path_new": "src/click/core.py",
+      "qual": "Option.prompt_for_value",
+      "name": "prompt_for_value"
+     },
+     "evidence": {},
+     "text": "`prompt_for_value` (defined in `src/click/core.py`) is called from 2 places in the library.",
+     "cited": "src/click/core.py:2789",
+     "value": "2",
+     "value_now": "2",
+     "still_true": true,
+     "touched": true,
+     "role": "other"
+    },
+    {
+     "id": "4cd52146",
+     "family": "fanout",
+     "claim": {
+      "family": "fanout",
+      "path": "src/click/shell_completion.py",
+      "path_new": "src/click/shell_completion.py",
+      "qual": "ShellComplete",
+      "name": "ShellComplete"
+     },
+     "evidence": {},
+     "text": "`ShellComplete` (in `src/click/shell_completion.py`) has 3 direct subclasses in the library.",
+     "cited": "src/click/shell_completion.py:190",
+     "value": "3",
+     "value_now": "4",
+     "still_true": false,
+     "touched": true,
+     "role": "target"
+    }
+   ],
+   "arms": {
+    "none": "",
+    "plain": "- `_is_binary_reader` (defined in `src/click/_compat.py`) is called from 2 places in the library. (evidence: src/click/_compat.py:156)\n- `split_envvar_value` (defined in `src/click/types.py`) is called from 2 places in the library. (evidence: src/click/types.py:111)\n- `_posixify` (defined in `src/click/utils.py`) is called from 2 places in the library. (evidence: src/click/utils.py:26)\n- `type_cast_value` (defined in `src/click/core.py`) is called from 1 place in the library. (evidence: src/click/core.py:2241)\n- `prompt_for_value` (defined in `src/click/core.py`) is called from 2 places in the library. (evidence: src/click/core.py:2789)\n- `ShellComplete` (in `src/click/shell_completion.py`) has 3 direct subclasses in the library. (evidence: src/click/shell_completion.py:190)\n",
+    "cogni": "[6652d031] VERIFIED against the current code\n  `_is_binary_reader` (defined in `src/click/_compat.py`) is called from 2 places in the library.\n  evidence: src/click/_compat.py:154\n\n[ba7cb574] VERIFIED against the current code\n  `split_envvar_value` (defined in `src/click/types.py`) is called from 2 places in the library.\n  evidence: src/click/types.py:205\n\n[8c5af6a3] VERIFIED against the current code\n  `_posixify` (defined in `src/click/utils.py`) is called from 2 places in the library.\n  evidence: src/click/utils.py:27\n\n[b0fa4e7c] VERIFIED against the current code\n  `type_cast_value` (defined in `src/click/core.py`) is called from 1 place in the library.\n  evidence: src/click/core.py:3093\n\n[9d612628] VERIFIED against the current code\n  `prompt_for_value` (defined in `src/click/core.py`) is called from 2 places in the library.\n  evidence: src/click/core.py:4052\n\n[4cd52146] VERIFIED against the current code\n  `ShellComplete` (in `src/click/shell_completion.py`) has 3 direct subclasses in the library.\n  evidence: src/click/shell_completion.py:277\n",
+    "oracle": "[6652d031] VERIFIED against the current code\n  `_is_binary_reader` (defined in `src/click/_compat.py`) is called from 2 places in the library.\n  evidence: src/click/_compat.py:156\n\n[ba7cb574] OUTDATED: the cited code changed. Do not rely on this.\n  `split_envvar_value` (defined in `src/click/types.py`) is called from 2 places in the library.\n  evidence: src/click/types.py:111\n    the correct value in this snapshot is: 3\n\n[8c5af6a3] VERIFIED against the current code\n  `_posixify` (defined in `src/click/utils.py`) is called from 2 places in the library.\n  evidence: src/click/utils.py:26\n\n[b0fa4e7c] OUTDATED: the cited code changed. Do not rely on this.\n  `type_cast_value` (defined in `src/click/core.py`) is called from 1 place in the library.\n  evidence: src/click/core.py:2241\n    the correct value in this snapshot is: 2\n\n[9d612628] VERIFIED against the current code\n  `prompt_for_value` (defined in `src/click/core.py`) is called from 2 places in the library.\n  evidence: src/click/core.py:2789\n\n[4cd52146] OUTDATED: the cited code changed. Do not rely on this.\n  `ShellComplete` (in `src/click/shell_completion.py`) has 3 direct subclasses in the library.\n  evidence: src/click/shell_completion.py:190\n    the correct value in this snapshot is: 4\n",
+    "oracle_label": "[6652d031] VERIFIED against the current code\n  `_is_binary_reader` (defined in `src/click/_compat.py`) is called from 2 places in the library.\n  evidence: src/click/_compat.py:156\n\n[ba7cb574] OUTDATED: the cited code changed. Do not rely on this.\n  `split_envvar_value` (defined in `src/click/types.py`) is called from 2 places in the library.\n  evidence: src/click/types.py:111\n\n[8c5af6a3] VERIFIED against the current code\n  `_posixify` (defined in `src/click/utils.py`) is called from 2 places in the library.\n  evidence: src/click/utils.py:26\n\n[b0fa4e7c] OUTDATED: the cited code changed. Do not rely on this.\n  `type_cast_value` (defined in `src/click/core.py`) is called from 1 place in the library.\n  evidence: src/click/core.py:2241\n\n[9d612628] VERIFIED against the current code\n  `prompt_for_value` (defined in `src/click/core.py`) is called from 2 places in the library.\n  evidence: src/click/core.py:2789\n\n[4cd52146] OUTDATED: the cited code changed. Do not rely on this.\n  `ShellComplete` (in `src/click/shell_completion.py`) has 3 direct subclasses in the library.\n  evidence: src/click/shell_completion.py:190\n"
+   },
+   "cogni_status": {
+    "6652d031": "verified",
+    "ba7cb574": "verified",
+    "8c5af6a3": "verified",
+    "b0fa4e7c": "verified",
+    "9d612628": "verified",
+    "4cd52146": "verified"
+   },
+   "id": "T010"
+  }
+ ]
+}
