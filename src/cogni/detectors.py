@@ -49,6 +49,7 @@ VERIFIED, MOVED, CHANGED, MISSING = "verified", "moved", "changed", "missing"
 UNPARSED = "unparsed"
 LINE_NUMBERS = "; or cite line numbers instead, which are checked as plain text"
 TRUSTED = (VERIFIED, MOVED)
+PYTHON_OR_TS = (*PYTHON, *TYPESCRIPT)
 
 
 @dataclass
@@ -331,6 +332,12 @@ def _check_facts(anchor: Anchor, tree: Tree, follow_moves: bool) -> Verdict:
     if not anchor.facts:  # not Python, or only comments/docstrings were cited
         if source is None:
             return Verdict(MISSING, anchor.path)
+        if anchor.tkind and not anchor.path.endswith(PYTHON_OR_TS):
+            from . import textfacts  # key paths for YAML/JSON/TOML/INI, else text with context
+
+            found = textfacts.check(anchor, source)
+            status = VERIFIED if found.ok else CHANGED
+            return Verdict(status, anchor.path, found.lines, found.lost, found.cautions)
         span = find_lines(source, anchor.text)
         if span is None:
             return Verdict(CHANGED, anchor.path)

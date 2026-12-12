@@ -225,8 +225,10 @@ says VERIFIED when:
 - a parameter becomes keyword-only or positional-only and only that parameter was cited;
   a lowercase module variable that is read changes (Python follows only UPPER_CASE
   constants; TypeScript follows any)
-- the file is neither Python nor TypeScript: those are matched as text with whitespace
-  ignored, so moving a YAML line under another key still verifies
+- the file is neither Python nor TypeScript. YAML, JSON, TOML and INI files are checked by
+  key path and value, so a value moved under another key is caught, but everything else is
+  checked as text (next section), which cannot see a changed condition, a renamed variable
+  or a function that moved. `.js`, `.jsx`, `.mjs` and `.cjs` files are text only
 
 Cogni refuses to store text that looks like a secret, but it recognises known token
 shapes and names such as `SECRET_KEY = "..."`, not every secret. Do not cite files that
@@ -278,8 +280,52 @@ argument check; that sample is not committed.
 It can say OUTDATED for something still true after a rename, an unrelated edit to
 a cited object or import list, or a refactor that keeps the behaviour.
 
-Python and TypeScript (`.ts`, `.tsx`, `.mts`, `.cts`) files are parsed; other files are
-checked by searching for the cited text.
+Python and TypeScript (`.ts`, `.tsx`, `.mts`, `.cts`) files are parsed. Other files are
+checked in one of two weaker ways, and the output says "checked as text only" for the
+weakest. None of this changes how Python and TypeScript are checked.
+
+**YAML, JSON, TOML and INI** (`.yml`, `.yaml`, `.json`, `.toml`, `.ini`, `.cfg`,
+`.properties`, `.editorconfig`, `.gitconfig`) are read by small scanners with no new
+dependency. Each cited line is remembered as a key path and a value, such as
+`prod.debug = false` or `servers[1].port = 443`. Comments, blank lines, indentation
+width, quoting style and key order do not matter. A different value, a key that moved
+under another parent, or a key that was removed is OUTDATED, and the message says what
+the key is now. Known weaknesses:
+
+- The YAML reader handles plain block YAML (mappings, lists, block scalars, one-line
+  flow lists and maps). It gives up on anchors and aliases, merge keys, tags, several
+  documents, multi-line plain or quoted scalars, flow collections over several lines,
+  tab indentation and files over 60,000 lines. A file it gives up on is checked as
+  text, like any other. JSON that is not strictly valid (comments, trailing commas, as
+  in `tsconfig.json`) is checked as text for the same reason.
+- A list item is found by position. If the list grew or shrank and the same value is
+  still at exactly one other position, the answer is VERIFIED WITH A CAUTION ("list
+  position changed"), which can be wrong for a list of similar items.
+- A key that appears twice is judged by the last value, which is what most loaders
+  keep, and gets a caution. TOML defines no such thing and rejects the file on Python
+  3.11 and later (where it is then checked as text); on 3.10 Cogni has no TOML reader
+  to ask.
+- Interpolation, `extends`, includes, defaults and environment overrides are not
+  followed. A value read from another file is not watched.
+- The check follows the key within the same file only. A config file that was moved or
+  renamed is reported as gone, as for any non-code file.
+
+**Everything else** (`.js`, `.jsx`, shell, Dockerfile, Markdown, CSV, ...) is matched as
+text. The cited block must appear again with the same leading indentation (other
+whitespace is ignored, as are blank lines) and with the same non-blank line before it.
+If the block appears only after a different line, the answer is VERIFIED WITH A CAUTION:
+"found elsewhere in the file, context differs". It is a caution and not OUTDATED because
+code that was merely moved or had a comment added above it looks the same. What it cannot
+tell: an identical line elsewhere in the file still verifies (with the caution), a
+changed condition or a renamed variable around the cited lines is invisible, and
+re-indenting a block (for example wrapping it in a new `if`) is reported as OUTDATED.
+`cogni add` prints a note for JavaScript, and every check of a text-only citation shows
+"(checked as text only)".
+
+Memories written before this change keep the old, looser rule (the cited text anywhere in
+the file, whitespace ignored). They are not rewritten; `cogni confirm` or `cogni update`
+records the stronger form. The line before the cited block is stored as a hash, so it is
+never copied into `.cogni/`.
 
 **A Python file that the running Python cannot parse** is reported as UNCHECKED, never
 OUTDATED. Two things cause it and Cogni cannot tell them apart for certain: an edit

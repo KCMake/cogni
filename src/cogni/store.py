@@ -23,6 +23,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 
+from . import textfacts
 from .detectors import CHANGED, MISSING, MOVED, UNPARSED, VERIFIED, Verdict, check, find_lines
 from .evidence import PYTHON, TYPESCRIPT, Anchor, cannot_parse, capture, param_name, parse_file
 from .worktree import WorkTree, find_secret
@@ -139,6 +140,8 @@ def parse_citation(tree: WorkTree, citation: str, warnings: list[str] | None = N
     if any(len(line) > MAX_LINE for line in anchor.text.split("\n")):
         raise CogniError(f"{citation} has a line over {MAX_LINE} characters; cite other lines")
     _refuse_secrets(anchor, citation)
+    if warnings is not None and (note := _text_note(anchor, citation)):
+        warnings.append(note)
     unreadable = path.endswith(PYTHON + TYPESCRIPT) and parse_file(path, source) is None
     if warnings is not None and unreadable:
         warnings.append(
@@ -149,9 +152,22 @@ def parse_citation(tree: WorkTree, citation: str, warnings: list[str] | None = N
     return anchor
 
 
+def _text_note(anchor: Anchor, citation: str) -> str:
+    """For JavaScript, which is only searched as text, say what that cannot see."""
+    if not anchor.path.lower().endswith(textfacts.JAVASCRIPT):
+        return ""
+    return (
+        f"Note: {anchor.path} is JavaScript, which Cogni does not parse: {citation} is "
+        "checked as text only. The cited lines and the line before them are compared, so "
+        "a changed condition around them, a renamed variable they use, or a moved "
+        "function will not be noticed."
+    )
+
+
 def _refuse_secrets(anchor: Anchor, citation: str) -> None:
     """Cited lines and referenced constants are written to disk and often committed."""
-    kind = find_secret("\n".join([anchor.text, *anchor.readable.values()]))
+    stored = [*anchor.readable.values(), *(f"{k} {v}" for k, v in anchor.tfacts)]
+    kind = find_secret("\n".join([anchor.text, *stored]))
     if kind:
         raise CogniError(f"{citation} would copy what looks like {kind} into .cogni/")
 
@@ -571,7 +587,10 @@ class Store:
             # Prefer the exact cited text: with repeated statements, the span of
             # the matching facts can be wider than what was originally cited. But
             # an identical line elsewhere in the file is not the cited line.
-            for lines in (find_lines(source, old.text, old.start), verdict.lines):
+            # (A file read as text or by key path was found at verdict.lines; searching
+            # for the bare text would accept the same line under another key.)
+            exact = (find_lines(source, old.text, old.start), verdict.lines)
+            for lines in (verdict.lines,) if old.tkind else exact:
                 if lines is None:
                     continue
                 anchor = capture(verdict.path, source, *lines, tree=tree, only=_only(old))
