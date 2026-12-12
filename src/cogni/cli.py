@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -17,9 +18,20 @@ def parser() -> argparse.ArgumentParser:
         prog="cogni", description="Code memory for AI agents that knows when it is out of date."
     )
     top.add_argument("--version", action="version", version=__version__)
+    where = argparse.ArgumentParser(add_help=False)
+    where.add_argument(
+        "--root",
+        metavar="DIR",
+        # SUPPRESS: a subcommand that is not given --root must not erase the top-level one.
+        default=argparse.SUPPRESS,
+        help="use DIR as the project, even if it has no .git or other project files; "
+        "without this Cogni looks upwards for .cogni or .git, and refuses to create .cogni "
+        "in your home folder or a folder that does not look like a project",
+    )
+    top.add_argument("--root", metavar="DIR", default=None, help=argparse.SUPPRESS)
     commands = top.add_subparsers(dest="command", required=True)
 
-    add = commands.add_parser("add", help="save a fact")
+    add = commands.add_parser("add", parents=[where], help="save a fact")
     add.add_argument("text")
     add.add_argument(
         "-c",
@@ -29,23 +41,25 @@ def parser() -> argparse.ArgumentParser:
         help="file.py:10-12, file.ts::name or file.py::func(param); repeatable",
     )
 
-    recall = commands.add_parser("recall", help="search memories and check them")
+    recall = commands.add_parser("recall", parents=[where], help="search memories and check them")
     recall.add_argument("query", nargs="*")
     recall.add_argument("-n", "--limit", type=int, default=5)
 
-    check = commands.add_parser("check", help="verify every memory; exit 1 if any is outdated")
+    check = commands.add_parser(
+        "check", parents=[where], help="verify every memory; exit 1 if any is outdated"
+    )
     check.add_argument("--json", action="store_true")
 
     for name, help_text in (("confirm", "mark a memory as still true"), ("update", "reword it")):
-        command = commands.add_parser(name, help=help_text)
+        command = commands.add_parser(name, parents=[where], help=help_text)
         command.add_argument("id")
         if name == "update":
             command.add_argument("text")
         command.add_argument("-c", "--cite", action="append")
 
-    commands.add_parser("forget", help="delete a memory").add_argument("id")
+    commands.add_parser("forget", parents=[where], help="delete a memory").add_argument("id")
     commands.add_parser("demo", help="see it work in a throwaway folder")
-    commands.add_parser("mcp", help="run the MCP server for coding agents")
+    commands.add_parser("mcp", parents=[where], help="run the MCP server for coding agents")
     return top
 
 
@@ -94,9 +108,7 @@ def run_check(store: Store, as_json: bool) -> int:
         print(json.dumps(report, indent=2))
     else:
         tree = store.tree()
-        cautious = [
-            r for r in results if not r.outdated and any(v.cautions for v in r.verdicts)
-        ]
+        cautious = [r for r in results if not r.outdated and any(v.cautions for v in r.verdicts)]
         for item in outdated + cautious:
             print(render.checked(item, tree), end="\n\n")
         count = f"{len(results)} {'memory' if len(results) == 1 else 'memories'}"
@@ -122,10 +134,13 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "mcp":
         from .server import main as serve
 
+        if args.root:
+            os.environ["COGNI_ROOT"] = str(Path(args.root).resolve())
+
         serve()
         return 0
     try:
-        store = Store()
+        store = Store(Path(args.root) if args.root else None)
         if args.command == "add":
             print(render.saved(store.remember(args.text, from_here(store, args.cite))))
         elif args.command == "recall":

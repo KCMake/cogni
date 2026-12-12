@@ -180,16 +180,17 @@ class WorkTree:
             ).stdout.decode("utf-8", "replace")
             return sorted(p for p in out.split("\0") if p and not SKIP_DIRS & set(p.split("/")))
         except (OSError, subprocess.SubprocessError):
-            found = []
-            seen = 0
+            found: list[str] = []
+            seen = 0  # files and folders looked at: a deep or a wide tree both stop here
             for folder, dirs, files in os.walk(self.root):
-                dirs[:] = [d for d in dirs if d not in SKIP_DIRS]
-                seen += len(files)
+                dirs[:] = sorted(d for d in dirs if d not in SKIP_DIRS)
+                files = sorted(files)[: max(0, MAX_FILES - seen)]
+                seen += len(files) + len(dirs)
                 found += [
                     Path(folder, f).relative_to(self.root).as_posix()
                     for f in files
                     if f.endswith(suffixes)
                 ]
-                if seen > MAX_FILES:
+                if seen >= MAX_FILES:
                     break
             return sorted(found)

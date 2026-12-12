@@ -8,6 +8,7 @@ ordinary code review.
 from __future__ import annotations
 
 import contextlib
+import errno
 import json
 import math
 import os
@@ -15,7 +16,9 @@ import re
 import secrets
 import stat
 import tempfile
+import time
 from collections import Counter
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
@@ -31,6 +34,33 @@ MAX_CITATION = 80  # lines; beyond this almost any edit would mark it outdated
 MEMORY_ID = re.compile(r"[0-9a-f]{4,32}")
 MAX_FILE = 500_000  # bytes; far more than a memory needs
 MAX_LINE = 2000  # characters in one cited line
+MAX_LINE_NUMBER = 10_000_000  # a stored citation beyond this cannot be real
+LOCK_WAIT = 30.0  # seconds to wait for another Cogni process before giving up
+LOCK_POLL = 0.05
+# What a lock that someone else holds looks like: POSIX says EAGAIN or EACCES, Windows
+# says EACCES, or EDEADLK after msvcrt has retried for about ten seconds.
+LOCK_BUSY = {errno.EAGAIN, errno.EACCES, errno.EDEADLK, getattr(errno, "EDEADLOCK", errno.EDEADLK)}
+# A folder with none of these is probably not a project, for example a home folder.
+PROJECT_MARKERS = (
+    ".git",
+    ".hg",
+    ".svn",
+    "pyproject.toml",
+    "setup.py",
+    "setup.cfg",
+    "requirements.txt",
+    "package.json",
+    "tsconfig.json",
+    "Cargo.toml",
+    "go.mod",
+    "pom.xml",
+    "build.gradle",
+    "build.gradle.kts",
+    "Gemfile",
+    "composer.json",
+    "CMakeLists.txt",
+    "Makefile",
+)
 SEVERITY = {VERIFIED: 0, MOVED: 1, CHANGED: 2, MISSING: 3}
 
 
@@ -86,9 +116,13 @@ def parse_citation(tree: WorkTree, citation: str) -> Anchor:
         raise CogniError(str(error)) from None
     source = tree.read(path)
     if source is None:
-        raise CogniError(f"cannot read {path} (missing, or larger than 1 MB)")
+        if tree.too_large(path):
+            raise CogniError(f"cannot read {path}: it is larger than 1 MB")
+        raise CogniError(f"cannot read {path}: no such file")
     if symbol:
         symbol, start, end = _locate(path, source, symbol, param)
+    elif end < start:
+        raise CogniError(f"{citation}: the range is backwards; write it as {path}:{end}-{start}")
     if end - start + 1 > MAX_CITATION:
         raise CogniError(
             f"{citation} spans {end - start + 1} lines (limit {MAX_CITATION}). "
@@ -175,15 +209,36 @@ class Memory:
         }
 
     @classmethod
-    def from_dict(cls, data: dict) -> Memory:
+    def from_dict(cls, data: object) -> Memory:
+        """Read a memory from JSON that nobody has vetted.
+
+        Anything wrong raises ValueError with a short reason, never anything else.
+        """
+        try:
+            return cls._from_dict(data)
+        except (KeyError, TypeError, AttributeError, RecursionError, OverflowError) as error:
+            raise ValueError(f"malformed memory ({type(error).__name__})") from None
+
+    @classmethod
+    def _from_dict(cls, data: object) -> Memory:
+        if not isinstance(data, dict):
+            raise ValueError("a memory must be a JSON object")
+        for name in ("id", "text"):
+            if name not in data:
+                raise ValueError(f"{name} is missing")
         text, created, updated = data["text"], data.get("created", ""), data.get("updated", "")
-        history = data.get("history", [])
+        history, anchors = data.get("history", []), data.get("anchors", [])
         if not all(isinstance(v, str) for v in (data["id"], text, created, updated)):
             raise ValueError("a field that should be text is not")
-        if not isinstance(history, list):
-            raise ValueError("history is not a list")
-        anchors = [Anchor.from_dict(a) for a in data.get("anchors", [])]
-        return cls(data["id"], text, anchors, created, updated, history)
+        if not isinstance(history, list) or not all(isinstance(h, dict) for h in history):
+            raise ValueError("history is not a list of objects")
+        if not isinstance(anchors, list) or not all(isinstance(a, dict) for a in anchors):
+            raise ValueError("anchors is not a list of objects")
+        parsed = [Anchor.from_dict(a) for a in anchors]
+        for anchor in parsed:
+            if not 1 <= anchor.start <= anchor.end <= MAX_LINE_NUMBER:
+                raise ValueError("an anchor has impossible line numbers")
+        return cls(data["id"], text, parsed, created, updated, history)
 
 
 @dataclass
@@ -235,8 +290,58 @@ def rank(query: str, documents: list[str]) -> list[float]:
     return scores
 
 
+def _try_lock(handle) -> None:
+    """Take the lock without waiting; raises OSError if someone else holds it."""
+    try:
+        import fcntl
+    except ImportError:  # Windows
+        import msvcrt
+
+        handle.seek(0)
+        msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)  # type: ignore[attr-defined]
+    else:
+        fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+
+
+def _unlock(handle) -> None:
+    """POSIX drops the lock when the file closes; Windows is told to, to be safe."""
+    try:
+        import msvcrt
+    except ImportError:
+        return
+    with contextlib.suppress(OSError):
+        handle.seek(0)
+        msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)  # type: ignore[attr-defined]
+
+
+def _acquire(
+    attempt: Callable[[], None],
+    wait: float,
+    poll: float = LOCK_POLL,
+    sleep: Callable[[float], None] = time.sleep,
+    clock: Callable[[], float] = time.monotonic,
+) -> None:
+    """Try `attempt` until it works. Another process holding the lock is waited for,
+    for up to `wait` seconds; anything else going wrong is reported at once."""
+    deadline = clock() + wait
+    while True:
+        try:
+            return attempt()
+        except OSError as error:
+            if error.errno not in LOCK_BUSY:
+                raise CogniError(f"cannot lock .cogni/: {error.strerror or error}") from None
+            if clock() >= deadline:
+                raise CogniError(
+                    "another Cogni process holds the lock on .cogni/; try again in a moment"
+                ) from None
+            sleep(poll)
+
+
 class Store:
     def __init__(self, root: Path | None = None):
+        # A root that someone chose is used as given; a guessed one is checked before
+        # .cogni/ is created in it.
+        self.explicit = bool(root) or bool(os.environ.get("COGNI_ROOT"))
         self.root = Path(root).resolve() if root else find_root()
         self.folder = self.root / ".cogni" / "memories"
 
@@ -262,7 +367,7 @@ class Store:
                 memory = Memory.from_dict(json.loads(path.read_text(encoding="utf-8")))
                 if memory.id != path.stem or not MEMORY_ID.fullmatch(memory.id):
                     raise ValueError("id does not match the file name")
-            except (OSError, ValueError, KeyError, TypeError, AttributeError, RecursionError):
+            except (OSError, ValueError, RecursionError):  # from_dict raises only ValueError
                 damaged.append(path.name)  # one bad file must not take down the rest
                 continue
             memories.append(memory)
@@ -315,8 +420,24 @@ class Store:
         if not self.folder.resolve().is_relative_to(self.root):
             raise CogniError(f"{self.folder} points outside {self.root}; remove that link")
 
+    def _unsuitable(self) -> str | None:
+        """Why Cogni should not start a store in a guessed root, if it should not."""
+        if self.root == Path.home().resolve():
+            return "your home folder"
+        if self.root == Path(self.root.anchor):
+            return "the top of the filesystem"
+        if not any((self.root / marker).exists() for marker in PROJECT_MARKERS):
+            return "a folder with no .git, pyproject.toml, package.json or similar"
+        return None
+
     def _prepare(self) -> None:
         self._inside_root()
+        if not self.folder.exists() and not self.explicit and (why := self._unsuitable()):
+            raise CogniError(
+                f"{self.root} is {why}, so Cogni will not create .cogni/ there. Run it inside "
+                "your project, or use this folder anyway with `cogni --root . ...` "
+                "(or set COGNI_ROOT)."
+            )
         self.folder.mkdir(parents=True, exist_ok=True)
         ignore = self.folder.parent / ".gitignore"
         if not ignore.exists():
@@ -324,19 +445,17 @@ class Store:
 
     @contextlib.contextmanager
     def _locked(self):
-        """One writer at a time for changes to existing memories."""
+        """One writer at a time, for every change to the memories.
+
+        Not reentrant: nothing inside the block may take the lock again.
+        """
         self._prepare()
         with open(self.folder.parent / "lock", "a+b") as handle:
+            _acquire(lambda: _try_lock(handle), LOCK_WAIT)
             try:
-                import fcntl
-
-                fcntl.flock(handle, fcntl.LOCK_EX)  # released when the file closes
-            except ImportError:  # Windows
-                import msvcrt
-
-                handle.seek(0)
-                msvcrt.locking(handle.fileno(), msvcrt.LK_LOCK, 1)  # type: ignore[attr-defined]
-            yield
+                yield
+            finally:
+                _unlock(handle)
 
     def _save(self, memory: Memory) -> None:
         for anchor in memory.anchors:
@@ -369,18 +488,17 @@ class Store:
         tree = self.tree()
         anchors = [parse_citation(tree, c) for c in citations or []]
         text = self._clean(text)
-        for existing in self.all():  # agents often re-learn the same thing
-            same_text = " ".join(existing.text.lower().split()) == " ".join(text.lower().split())
-            if same_text and list(map(_evidence, existing.anchors)) == list(
-                map(_evidence, anchors)
-            ):
-                return existing
-        memory_id = secrets.token_hex(4)
-        while (self.folder / f"{memory_id}.json").exists():  # never overwrite another memory
+        with self._locked():  # so two writers cannot both save the same new fact
+            for existing in self.all():  # agents often re-learn the same thing
+                same = " ".join(existing.text.lower().split()) == " ".join(text.lower().split())
+                if same and list(map(_evidence, existing.anchors)) == list(map(_evidence, anchors)):
+                    return existing
             memory_id = secrets.token_hex(4)
-        memory = Memory(memory_id, text, anchors)
-        self._save(memory)
-        return memory
+            while (self.folder / f"{memory_id}.json").exists():  # never overwrite another
+                memory_id = secrets.token_hex(4)
+            memory = Memory(memory_id, text, anchors)
+            self._save(memory)
+            return memory
 
     def update(self, memory_id: str, text: str, citations: list[str] | None = None) -> Memory:
         """Replace what a memory says, keeping the old version as history."""
