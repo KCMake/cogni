@@ -215,12 +215,14 @@ says VERIFIED when:
 - a decorator is added when only a parameter was cited
 - the cited code was deleted but an identical copy already existed elsewhere
   (reported as moved)
-- an unconditional `return` or `raise` is added above the cited statement, or the
-  statement is wrapped in a `try` that swallows every error (only `raise` is tracked)
+- an unconditional `return`, `raise`, `throw`, `break` or `continue` is added above the
+  cited statement, or the statement is wrapped in a `try` that swallows errors, or its
+  decorators or base classes are reordered, or a class option (`metaclass=`, a
+  `@dataclass(...)` argument) or TypeScript `implements` changes. These now carry a
+  caution (below) but the memory is still VERIFIED, because the cited code is as it was
 - a parameter becomes keyword-only or positional-only and only that parameter was cited;
-  base classes are reordered; a metaclass, dataclass option or TypeScript `implements`
-  changes; decorators are reordered; a lowercase module variable that is read changes
-  (Python follows only UPPER_CASE constants; TypeScript follows any)
+  a lowercase module variable that is read changes (Python follows only UPPER_CASE
+  constants; TypeScript follows any)
 - the file is neither Python nor TypeScript: those are matched as text with whitespace
   ignored, so moving a YAML line under another key still verifies
 
@@ -232,18 +234,44 @@ hold real credentials.
 `if not user.is_admin: raise` above it, the answer is
 
 ```
-[3f2a9c10] VERIFIED WITH A CAUTION: the cited code is unchanged, a check before it is not.
+[3f2a9c10] VERIFIED WITH A CAUTION: the cited code is unchanged, what surrounds it is not.
   only admins can delete a user
   evidence: users.py:2
     no longer before it: if not user.is_admin
 ```
 
 It covers an early `if` that returns, raises, breaks or continues, and a Python
-`assert`, in the same function. It appeared on about 0.5% of verified Python
-memories and 0.3% of TypeScript ones in the unseen test (0.5 to 2% of those citing a
-statement), and never changes which memories are flagged. Reading a sample from the
-development projects, the changes looked real, such as a new argument check; that
-sample is not committed.
+`assert`, in the same function. Later versions added five more kinds, each with a
+one-line reason:
+
+- an unconditional `return`, `raise`, `throw`, `break` or `continue` now comes before the
+  cited statement in the same block, so it may never run
+- the cited statement now sits inside a `try` whose `except Exception`, bare `except` or
+  `catch` never raises again (or a `with suppress(Exception)`), so a failure is silent.
+  Narrow handlers such as `except KeyError`, and `try/finally`, are not reported
+- the decorators of the cited function or class, or of the class around it, were reordered,
+  or the arguments of one changed (`@dataclass(frozen=True)` to `@dataclass()`)
+- the base classes of the class around the cited code were reordered
+- class options such as `metaclass=` or `frozen=True` changed, or TypeScript `implements`
+  changed
+
+These are cautions, not detection. Cogni does not work out what the change does, and
+whether they are useful to an agent has not been measured. A caution only ever appears
+on a memory that is otherwise VERIFIED, and never changes which memories are flagged
+outdated (`tests/test_cautions_more.py` checks this against verdicts recorded before
+they existed). It also cannot see: code made unreachable by `sys.exit()`, `while True`
+or an `if` whose condition is always false; a swallowing `try` that is *removed*; a decorator that is added or removed (when it was not cited); a base class that
+is added; or errors swallowed with `.catch(() => {})`.
+
+The first kind appeared on about 0.5% of verified Python memories and 0.3% of
+TypeScript ones in the unseen test (0.5 to 2% of those citing a statement). The five
+later kinds were measured on the development projects only: they raised the Python share
+of exact citations from 0.95% to 1.07% (click, requests, jinja) and changed nothing
+for TypeScript (hono, zod, trpc), so for TypeScript they are exercised by hand-written
+tests but not yet by real history. Most of the Python increase was Jinja replacing
+`with_metaclass(X)` with `metaclass=X`, which changes the syntax and not the behaviour.
+Reading a sample from the development projects, the changes looked real, such as a new
+argument check; that sample is not committed.
 
 It can say OUTDATED for something still true after a rename, an unrelated edit to
 a cited object or import list, or a refactor that keeps the behaviour.

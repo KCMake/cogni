@@ -62,6 +62,18 @@ that becomes catchable by a surrounding `try` flags it too. Checks that come
 not make a memory outdated, because the cited code itself is as it was. If one is
 removed, changed or added, Cogni answers "verified with a caution" and names it.
 
+The same answer is given for five other changes around code that is itself unchanged:
+an unconditional `return`, `raise`, `break` or `continue` added above it in the same block
+(so it may be dead code); it newly sitting inside a `try` that swallows errors (a broad
+`except`, a `catch` that never throws, `with suppress(Exception)`); reordered decorators or
+base classes; a changed decorator argument or class option such as `metaclass=`; and a
+changed TypeScript `implements`. The first two ride on the `exits` list that the early
+checks use (their keys start with `~`); the others come from a separate `layout` record
+(scope, kind, ordered items). Neither is part of the facts, so neither can make a memory
+outdated. Anchors saved before these records existed (`caution_level` 0) are not compared
+on the new ones. These are cautions, not detection, and whether they help an agent has not
+been measured.
+
 ## Where each piece lives
 
 | File | Job |

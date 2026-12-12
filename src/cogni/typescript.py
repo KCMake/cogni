@@ -231,6 +231,37 @@ def _exits(node: Node | None) -> bool:
     return node is not None and node.type in leaving
 
 
+LEAVING = {
+    "return_statement": "return",
+    "throw_statement": "throw",
+    "break_statement": "break",
+    "continue_statement": "continue",
+}
+
+
+def _swallows(handler: Node) -> bool:
+    """A `catch` that never throws again: the error stops there."""
+    body = handler.child_by_field_name("body")
+    stack = [] if body is None else [body]
+    while stack:
+        node = stack.pop()
+        if node.type == "throw_statement":
+            return False
+        stack += [c for c in node.children if c.type not in FUNCTION_NODES]
+    return True
+
+
+FUNCTION_NODES = {
+    "arrow_function",
+    "function_expression",
+    "function_declaration",
+    "generator_function",
+    "generator_function_declaration",
+    "method_definition",
+    "class_declaration",
+}
+
+
 class _Collector:
     def __init__(self) -> None:
         self.units: list[Unit] = []
@@ -242,6 +273,7 @@ class _Collector:
         self.star_imports: list[tuple[int, str]] = []
         self.imports: dict[str, tuple[int, str, str]] = {}
         self.readable: dict[str, str] = {}
+        self.layout: dict[tuple[str, str], list[tuple[str, ...]]] = {}
 
     # -- bookkeeping ---------------------------------------------------------
 
@@ -324,6 +356,13 @@ class _Collector:
 
     def leaves(self, node: Node) -> tuple[str, ...]:
         """Checks that decide whether the statements after this one run at all."""
+        word = LEAVING.get(node.type)
+        if word is not None:  # not inside an `if`: nothing after it in this block runs
+            key = f"~{word}"
+            self.readable[key] = (
+                f"an unconditional `{word}` now comes before it, so it may never run"
+            )
+            return (key,)
         if node.type != "if_statement":
             return ()
         found: tuple[str, ...] = ()
@@ -489,7 +528,16 @@ class _Collector:
             if handler is not None and not _rethrows(handler):
                 self.handlers = outer + ("caught",)
                 self.readable["caught"] = "try ... catch"
+            outer_exits = self.exits
+            if handler is not None and _swallows(handler):
+                key = "~swallowed by catch"
+                self.readable[key] = (
+                    "it now runs inside a `try ... catch` that swallows errors, "
+                    "so a failure is silent"
+                )
+                self.exits += (key,)
             self.statement(body, scope)
+            self.exits = outer_exits
             self.handlers = outer
         if handler is not None:
             self.add(scope, handler, "except catch", "catch", handler.child(0))
@@ -612,6 +660,7 @@ class _Collector:
         self.widen(scope, decorators)
         for decorator in decorators:
             self.add(scope, decorator, f"@{mark(decorator)}", _show(decorator))
+        self.decorated(scope, decorators)
         flags = sorted({c.type for c in fn.children if c.type in ("async", "static", "get", "set")})
         self.header(scope, outer, " ".join(["def", *flags]))
         single = fn.child_by_field_name("parameter")  # x => x
@@ -631,6 +680,17 @@ class _Collector:
             self.guards, self.exits = (), ()
             self.plain(scope, body, _unwrap(body) or body, "return ", f"return {_show(body)}")
             self.guards, self.exits = saved
+
+    def decorated(self, scope: str, decorators: list[Node]) -> None:
+        """The order of decorators matters, and so does what is passed to them."""
+        items = []
+        for decorator in decorators:
+            inner = _kids(decorator)[0] if _kids(decorator) else decorator
+            callee = (
+                inner.child_by_field_name("function") if inner.type == "call_expression" else inner
+            )
+            items.append(f"{_show(callee)}\t@{mark(decorator)}")
+        self.layout.setdefault((scope, "decorators"), []).append(tuple(items))
 
     def order(self, scope: str, params: list[Node]) -> None:
         """Positional parameters keep their order (see the Python collector)."""
@@ -694,11 +754,18 @@ class _Collector:
         self.widen(scope, decorators)
         for decorator in decorators:
             self.add(scope, decorator, f"@{mark(decorator)}", _show(decorator))
+        self.decorated(scope, decorators)
         self.header(scope, outer, "class")
+        implements: list[str] = []
         for child in _kids(node):
             if child.type != "class_heritage":
                 continue
             for clause in _kids(child):
+                if clause.type == "implements_clause":
+                    for item in _kids(clause):
+                        key = f"implements {mark(item, keep_types=True)}"
+                        self.readable[key] = _show(item)
+                        implements.append(f"{_show(item)}\t{key}")
                 if clause.type == "extends_clause":
                     base = clause.child_by_field_name("value")
                     self.add(
@@ -708,6 +775,7 @@ class _Collector:
                         f"extends {_show(base)}",
                         refs=_refs(base),
                     )
+        self.layout.setdefault((scope, "implements"), []).append(tuple(implements))
         body = node.child_by_field_name("body")
         if body is not None:
             self.isolated(_kids(body), scope)
@@ -846,6 +914,7 @@ def parse(source: str, tsx: bool = False) -> Parsed | None:
         imports=collector.imports,
         star_imports=collector.star_imports,
     )
+    parsed.layout = collector.layout
     parsed.readable = {u.key: u.show for u in collector.units} | collector.readable
     classes = {u.scope for u in collector.units if u.key == "class"}
     for unit in collector.units:
