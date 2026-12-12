@@ -14,38 +14,97 @@ from .store import UNCITED, CogniError, Store
 
 def parser() -> argparse.ArgumentParser:
     top = argparse.ArgumentParser(
-        prog="cogni", description="Code memory for AI agents that knows when it is out of date."
+        prog="cogni",
+        description="Code memory for AI agents that knows when it is out of date. "
+        "Each memory cites the code that proves it; every time a memory is shown, "
+        "the citation is checked against the code as it is now.",
+        epilog="Run `cogni demo` for a short tour. Memories are kept in .cogni/ at the top of "
+        "the repository (the nearest folder with .git or .cogni). "
+        "Exit codes: 0 fine, 1 `check` found outdated memories, 2 a mistake in the command.",
     )
     top.add_argument("--version", action="version", version=__version__)
-    commands = top.add_subparsers(dest="command", required=True)
+    commands = top.add_subparsers(dest="command", required=True, metavar="command")
 
-    add = commands.add_parser("add", help="save a fact")
-    add.add_argument("text")
+    add = commands.add_parser(
+        "add",
+        help="save a fact, with the code that proves it",
+        description="Save a fact about the code and print its id. Cite the narrowest code "
+        "that proves it. Without a citation the memory is stored but can never be checked.",
+    )
+    add.add_argument("text", help="the fact, as one sentence")
     add.add_argument(
         "-c",
         "--cite",
         action="append",
         default=[],
-        help="file.py:10-12, file.ts::name or file.py::func(param); repeatable",
+        help="code that proves the fact: file.py:10-12, file.py::name, file.py::func(param) "
+        "or file.ts::Class.method; repeat for more than one",
     )
 
-    recall = commands.add_parser("recall", help="search memories and check them")
-    recall.add_argument("query", nargs="*")
-    recall.add_argument("-n", "--limit", type=int, default=5)
+    recall = commands.add_parser(
+        "recall",
+        help="search memories; each is checked against the code",
+        description="Search memories by keyword and check each result against the code. "
+        "With no words, show the newest. Results are labelled VERIFIED, OUTDATED or UNCHECKED.",
+    )
+    recall.add_argument("query", nargs="*", help="keywords; quotes are not needed")
+    recall.add_argument(
+        "-n", "--limit", type=int, default=5, help="most results to show (default 5)"
+    )
 
-    check = commands.add_parser("check", help="verify every memory; exit 1 if any is outdated")
-    check.add_argument("--json", action="store_true")
+    check = commands.add_parser(
+        "check",
+        help="verify every memory; exit 1 if any is outdated",
+        description="Check every memory against the code and print the outdated ones and "
+        "any with a caution, then a one-line count. Exits 1 if any memory is outdated or "
+        "unreadable, so it can fail a CI job.",
+    )
+    check.add_argument("--json", action="store_true", help="print the full report as JSON")
 
-    for name, help_text in (("confirm", "mark a memory as still true"), ("update", "reword it")):
-        command = commands.add_parser(name, help=help_text)
-        command.add_argument("id")
+    for name, help_text, long_text in (
+        (
+            "confirm",
+            "say a memory is still true; re-record the code as it is now",
+            "Use after reading the code and finding the memory's wording is still true "
+            "although the code changed (for example after a rename). The wording is kept. "
+            "If the fact itself changed, use `update` instead. Give new citations if the "
+            "old ones no longer match.",
+        ),
+        (
+            "update",
+            "reword a memory (the old wording is kept as history)",
+            "Replace a memory's wording. Without -c the memory keeps watching the same "
+            "code, which only works while that code is unchanged; after a change, give "
+            "new citations.",
+        ),
+    ):
+        command = commands.add_parser(name, help=help_text, description=long_text)
+        command.add_argument("id", help="the memory's id, as printed by add and recall")
         if name == "update":
-            command.add_argument("text")
-        command.add_argument("-c", "--cite", action="append")
+            command.add_argument("text", help="the new wording")
+        command.add_argument(
+            "-c",
+            "--cite",
+            action="append",
+            help="new citation, in the same forms as for add; repeat for more than one",
+        )
 
-    commands.add_parser("forget", help="delete a memory").add_argument("id")
-    commands.add_parser("demo", help="see it work in a throwaway folder")
-    commands.add_parser("mcp", help="run the MCP server for coding agents")
+    forget = commands.add_parser("forget", help="delete a memory")
+    forget.add_argument("id", help="the memory's id, as printed by add and recall")
+    commands.add_parser(
+        "demo",
+        help="see it work in a throwaway folder (touches nothing of yours)",
+        description="Save two facts about a small file in a temporary folder, edit the file, "
+        "and show which memory went out of date. Nothing is written outside that folder.",
+    )
+    commands.add_parser(
+        "mcp",
+        help="run the MCP server for coding agents (started by the agent, not by you)",
+        description="Run the MCP server on standard input and output. You normally do not run "
+        "this yourself: register it with your agent, for example "
+        "`claude mcp add --scope user cogni -- cogni mcp`. It offers the tools recall, "
+        "remember, update_memory and forget.",
+    )
     return top
 
 
@@ -94,9 +153,7 @@ def run_check(store: Store, as_json: bool) -> int:
         print(json.dumps(report, indent=2))
     else:
         tree = store.tree()
-        cautious = [
-            r for r in results if not r.outdated and any(v.cautions for v in r.verdicts)
-        ]
+        cautious = [r for r in results if not r.outdated and any(v.cautions for v in r.verdicts)]
         for item in outdated + cautious:
             print(render.checked(item, tree), end="\n\n")
         count = f"{len(results)} {'memory' if len(results) == 1 else 'memories'}"
