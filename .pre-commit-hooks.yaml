@@ -1,0 +1,8 @@
+# Hook definitions for https://pre-commit.com. See docs/INTEGRATIONS.md.
+- id: cogni-check
+  name: cogni check
+  description: Fail when a Cogni memory (or a claim imported from AGENTS.md) is out of date.
+  entry: cogni check --strict
+  language: python
+  pass_filenames: false
+  always_run: true

@@ -351,8 +351,8 @@ def shown(store):
     parts = [render.checked(item, tree) for item in store.recall("port", 20)]
     parts.append(render.unreadable(store.load()[1]))
     with redirect_stdout(out):
-        run_check(store, False)
-        run_check(store, True)
+        run_check(store, "text")
+        run_check(store, "json")
     return "\n".join(parts) + out.getvalue()
 
 

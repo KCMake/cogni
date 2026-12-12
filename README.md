@@ -94,6 +94,15 @@ Use the cogni tools. Call recall before working in an unfamiliar area, and remem
 non-obvious facts with the narrowest citation that proves them.
 ```
 
+## In CI, pre-commit and AGENTS.md
+
+`cogni check --format github` puts an error on each outdated memory's file and line in a pull
+request; a composite GitHub Action (`uses: KCMake/cogni@main`) and a pre-commit hook
+(`cogni-check`) run it for you. `cogni import AGENTS.md` turns bullets such as
+`- Uploads are capped at 10 MB [cite: app/config.py::MAX_UPLOAD]` into memories, so the
+claims in an instructions file are re-verified on every check. Recipes, and what is not
+verified yet: [docs/INTEGRATIONS.md](docs/INTEGRATIONS.md).
+
 ## By hand
 
 Cogni works in any folder that has a `.git` or `.cogni` folder above it. In a folder

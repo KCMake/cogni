@@ -9,7 +9,7 @@ import re
 import sys
 from pathlib import Path
 
-from . import __version__, render
+from . import __version__, ci, render
 from .store import UNCITED, CogniError, Store
 
 
@@ -75,7 +75,20 @@ def parser() -> argparse.ArgumentParser:
         "memory file is damaged (with --strict, also if a cited file cannot be parsed), "
         "so it can fail a CI job.",
     )
-    check.add_argument("--json", action="store_true", help="print the full report as JSON")
+    check.add_argument(
+        "--format",
+        choices=("text", "json", "github"),
+        default="text",
+        help="text (default), json (the full report), or github (GitHub Actions annotations "
+        "on the outdated memories' files and lines)",
+    )
+    check.add_argument(
+        "--json",
+        action="store_const",
+        const="json",
+        dest="format",
+        help="same as --format json",
+    )
     check.add_argument(
         "--strict",
         action="store_true",
@@ -110,6 +123,23 @@ def parser() -> argparse.ArgumentParser:
             help="new citation, in the same forms as for add; repeat for more than one",
         )
 
+    claims = commands.add_parser(
+        "import",
+        parents=[where],
+        help="store the `- fact [cite: file.py:10-12]` bullets of an instructions file",
+        description="Read bullets of the form `- fact [cite: path:lines; path::name]` from a "
+        "Markdown file such as AGENTS.md and store each as a memory, so `check` can verify "
+        "them. Paths are relative to the repository. Bullets already stored (same wording) "
+        "are skipped. Exits 1 if any claim is refused (a secret, a path outside the "
+        "repository, a missing file). The code is recorded as it is now, so run this "
+        "when the claims are true, and commit .cogni/.",
+    )
+    claims.add_argument("file", help="the Markdown file, for example AGENTS.md")
+    claims.add_argument(
+        "--check",
+        action="store_true",
+        help="write nothing; exit 1 if a claim in the file is not stored yet or is refused",
+    )
     forget = commands.add_parser("forget", parents=[where], help="delete a memory")
     forget.add_argument("id", help="the memory's id, as printed by add and recall")
     commands.add_parser(
@@ -146,15 +176,15 @@ def from_here(store: Store, citations: list[str] | None) -> list[str] | None:
     return result
 
 
-def run_check(store: Store, as_json: bool, strict: bool = False) -> int:
+def run_check(store: Store, output: str = "text", strict: bool = False) -> int:
     results = store.verify_all()
     outdated = [r for r in results if r.outdated]
     unchecked = sum(r.status == UNCITED for r in results)
     unparsed = [r for r in results if r.unparsed]
     damaged = store.load()[1]
-    if damaged:  # a silent skip would let CI pass with memories missing
+    if damaged and output != "github":  # a silent skip would let CI pass with memories missing
         print(render.unreadable(damaged), file=sys.stderr)
-    if as_json:
+    if output == "json":
         report = [
             {
                 "id": r.memory.id,
@@ -176,13 +206,16 @@ def run_check(store: Store, as_json: bool, strict: bool = False) -> int:
         ]
         print(json.dumps(report, indent=2))
     else:
+        if output == "github":
+            for line in ci.github(results, store.root, damaged, strict):
+                print(line)
         tree = store.tree()
         cautious = [
             r
             for r in results
             if not r.outdated and not r.unparsed and any(v.cautions for v in r.verdicts)
         ]
-        for item in outdated + unparsed + cautious:
+        for item in [] if output == "github" else outdated + unparsed + cautious:
             print(render.checked(item, tree), end="\n\n")
         count = f"{len(results)} {'memory' if len(results) == 1 else 'memories'}"
         verified = len(results) - len(outdated) - unchecked - len(unparsed)
@@ -225,7 +258,11 @@ def main(argv: list[str] | None = None) -> int:
             if damaged:
                 print(render.unreadable(damaged), file=sys.stderr)
         elif args.command == "check":
-            return run_check(store, args.json, args.strict)
+            return run_check(store, args.format, args.strict)
+        elif args.command == "import":
+            from .claims import run_import
+
+            return run_import(store, Path(args.file), args.check)
         elif args.command == "confirm":
             print(render.saved(store.confirm(args.id, from_here(store, args.cite))))
         elif args.command == "update":

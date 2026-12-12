@@ -14,6 +14,14 @@ method; they are not package versions.
 
 ### Added
 
+- **CI and verifier integrations.** `cogni check --format text|json|github` (`--json` still
+  works); `github` prints workflow annotations on the cited file and line, with the text
+  escaped so a memory cannot inject another annotation. A pre-commit hook
+  (`.pre-commit-hooks.yaml`), a composite GitHub Action (`action.yml`) and
+  `cogni import FILE.md [--check]`, which stores `- fact [cite: path:lines]` bullets of an
+  AGENTS.md or CLAUDE.md as memories (idempotent; secrets and paths outside the repository
+  are refused). See docs/INTEGRATIONS.md. The action and hook have not been run on GitHub
+  or by pre-commit's own CI yet.
 - **Memories with proof.** `cogni add` stores a note together with the code lines that
   prove it. `recall`, `check`, `confirm`, `update` and `forget` complete the command line.
   `cogni check` exits with code 1 when a memory is outdated, so it can run in CI.

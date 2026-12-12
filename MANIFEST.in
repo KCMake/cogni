@@ -1,5 +1,6 @@
 # What goes into the source distribution. Everything stays in git; this only keeps the
-# sdist small and free of benchmark output. The tests need bench/*.py, docs/playground.html.
+# sdist small and free of benchmark output. The tests need bench/*.py, docs/playground.html, action.yml and .pre-commit-hooks.yaml.
+include action.yml .pre-commit-hooks.yaml
 include LICENSE README.md CHANGELOG.md CONTRIBUTING.md SECURITY.md CODE_OF_CONDUCT.md
 graft docs
 graft playground
