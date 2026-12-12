@@ -20,8 +20,8 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 
-from .detectors import CHANGED, MISSING, MOVED, VERIFIED, Verdict, check, find_lines
-from .evidence import Anchor, capture, param_name, parse_file
+from .detectors import CHANGED, MISSING, MOVED, UNPARSED, VERIFIED, Verdict, check, find_lines
+from .evidence import PYTHON, TYPESCRIPT, Anchor, cannot_parse, capture, param_name, parse_file
 from .worktree import WorkTree, find_secret
 
 UNCITED = "uncited"
@@ -31,7 +31,7 @@ MAX_CITATION = 80  # lines; beyond this almost any edit would mark it outdated
 MEMORY_ID = re.compile(r"[0-9a-f]{4,32}")
 MAX_FILE = 500_000  # bytes; far more than a memory needs
 MAX_LINE = 2000  # characters in one cited line
-SEVERITY = {VERIFIED: 0, MOVED: 1, CHANGED: 2, MISSING: 3}
+SEVERITY = {VERIFIED: 0, MOVED: 1, UNPARSED: 2, CHANGED: 3, MISSING: 4}
 
 
 class CogniError(Exception):
@@ -58,10 +58,13 @@ def find_root(start: Path | None = None) -> Path:
     return here
 
 
-def parse_citation(tree: WorkTree, citation: str) -> Anchor:
+def parse_citation(tree: WorkTree, citation: str, warnings: list[str] | None = None) -> Anchor:
     """Turn `file:10`, `file:10-14`, `file::Name` or `file::func(param)` into an anchor.
 
     GitHub's `file#L10-L14` and pytest's `file::Class::method` are accepted too.
+    If this Python cannot parse the file, line numbers still work, but the citation can
+    only be checked as plain text: that is added to `warnings`. A name cannot be found
+    without parsing, so that is refused.
     """
     text = citation.strip()
     symbol = param = None
@@ -102,6 +105,13 @@ def parse_citation(tree: WorkTree, citation: str) -> Anchor:
     if any(len(line) > MAX_LINE for line in anchor.text.split("\n")):
         raise CogniError(f"{citation} has a line over {MAX_LINE} characters; cite other lines")
     _refuse_secrets(anchor, citation)
+    unreadable = path.endswith(PYTHON + TYPESCRIPT) and parse_file(path, source) is None
+    if warnings is not None and unreadable:
+        warnings.append(
+            f"Warning: {cannot_parse(path, source)}. Until it parses, {citation} is "
+            "checked as plain text only (whitespace ignored): a moved function or a "
+            "changed constant it relies on will not be noticed."
+        )
     return anchor
 
 
@@ -116,7 +126,10 @@ def _locate(path: str, source: str, symbol: str, param: str | None) -> tuple[str
     """(full name, first line, last line) of what `symbol` refers to."""
     parsed = parse_file(path, source)
     if parsed is None:
-        raise CogniError(f"cannot read the structure of {path}, so cite line numbers instead")
+        raise CogniError(
+            f"{cannot_parse(path, source)}. A name cannot be found without parsing, "
+            "so cite line numbers instead"
+        )
     scope, _, name = symbol.rpartition(".")  # an assignment such as Class.attr
     assigned = [u for u in parsed.units if u.scope == scope and u.key.startswith(f"{name} = ")]
     if symbol not in parsed.scopes and not (assigned and param is None):
@@ -163,6 +176,7 @@ class Memory:
     created: str = field(default_factory=now)
     updated: str = field(default_factory=now)
     history: list[dict] = field(default_factory=list)
+    warnings: list[str] = field(default_factory=list, compare=False)  # not stored
 
     def to_dict(self) -> dict:
         return {
@@ -195,6 +209,11 @@ class Checked:
     @property
     def outdated(self) -> bool:
         return self.status in (CHANGED, MISSING)
+
+    @property
+    def unparsed(self) -> bool:
+        """Cited code exists, but this Python cannot read the file: neither true nor false."""
+        return self.status == UNPARSED
 
 
 CJK = re.compile(r"[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]")
@@ -367,7 +386,8 @@ class Store:
 
     def remember(self, text: str, citations: list[str] | None = None) -> Memory:
         tree = self.tree()
-        anchors = [parse_citation(tree, c) for c in citations or []]
+        warnings: list[str] = []
+        anchors = [parse_citation(tree, c, warnings) for c in citations or []]
         text = self._clean(text)
         for existing in self.all():  # agents often re-learn the same thing
             same_text = " ".join(existing.text.lower().split()) == " ".join(text.lower().split())
@@ -378,7 +398,7 @@ class Store:
         memory_id = secrets.token_hex(4)
         while (self.folder / f"{memory_id}.json").exists():  # never overwrite another memory
             memory_id = secrets.token_hex(4)
-        memory = Memory(memory_id, text, anchors)
+        memory = Memory(memory_id, text, anchors, warnings=warnings)
         self._save(memory)
         return memory
 
@@ -389,10 +409,11 @@ class Store:
 
     def _update(self, memory: Memory, text: str, citations: list[str] | None) -> Memory:
         tree = self.tree()
+        warnings: list[str] = []
         if not citations:  # nothing new given: never drop the evidence silently
             anchors = self._reanchor(memory, tree)
         else:
-            anchors = [parse_citation(tree, c) for c in citations]
+            anchors = [parse_citation(tree, c, warnings) for c in citations]
         memory.history.append(
             {
                 "text": memory.text,
@@ -402,6 +423,7 @@ class Store:
         )
         memory.text, memory.anchors, memory.updated = self._clean(text), anchors, now()
         self._save(memory)
+        memory.warnings = warnings
         return memory
 
     def confirm(self, memory_id: str, citations: list[str] | None = None) -> Memory:
@@ -417,6 +439,8 @@ class Store:
                 f"the code cited at {old.path}:{old.start} has changed, "
                 "so give new citations (for example file.py::name)"
             )
+            if verdict.status == UNPARSED:  # not changed, just unreadable: say so
+                raise CogniError(f"cannot re-confirm {old.path}:{old.start}: {verdict.note}")
             if not verdict.trusted or verdict.lines is None:
                 raise changed
             source = tree.read(verdict.path)

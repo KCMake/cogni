@@ -14,6 +14,7 @@ import ast
 import functools
 import hashlib
 import posixpath
+import sys
 import warnings
 from dataclasses import asdict, dataclass, field
 from typing import cast
@@ -33,6 +34,67 @@ def parse_file(path: str, source: str) -> Parsed | None:
 
         return typescript.parse(source, path.endswith(".tsx"))
     return None
+
+
+def running_python() -> tuple[int, int]:
+    """The Python version that is checking memories now."""
+    return sys.version_info[0], sys.version_info[1]
+
+
+def python_label() -> str:
+    return "{}.{}".format(*running_python())
+
+
+def _version(label: str) -> tuple[int, ...] | None:
+    try:
+        return tuple(int(part) for part in label.split("."))
+    except ValueError:
+        return None
+
+
+def syntax_problem(source: str) -> str:
+    """Where this Python gives up on a file, such as "line 4: invalid syntax"."""
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", SyntaxWarning)
+            ast.parse(source.removeprefix("\ufeff"))
+    except SyntaxError as error:
+        return f"line {error.lineno}: {error.msg}" if error.lineno else str(error.msg)
+    except RecursionError:
+        return "too deeply nested"
+    except ValueError as error:
+        return str(error)
+    return ""
+
+
+def cannot_parse(path: str, source: str, remembered: str = "") -> str:
+    """Why a file could not be read, and how to get it read.
+
+    A file that fails to parse is not evidence that a memory went out of date. It
+    was either broken by an edit, or written in syntax that this Python is too old
+    to read (for example the memory was made on 3.14 and is checked on 3.11).
+    `remembered` is the Python version the memory was made under, if known.
+    """
+    if path.endswith(TYPESCRIPT):
+        return (
+            f"{path} cannot be parsed (a syntax error, or syntax that Cogni's TypeScript "
+            "grammar does not know), so Cogni cannot check the cited code"
+        )
+    now = python_label()
+    problem = syntax_problem(source)
+    where = f" ({problem})" if problem else ""
+    older, written = _version(now), _version(remembered)
+    if older and written and written > older:
+        remembered = ".".join(map(str, written))
+        return (
+            f"{path} cannot be parsed by this Python ({now}){where}. The memory was written "
+            f"under Python {remembered}, so the file probably uses newer syntax: check it "
+            f"with Python {remembered} or newer"
+        )
+    return (
+        f"{path} does not parse under Python {now}{where}. It has a syntax error, or it "
+        "uses syntax newer than this Python: fix it or upgrade Python"
+    )
 
 
 def split_lines(source: str) -> list[str]:
@@ -564,7 +626,16 @@ def _check_types(data: dict) -> None:
             and all(isinstance(v, str) for v in value)
         )
 
-    for name in ("path", "symbol", "text", "file_hash", "symbol_hash", "ast_hash", "shape"):
+    for name in (
+        "path",
+        "symbol",
+        "text",
+        "file_hash",
+        "symbol_hash",
+        "ast_hash",
+        "shape",
+        "python",
+    ):
         if name in data and not isinstance(data[name], str):
             raise ValueError(f"{name} is not text")
     for name in ("start", "end"):
@@ -606,6 +677,7 @@ class Anchor:
     exits: list[tuple[str, str, list[str]]] = field(default_factory=list)  # for cautions
     shape: str = ""  # hashes of the enclosing code, used to recognise a move
     readable: dict[str, str] = field(default_factory=dict)  # for messages only
+    python: str = ""  # "3.14": the Python that read this file when it was cited
 
     def describe(self, key: str) -> str:
         return self.readable.get(key, key)
@@ -687,6 +759,8 @@ def capture(
     parsed = parse_file(path, source)
     if parsed is None:
         return anchor
+    if path.endswith(PYTHON):
+        anchor.python = python_label()
     anchor.symbol = innermost_symbol(parsed, start, end)
     cited = [
         u

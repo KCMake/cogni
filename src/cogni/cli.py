@@ -69,6 +69,7 @@ def run_check(store: Store, as_json: bool) -> int:
     results = store.verify_all()
     outdated = [r for r in results if r.outdated]
     unchecked = sum(r.status == UNCITED for r in results)
+    unparsed = [r for r in results if r.unparsed]
     damaged = store.load()[1]
     if damaged:  # a silent skip would let CI pass with memories missing
         print(render.unreadable(damaged), file=sys.stderr)
@@ -83,7 +84,8 @@ def run_check(store: Store, as_json: bool) -> int:
                         "path": v.path,
                         "lines": v.lines,
                         "status": v.status,
-                        "reasons": [anchor.describe(key) for _, key in v.lost],
+                        "reasons": [anchor.describe(key) for _, key in v.lost]
+                        + ([v.note] if v.note else []),
                         "cautions": list(v.cautions),
                     }
                     for anchor, v in zip(r.memory.anchors, r.verdicts)
@@ -95,16 +97,19 @@ def run_check(store: Store, as_json: bool) -> int:
     else:
         tree = store.tree()
         cautious = [
-            r for r in results if not r.outdated and any(v.cautions for v in r.verdicts)
+            r
+            for r in results
+            if not r.outdated and not r.unparsed and any(v.cautions for v in r.verdicts)
         ]
-        for item in outdated + cautious:
+        for item in outdated + unparsed + cautious:
             print(render.checked(item, tree), end="\n\n")
         count = f"{len(results)} {'memory' if len(results) == 1 else 'memories'}"
-        verified = len(results) - len(outdated) - unchecked
+        verified = len(results) - len(outdated) - unchecked - len(unparsed)
         note = f" ({len(cautious)} with a caution)" if cautious else ""
+        cannot = f", {len(unparsed)} unchecked (file does not parse)" if unparsed else ""
         print(
             f"{count}: {verified} verified{note}, {len(outdated)} outdated, "
-            f"{unchecked} cite no code."
+            f"{unchecked} cite no code{cannot}."
         )
     return 1 if outdated or damaged else 0
 

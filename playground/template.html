@@ -85,6 +85,7 @@ function update() {
   const verdict = $("verdict");
   verdict.className = result.error || !result.trusted ? "bad" : result.caution ? "warn" : "good";
   verdict.textContent = result.error ? result.error
+    : result.unparsed ? "Cogni: cannot check. The code no longer parses."
     : !result.trusted ? "Cogni: outdated. Do not rely on it."
     : result.caution ? "Cogni: same code, but re-read it. A check before it changed."
     : "Cogni: still true. Safe to use.";
@@ -142,8 +143,9 @@ def run(before, after, cite):
     detail = ["watching: " + anchor.text.strip()]
     detail += ["also watching: " + anchor.describe(key) for _, key in anchor.deps]
     detail += ["no longer found: " + anchor.describe(key) for _, key in verdict.lost]
-    detail += list(verdict.cautions)
+    detail += list(verdict.cautions) + ([verdict.note] if verdict.note else [])
     return json.dumps({"trusted": verdict.trusted, "detail": "\\n".join(detail),
+                       "unparsed": verdict.status == "unparsed",
                        "caution": bool(verdict.cautions),
                        "others": [(label, DETECTORS[name](anchor, now)) for label, name in SHOWN]})
 `);
