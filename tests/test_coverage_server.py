@@ -167,3 +167,49 @@ def test_server_does_not_touch_the_environment_it_reads(repo):
     before = dict(os.environ)
     server.build(Store())
     assert dict(os.environ) == before
+
+
+def _load_with_old_sdk(monkeypatch):
+    """Load a second copy of cogni.server as if only MCP SDK 1.x were installed."""
+    import importlib.util
+    import sys
+    import types
+
+    class FastMCP:
+        def __init__(self, name, instructions=None):  # SDK 1.x has no `version` argument
+            self.name, self.instructions = name, instructions
+            self.tools = {}
+
+        def tool(self):
+            def register(function):
+                self.tools[function.__name__] = function
+                return function
+
+            return register
+
+    class OldToolError(Exception):
+        pass
+
+    fastmcp = types.ModuleType("mcp.server.fastmcp")
+    fastmcp.FastMCP = FastMCP
+    errors = types.ModuleType("mcp.server.fastmcp.exceptions")
+    errors.ToolError = OldToolError
+    monkeypatch.setitem(sys.modules, "mcp.server.mcpserver", None)  # makes the import fail
+    monkeypatch.setitem(sys.modules, "mcp.server.mcpserver.exceptions", None)
+    monkeypatch.setitem(sys.modules, "mcp.server.fastmcp", fastmcp)
+    monkeypatch.setitem(sys.modules, "mcp.server.fastmcp.exceptions", errors)
+    spec = importlib.util.spec_from_file_location("cogni.server_old_sdk", server.__file__)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module, OldToolError
+
+
+def test_falls_back_to_the_old_sdk_names_and_constructor(repo, monkeypatch):
+    old, old_error = _load_with_old_sdk(monkeypatch)
+    assert old.ToolError is old_error
+    built = old.build(Store())
+    assert built.name == "cogni" and built.instructions == old.INSTRUCTIONS
+    assert set(built.tools) == {"recall", "remember", "update_memory", "forget"}
+    assert built.tools["remember"]("a note").startswith("Saved memory")
+    with pytest.raises(old_error, match="no memory with id"):
+        built.tools["forget"]("feedbeef")
