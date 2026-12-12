@@ -1,5 +1,7 @@
 # Detector v2: test plan, written before the test repositories were downloaded
 
+(Commit ids were rewritten when private notes were removed from the history; they are the ids in this repository.)
+
 The detector is frozen at the commit that adds this file. It was designed and
 tuned on click, requests, jinja (Python) and hono, zod, trpc (TypeScript), plus
 hand-written adversarial cases. The earlier test repositories have since been
@@ -11,7 +13,7 @@ inspected, so they cannot vouch for v2.
   mobxjs/mobx, socketio/socket.io
 
 **Run** once, with the default settings of `stalebench.py` and `stalebench_ts.py`,
-both for v2 and for v1 (the detector at 3816e8d) with the same graders.
+both for v2 and for v1 (the detector at 8575c5d) with the same graders.
 
 **Report** whatever comes out: exact, padded and whole-symbol citations; caught,
 false alarms and precision; each project; v1 beside v2; the text-search baseline.
