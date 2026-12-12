@@ -6,7 +6,7 @@ import difflib
 import unicodedata
 
 from .detectors import MOVED, UNPARSED, VERIFIED
-from .evidence import parse_file, split_lines
+from .evidence import param_name, parse_file, split_lines
 from .store import UNCITED, WIDE_CITATION, Checked, Memory
 from .worktree import WorkTree
 
@@ -70,8 +70,8 @@ def replacement(tree: WorkTree, anchor, path: str, scope: str, key: str) -> str 
     """For a changed assignment or default, what it says today."""
     if " = " in key:
         label = key.split(" = ", 1)[0] + " = "
-    elif key.startswith("param ") and "=" in key:
-        label = key.split("=", 1)[0] + "="
+    elif param_name(key):  # a parameter, possibly now of another kind
+        label = ""
     else:
         return None
     if (scope, key) in anchor.facts:
@@ -82,7 +82,11 @@ def replacement(tree: WorkTree, anchor, path: str, scope: str, key: str) -> str 
         source = tree.read(candidate)
         parsed = None if source is None else parse_file(candidate, source)
         for unit in parsed.units if parsed else []:
-            if unit.scope == scope and unit.key.startswith(label):
+            if unit.scope != scope:
+                continue
+            if label and unit.key.startswith(label):
+                return unit.show
+            if not label and param_name(unit.key) == param_name(key):
                 return unit.show
     return None
 

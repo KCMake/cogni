@@ -1,0 +1,65 @@
+{
+  "id": "f3fe5bfd",
+  "text": "fetch_all loops over source",
+  "created": "2026-12-12T16:22:47.875292Z",
+  "updated": "2026-12-12T16:22:47.875302Z",
+  "anchors": [
+    {
+      "path": "pkg/api.py",
+      "start": 24,
+      "end": 25,
+      "text": "    async for item in source:\n        print(item)",
+      "symbol": "fetch_all",
+      "facts": [
+        [
+          "fetch_all",
+          "#dfa8bfd7ad438814"
+        ],
+        [
+          "fetch_all",
+          "for #23fb9b5da5676361"
+        ]
+      ],
+      "file_hash": "033213452087f91e",
+      "symbol_text_hash": "163afadc25cc7ecd",
+      "symbol_ast_hash": "2628e46178216b3e",
+      "deps": [],
+      "reads": [],
+      "guards": [
+        [
+          "fetch_all",
+          "#dfa8bfd7ad438814",
+          [
+            "for #23fb9b5da5676361"
+          ]
+        ],
+        [
+          "fetch_all",
+          "for #23fb9b5da5676361",
+          []
+        ]
+      ],
+      "exits": [
+        [
+          "fetch_all",
+          "#dfa8bfd7ad438814",
+          []
+        ],
+        [
+          "fetch_all",
+          "for #23fb9b5da5676361",
+          []
+        ]
+      ],
+      "layout": [],
+      "caution_level": 1,
+      "shape": "07f8c085 1b882de7 24b8622b 413d375a 588d8b48 65875090 7435a0f2 9b35d3b7 aa0775b0 ac92b1bf",
+      "readable": {
+        "#dfa8bfd7ad438814": "print(item)",
+        "for #23fb9b5da5676361": "for item in source"
+      },
+      "python": "3.13"
+    }
+  ],
+  "history": []
+}

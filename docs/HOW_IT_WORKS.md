@@ -74,6 +74,43 @@ outdated. Anchors saved before these records existed (`caution_level` 0) are not
 on the new ones. These are cautions, not detection, and whether they help an agent has not
 been measured.
 
+## What counts as a different fact (detector version 4)
+
+A fact's key is its identity, so anything the key leaves out cannot make a memory
+outdated. Version 4 puts four more things into it:
+
+- **Parameter kind.** `param` (either way), `posonly` (before `/`) and `kwonly` (after
+  `*`) are different facts, so `def f(a, b=1)` becoming `def f(a, *, b=1)` is a change to
+  `b`. A parameter becoming more permissive counts too (`kwonly` back to `param`).
+- **`async for` and `async with`** are not `for` and `with`. As before, a plain `with` or
+  loop may be added around code without flagging it, but not swapped for the async form.
+- **A def that a later def replaces.** When a plain `def m` is followed in the same block
+  by another `def m`, only the second runs, so the first one's facts are set aside (they
+  are kept in `Parsed.shadowed`, not in `units`). Not when the first has a decorator that
+  might register it (`@app.get`, `@overload`) or the second builds on it (`@m.setter`,
+  `@m.register`), or when the name is read between the two.
+- **TypeScript `const`.** A `const x = value` also records `const x`, on its first line, so
+  turning it into `let` or `var` loses a fact. Going the other way adds one and loses
+  nothing. Functions and classes assigned to a `const` are exempt, since `const f = () =>
+  {}` becoming `function f() {}` is a style change. The `const` fact is kept out of the
+  fingerprints that recognise moved code (`shape_of`, `symbol_ast_form`); an early version
+  that put it in made some moved objects and functions look unrelated and raised four
+  false alarms on the TypeScript development projects before it was fixed.
+
+Anchors record the version that wrote them (`detector`, 4 now, absent in older files).
+When an older anchor is checked, the current tree is first described the way version 3
+did (`as_written_before_v4`: every parameter is `param`, `async for` is `for`, replaced
+defs still count), so a memory saved by an earlier Cogni neither gains new flags nor
+loses old ones. The cost is that old memories do not get the new checks until they are
+saved again. A memory saved by version 4 and read by version 3 would see keys it does not
+know, so read it with version 4.
+
+Two things were tried and left as they were. Following lowercase module variables that
+are assigned once (the Python side follows only `UPPER_CASE`) found nothing the answer
+key calls outdated on the development projects and flagged 23 memories that are still
+true. Base-class order stays a caution, because in the replay and in the recent
+history of the Python development projects it never changed.
+
 ## Where each piece lives
 
 | File | Job |

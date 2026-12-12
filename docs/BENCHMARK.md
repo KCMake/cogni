@@ -176,6 +176,34 @@ cause was not established, and either the detector or the answer key could be wr
 Set 2 is easier for TypeScript and harder for Python than set 1 (99.5% caught),
 which is a reminder of how much the choice of projects matters.
 
+## Version 4 on the development projects
+
+Version 4 (see `docs/HOW_IT_WORKS.md`) catches a parameter becoming keyword-only or
+positional-only, `async for` / `async with` swapped for the plain form, a def replaced by a
+later def of the same name, and TypeScript `const` becoming `let` or `var`. It was
+measured only on the development projects (click, requests, jinja; hono, zod, tRPC), against
+version 3 (commit 8b26299), with the default settings of `stalebench.py` and
+`stalebench_ts.py`, one run at a time. Tables: `bench/results/dev-v3-vs-v4.md`;
+details and the frozen description: [`bench/PREREGISTRATION-v4.md`](../bench/PREREGISTRATION-v4.md).
+
+**Version 3 and version 4 gave the same verdict for Cogni on every one of the 36,975
+Python and 39,342 TypeScript checks.** Exact citations, caught / false alarms:
+Python 100.0% / 3.46% both; TypeScript 99.2% / 2.51% both. So what the benchmark shows is
+that the changes cost nothing on these projects. It does not show that they help. None of
+the four changes occurred in the Python claims, and a scan of the last 1,400 to 1,500
+commits of each Python project found no parameter kind change, no `for` / `async for`
+swap and no def newly replaced by a later one outside a test file. The one TypeScript
+`const` to `let` change in the replay was in a claim that Cogni already flagged.
+The evidence for version 4 is `tests/test_v4.py`: its 16 cases that expect a flag fail on
+version 3 and pass on version 4, and its controls (changes that must stay quiet) pass on both.
+
+Following lowercase module variables that are assigned once was also built and replayed,
+and removed. Against version 3 it added 2 flagged memories at exact citations (3.46% to
+3.48% false alarms), and 23 over the three citation widths (padded 10.96% to 11.05%, whole
+symbol 25.73% to 25.83%), all of them memories the answer key calls still true and none
+that it calls outdated. Within the 0.3-point limit set beforehand, but with nothing caught
+on these projects, so it was dropped.
+
 ## Version 1 and version 2
 
 An adversarial review of version 1 wrote small programs where it said VERIFIED for
@@ -282,7 +310,11 @@ Says VERIFIED although the claim may be false:
 - a helper function's behaviour changed
 - a constant that is not followed: reached through a TypeScript path alias, an
   enum member, a base class in another package, or shadowed by a local variable
-  added above the cited line
+  added above the cited line; a lowercase Python module variable (tried in version 4 and
+  removed, see above)
+- a later `def` that replaces the cited one when the first one is decorated, or the
+  second builds on it; base classes reordered (a caution only); TypeScript `let` and
+  `var` told apart, or `let` becoming `const`
 - an import redirected to a module outside the repository
 - a `raise` swallowed in a way other than `try/except` or `contextlib.suppress`
 - deleted code with an identical copy elsewhere, reported as moved

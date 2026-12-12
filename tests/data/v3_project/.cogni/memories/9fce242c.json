@@ -1,0 +1,79 @@
+{
+  "id": "9fce242c",
+  "text": "the first old defaults a to 1",
+  "created": "2026-12-12T16:22:47.874310Z",
+  "updated": "2026-12-12T16:22:47.874321Z",
+  "anchors": [
+    {
+      "path": "pkg/api.py",
+      "start": 13,
+      "end": 14,
+      "text": "    def old(self, a=1):\n        return a",
+      "symbol": "Client.old",
+      "facts": [
+        [
+          "Client.old",
+          "#0026ba8185c33f88"
+        ],
+        [
+          "Client.old",
+          "#0026ba8185c33f88"
+        ],
+        [
+          "Client.old",
+          "def"
+        ],
+        [
+          "Client.old",
+          "def"
+        ],
+        [
+          "Client.old",
+          "param a=#dcce64221460ae02"
+        ],
+        [
+          "Client.old",
+          "param self"
+        ],
+        [
+          "Client.old",
+          "param self"
+        ]
+      ],
+      "file_hash": "033213452087f91e",
+      "symbol_text_hash": "17f25f562b0dce8a",
+      "symbol_ast_hash": "4714e3edf44aa87a",
+      "deps": [],
+      "reads": [],
+      "guards": [
+        [
+          "Client.old",
+          "#0026ba8185c33f88",
+          []
+        ]
+      ],
+      "exits": [
+        [
+          "Client.old",
+          "#0026ba8185c33f88",
+          []
+        ]
+      ],
+      "layout": [
+        [
+          "Client",
+          "keywords",
+          []
+        ]
+      ],
+      "caution_level": 1,
+      "shape": "0389b6af 0e9c6bae 1472309f 164d5dff 1ba8c0a5 28a87a3d 2af5677e 3623e41e 50b4fe15 5d84049b 659a4614 67e6d847 709e6758 81be1511 81d2da7e 87656748 8e22d6f9 a58be5d0 c514fab2 c8eb5062 d0d14ea7 d6193710 d651098c df235715 e048e8e6 e080ea7f e32f8425",
+      "readable": {
+        "#0026ba8185c33f88": "return a",
+        "param a=#dcce64221460ae02": "param a=1"
+      },
+      "python": "3.13"
+    }
+  ],
+  "history": []
+}

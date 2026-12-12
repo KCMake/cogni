@@ -1,0 +1,40 @@
+{
+  "id": "1f03a5aa",
+  "text": "put accepts key",
+  "created": "2026-12-12T16:22:47.873158Z",
+  "updated": "2026-12-12T16:22:47.873173Z",
+  "anchors": [
+    {
+      "path": "pkg/api.py",
+      "start": 10,
+      "end": 10,
+      "text": "    def put(self, url, key, /, data=None):",
+      "symbol": "Client.put",
+      "facts": [
+        [
+          "Client.put",
+          "param key"
+        ]
+      ],
+      "file_hash": "033213452087f91e",
+      "symbol_text_hash": "592859d1e9542c8a",
+      "symbol_ast_hash": "721e669d598d80df",
+      "deps": [],
+      "reads": [],
+      "guards": [],
+      "exits": [],
+      "layout": [
+        [
+          "Client",
+          "keywords",
+          []
+        ]
+      ],
+      "caution_level": 1,
+      "shape": "0389b6af 0e9c6bae 1472309f 164d5dff 1ba8c0a5 28a87a3d 2af5677e 3623e41e 50b4fe15 5d84049b 659a4614 67e6d847 709e6758 81be1511 81d2da7e 87656748 8e22d6f9 a58be5d0 c514fab2 c8eb5062 d0d14ea7 d6193710 d651098c df235715 e048e8e6 e080ea7f e32f8425",
+      "readable": {},
+      "python": "3.13"
+    }
+  ],
+  "history": []
+}

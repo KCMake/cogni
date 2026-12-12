@@ -37,6 +37,7 @@ WRAPPERS = {
     "type_assertion",
 }
 FUNCTION_VALUES = {"arrow_function", "function_expression", "generator_function"}
+KINDLESS = FUNCTION_VALUES | {"class"}  # `const f = () => ...` may become `function f() {}`
 LITERALS = {"string", "number", "true", "false", "null", "template_string", "regex"}
 
 
@@ -587,6 +588,14 @@ class _Collector:
             self.add(scope, node, mark(target, raw), _show(node), refs=_refs(raw))
             return
         name = _text(target)
+        if constant and raw is not None and not (value is not None and value.type in KINDLESS):
+            # `const` is a fact: `let` allows a later assignment. The reverse is not a loss,
+            # and nothing is recorded for `let` and `var`, which differ only in scope.
+            # An object literal is a scope of its own; keep the fact with its properties, so
+            # that citing some of them still lets Cogni follow the object to another file.
+            own = value is not None and value.type == "object" and _kids(value)
+            where = (f"{scope}.{name}" if scope else name) if own else scope
+            self.add(where, statement, f"const {name}", f"const {name}", end=target)
         if value is not None and value.type in FUNCTION_VALUES:
             self.function(scope, name, value, statement, [])
         elif value is not None and value.type == "class":

@@ -14,6 +14,23 @@ method; they are not package versions.
 
 ### Added
 
+- **Detector v4: four more changes to cited code are caught** (`tests/test_v4.py`, with
+  controls that must stay quiet). A parameter that becomes keyword-only (`*`) or
+  positional-only (`/`); `for` or `with` turned into `async for` or `async with`, or back;
+  a plain `def` replaced by a later `def` of the same name in the same block; TypeScript
+  `const` turned into `let` or `var`. Replayed on the development projects (click,
+  requests, jinja; hono, zod, tRPC) the verdicts did not change on any of 36,975 Python or
+  39,342 TypeScript checks, so the catch and false-alarm rates are as before. The
+  benchmark cannot show a benefit: in the sampled history none of the Python changes
+  occurred, and the one TypeScript `const` to `let` case was already flagged for another
+  reason.
+  Anchors now record `detector: 4`. Memories written by earlier versions have no such
+  field and are read with the old keys, so they load and check as before (tested with
+  memories written by the version 3 code). A memory written by this version needs this
+  version to check it.
+- **Tried and not kept:** following lowercase module variables that are assigned once
+  (Python follows only `UPPER_CASE`). On the development projects it caught nothing more
+  and flagged 23 memories that are still true. Base-class order stays a caution.
 - **Memories with proof.** `cogni add` stores a note together with the code lines that
   prove it. `recall`, `check`, `confirm`, `update` and `forget` complete the command line.
   `cogni check` exits with code 1 when a memory is outdated, so it can run in CI.

@@ -1,0 +1,65 @@
+{
+  "id": "f95cff9a",
+  "text": "fetch_all holds the lock",
+  "created": "2026-12-12T16:22:47.876312Z",
+  "updated": "2026-12-12T16:22:47.876321Z",
+  "anchors": [
+    {
+      "path": "pkg/api.py",
+      "start": 26,
+      "end": 27,
+      "text": "    async with lock:\n        await asyncio.sleep(timeout)",
+      "symbol": "fetch_all",
+      "facts": [
+        [
+          "fetch_all",
+          "#55f5374fb1d37464"
+        ],
+        [
+          "fetch_all",
+          "with #aba3427518c31770"
+        ]
+      ],
+      "file_hash": "033213452087f91e",
+      "symbol_text_hash": "163afadc25cc7ecd",
+      "symbol_ast_hash": "2628e46178216b3e",
+      "deps": [],
+      "reads": [],
+      "guards": [
+        [
+          "fetch_all",
+          "#55f5374fb1d37464",
+          [
+            "with #aba3427518c31770"
+          ]
+        ],
+        [
+          "fetch_all",
+          "with #aba3427518c31770",
+          []
+        ]
+      ],
+      "exits": [
+        [
+          "fetch_all",
+          "#55f5374fb1d37464",
+          []
+        ],
+        [
+          "fetch_all",
+          "with #aba3427518c31770",
+          []
+        ]
+      ],
+      "layout": [],
+      "caution_level": 1,
+      "shape": "07f8c085 1b882de7 24b8622b 413d375a 588d8b48 65875090 7435a0f2 9b35d3b7 aa0775b0 ac92b1bf",
+      "readable": {
+        "#55f5374fb1d37464": "await asyncio.sleep(timeout)",
+        "with #aba3427518c31770": "with lock"
+      },
+      "python": "3.13"
+    }
+  ],
+  "history": []
+}

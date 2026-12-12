@@ -1538,7 +1538,10 @@
 "ts:func:7:const LIMIT = 5": [
 "changed",
 "m.ts",
-[],
+[
+4,
+4
+],
 [
 [
 "remove",
