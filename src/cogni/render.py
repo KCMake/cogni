@@ -40,7 +40,8 @@ def inert(text: str, indent: str = "  ") -> str:
     means a memory cannot forge a "VERIFIED" header. Control and direction
     characters are removed.
     """
-    lines = visible(text.replace("\r\n", "\n").replace("\r", "\n")).split("\n")
+    lines = visible(text[:6000].replace("\r\n", "\n").replace("\r", "\n")).split("\n")
+    lines = [line if len(line) <= 300 else line[:300] + " ..." for line in lines]
     return "\n".join(indent + line for line in lines)
 
 

@@ -57,6 +57,17 @@ SECRET_PATTERNS = (
     "*.jks",
     "*.tfvars",
     "*.tfstate",
+    ".htpasswd",
+    "*.p8",
+    "*.ppk",
+    "*.gpg",
+    "*.asc",
+    "service-account*.json",
+    "google-services.json",
+    "kubeconfig",
+    ".dockercfg",
+    ".s3cfg",
+    ".boto",
 )
 
 # Well-known token shapes. This catches the obvious cases, not every secret.
@@ -69,7 +80,7 @@ SECRET_VALUES = (
     (  # user:password@host, unless the password is an obvious placeholder
         "a password in a URL",
         re.compile(
-            r"\b[a-z][a-z0-9+.-]*://[^/\s:@'\"]*:"
+            r"\b[a-z][a-z0-9+.-]{0,20}://[^/\s:@'\"]{0,200}:"
             r"(?!(?:pass|password|passwd|secret|changeme|x+|\*+)@)[^/\s@'\"{}$<>%]{4,}@"
         ),
     ),
@@ -77,10 +88,20 @@ SECRET_VALUES = (
     ("an API key", re.compile(r"\bsk-[A-Za-z0-9_-]{24,}")),
     ("a Slack token", re.compile(r"\bxox[abprs]-[A-Za-z0-9-]{20,}")),
     ("a Google API key", re.compile(r"\bAIza[0-9A-Za-z_-]{35}")),
+    (  # SECRET_KEY = "django-insecure-...", DB_PASSWORD = 'p@ssw0rd!'; needs a digit or symbol
+        "a secret assigned to a name",
+        re.compile(
+            r"(?i)(secret|passw|token|api_?key|private_?key|credential)\w*[\"']?\s*[:=]\s*"
+            r"[\"'](?=[^\"'\s]*[\d!@#$%^&*])[^\"'\s]{8,}[\"']"
+        ),
+    ),
 )
+
+SCAN_LINE = 4000  # longer lines are cut before matching, so a hostile one cannot stall us
 
 
 def find_secret(text: str) -> str | None:
+    text = "\n".join(line[:SCAN_LINE] for line in text.split("\n"))
     return next((kind for kind, pattern in SECRET_VALUES if pattern.search(text)), None)
 
 
@@ -160,13 +181,15 @@ class WorkTree:
             return sorted(p for p in out.split("\0") if p and not SKIP_DIRS & set(p.split("/")))
         except (OSError, subprocess.SubprocessError):
             found = []
+            seen = 0
             for folder, dirs, files in os.walk(self.root):
                 dirs[:] = [d for d in dirs if d not in SKIP_DIRS]
+                seen += len(files)
                 found += [
                     Path(folder, f).relative_to(self.root).as_posix()
                     for f in files
                     if f.endswith(suffixes)
                 ]
-                if len(found) > MAX_FILES:
+                if seen > MAX_FILES:
                     break
             return sorted(found)

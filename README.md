@@ -170,6 +170,20 @@ says VERIFIED when:
 - a decorator is added when only a parameter was cited
 - the cited code was deleted but an identical copy already existed elsewhere
   (reported as moved)
+- an unconditional `return` or `raise` is added above the cited statement, or the
+  statement is wrapped in a `try` that swallows every error (only `raise` is tracked)
+- a parameter becomes keyword-only or positional-only and only that parameter was cited;
+  base classes are reordered; a metaclass, dataclass option or TypeScript `implements`
+  changes; decorators are reordered; a lowercase module variable that is read changes
+  (Python follows only UPPER_CASE constants; TypeScript follows any)
+- the file is neither Python nor TypeScript: those are matched as text with whitespace
+  ignored, so moving a YAML line under another key still verifies
+- the memory was written with a newer Python than the one checking it, and the file uses
+  syntax the older one cannot parse; that file then reports OUTDATED instead of unchecked
+
+Cogni refuses to store text that looks like a secret, but it recognises known token
+shapes and names such as `SECRET_KEY = "..."`, not every secret. Do not cite files that
+hold real credentials.
 
 **Cautions.** If you cite `db.delete(user.id)` and someone removes the
 `if not user.is_admin: raise` above it, the answer is

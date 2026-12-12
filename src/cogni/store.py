@@ -30,6 +30,7 @@ MAX_TEXT = 2000
 MAX_CITATION = 80  # lines; beyond this almost any edit would mark it outdated
 MEMORY_ID = re.compile(r"[0-9a-f]{4,32}")
 MAX_FILE = 500_000  # bytes; far more than a memory needs
+MAX_LINE = 2000  # characters in one cited line
 SEVERITY = {VERIFIED: 0, MOVED: 1, CHANGED: 2, MISSING: 3}
 
 
@@ -98,6 +99,8 @@ def parse_citation(tree: WorkTree, citation: str) -> Anchor:
         anchor = capture(path, source, start, end, tree=tree, only=only)
     except ValueError as error:
         raise CogniError(str(error)) from None
+    if any(len(line) > MAX_LINE for line in anchor.text.split("\n")):
+        raise CogniError(f"{citation} has a line over {MAX_LINE} characters; cite other lines")
     _refuse_secrets(anchor, citation)
     return anchor
 
@@ -338,11 +341,13 @@ class Store:
     def _save(self, memory: Memory) -> None:
         for anchor in memory.anchors:
             _refuse_secrets(anchor, anchor.path)
+        body = json.dumps(memory.to_dict(), indent=2) + "\n"
+        if len(body.encode("utf-8")) > MAX_FILE // 2:
+            raise CogniError("that memory would be too large to store; cite fewer or shorter lines")
         self._prepare()
         handle, temp = tempfile.mkstemp(dir=self.folder, suffix=".tmp")
         with os.fdopen(handle, "w", encoding="utf-8") as out:
-            json.dump(memory.to_dict(), out, indent=2)
-            out.write("\n")
+            out.write(body)
         mask = os.umask(0)
         os.umask(mask)
         os.chmod(temp, 0o666 & ~mask)  # mkstemp makes files only the owner can read
@@ -370,7 +375,10 @@ class Store:
                 map(_evidence, anchors)
             ):
                 return existing
-        memory = Memory(secrets.token_hex(4), text, anchors)
+        memory_id = secrets.token_hex(4)
+        while (self.folder / f"{memory_id}.json").exists():  # never overwrite another memory
+            memory_id = secrets.token_hex(4)
+        memory = Memory(memory_id, text, anchors)
         self._save(memory)
         return memory
 
