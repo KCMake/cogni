@@ -1,0 +1,40 @@
+{
+ "version": 1,
+ "gap": 400,
+ "worlds": [
+  {
+   "world": "apollo-client",
+   "old": "d57429df336412bfdce5fc92b8299360c522d121",
+   "new": "708b551e9b0339debc06e41c508d3eb5a229a2c7",
+   "gap": 400,
+   "first_parent_commits": 6078,
+   "families": {
+    "default": {
+     "facts": 0,
+     "stale": 0,
+     "strict": 0,
+     "strict_stale": 0,
+     "pass": 0,
+     "pass_stale": 0,
+     "pass_stale_capped": 0,
+     "pass_stale_touched": 0,
+     "pass_stale_constants": 0
+    }
+   },
+   "dropped": {}
+  }
+ ],
+ "totals": {
+  "default": {
+   "facts": 0,
+   "stale": 0,
+   "strict": 0,
+   "strict_stale": 0,
+   "pass": 0,
+   "pass_stale": 0,
+   "pass_stale_capped": 0,
+   "pass_stale_touched": 0,
+   "pass_stale_constants": 0
+  }
+ }
+}

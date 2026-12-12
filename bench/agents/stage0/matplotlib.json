@@ -1,0 +1,86 @@
+{
+ "version": 1,
+ "gap": 400,
+ "worlds": [
+  {
+   "world": "matplotlib",
+   "old": "ca9f6bfe3a96b62d4d0dd1cc9e9358e84b235b3f",
+   "new": "5a61a78b8cdb783ce582ae9c87381d486e77e3ce",
+   "gap": 400,
+   "first_parent_commits": 19432,
+   "families": {
+    "default": {
+     "facts": 0,
+     "stale": 0,
+     "strict": 0,
+     "strict_stale": 0,
+     "pass": 0,
+     "pass_stale": 0,
+     "pass_stale_capped": 0,
+     "pass_stale_touched": 0,
+     "pass_stale_constants": 0
+    },
+    "fanout": {
+     "facts": 131,
+     "stale": 5,
+     "strict": 7,
+     "strict_stale": 1,
+     "pass": 7,
+     "pass_stale": 1,
+     "pass_stale_capped": 1,
+     "pass_stale_touched": 1
+    },
+    "calls": {
+     "facts": 1196,
+     "stale": 94,
+     "strict": 90,
+     "strict_stale": 32,
+     "pass": 45,
+     "pass_stale": 13,
+     "pass_stale_capped": 13,
+     "pass_stale_touched": 13
+    }
+   },
+   "dropped": {
+    "calls: below the spread gate": 1548,
+    "calls: not defined exactly once, in one file, at both commits": 795,
+    "disputed between tree and text derivations": 133,
+    "fanout: below the spread gate": 713,
+    "fanout: not defined exactly once, in one file, at both commits": 26
+   }
+  }
+ ],
+ "totals": {
+  "default": {
+   "facts": 0,
+   "stale": 0,
+   "strict": 0,
+   "strict_stale": 0,
+   "pass": 0,
+   "pass_stale": 0,
+   "pass_stale_capped": 0,
+   "pass_stale_touched": 0,
+   "pass_stale_constants": 0
+  },
+  "fanout": {
+   "facts": 131,
+   "stale": 5,
+   "strict": 7,
+   "strict_stale": 1,
+   "pass": 7,
+   "pass_stale": 1,
+   "pass_stale_capped": 1,
+   "pass_stale_touched": 1
+  },
+  "calls": {
+   "facts": 1196,
+   "stale": 94,
+   "strict": 90,
+   "strict_stale": 32,
+   "pass": 45,
+   "pass_stale": 13,
+   "pass_stale_capped": 13,
+   "pass_stale_touched": 13
+  }
+ }
+}

@@ -1,0 +1,40 @@
+{
+ "version": 1,
+ "gap": 400,
+ "worlds": [
+  {
+   "world": "langchainjs",
+   "old": "21aaeb0b2ea5f526702bf6b8f7e1f6da34a21d2e",
+   "new": "3c800266a21f9ca9f3fd2bf90c16116faaec1ed0",
+   "gap": 400,
+   "first_parent_commits": 6295,
+   "families": {
+    "default": {
+     "facts": 2,
+     "stale": 0,
+     "strict": 2,
+     "strict_stale": 0,
+     "pass": 2,
+     "pass_stale": 0,
+     "pass_stale_capped": 0,
+     "pass_stale_touched": 0,
+     "pass_stale_constants": 0
+    }
+   },
+   "dropped": {}
+  }
+ ],
+ "totals": {
+  "default": {
+   "facts": 2,
+   "stale": 0,
+   "strict": 2,
+   "strict_stale": 0,
+   "pass": 2,
+   "pass_stale": 0,
+   "pass_stale_capped": 0,
+   "pass_stale_touched": 0,
+   "pass_stale_constants": 0
+  }
+ }
+}

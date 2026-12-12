@@ -1,0 +1,86 @@
+{
+ "version": 1,
+ "gap": 400,
+ "worlds": [
+  {
+   "world": "openai-python",
+   "old": "8f7cdb80410434d29daed90895112a39936eb4fe",
+   "new": "36545fd1769e316cf140b31551c54b6e4629743c",
+   "gap": 400,
+   "first_parent_commits": 1949,
+   "families": {
+    "default": {
+     "facts": 7,
+     "stale": 0,
+     "strict": 7,
+     "strict_stale": 0,
+     "pass": 7,
+     "pass_stale": 0,
+     "pass_stale_capped": 0,
+     "pass_stale_touched": 0,
+     "pass_stale_constants": 0
+    },
+    "fanout": {
+     "facts": 40,
+     "stale": 11,
+     "strict": 6,
+     "strict_stale": 5,
+     "pass": 5,
+     "pass_stale": 4,
+     "pass_stale_capped": 4,
+     "pass_stale_touched": 4
+    },
+    "calls": {
+     "facts": 245,
+     "stale": 51,
+     "strict": 26,
+     "strict_stale": 24,
+     "pass": 24,
+     "pass_stale": 23,
+     "pass_stale_capped": 19,
+     "pass_stale_touched": 23
+    }
+   },
+   "dropped": {
+    "calls: below the spread gate": 146,
+    "calls: not defined exactly once, in one file, at both commits": 337,
+    "disputed between tree and text derivations": 12,
+    "fanout: below the spread gate": 2049,
+    "fanout: not defined exactly once, in one file, at both commits": 671
+   }
+  }
+ ],
+ "totals": {
+  "default": {
+   "facts": 7,
+   "stale": 0,
+   "strict": 7,
+   "strict_stale": 0,
+   "pass": 7,
+   "pass_stale": 0,
+   "pass_stale_capped": 0,
+   "pass_stale_touched": 0,
+   "pass_stale_constants": 0
+  },
+  "fanout": {
+   "facts": 40,
+   "stale": 11,
+   "strict": 6,
+   "strict_stale": 5,
+   "pass": 5,
+   "pass_stale": 4,
+   "pass_stale_capped": 4,
+   "pass_stale_touched": 4
+  },
+  "calls": {
+   "facts": 245,
+   "stale": 51,
+   "strict": 26,
+   "strict_stale": 24,
+   "pass": 24,
+   "pass_stale": 23,
+   "pass_stale_capped": 19,
+   "pass_stale_touched": 23
+  }
+ }
+}
