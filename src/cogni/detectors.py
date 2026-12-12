@@ -16,6 +16,7 @@ from dataclasses import dataclass
 from typing import Protocol
 
 from .evidence import (
+    CAUTION_LEVEL,
     MODULE,
     TYPESCRIPT,
     Anchor,
@@ -202,9 +203,12 @@ def _changed_exits(anchor: Anchor, tree: Tree, home: str) -> tuple[str, ...]:
     parsed = None if source is None else parse_file(home, source)
     if parsed is None:
         return ()
+    # Anchors written before "~" marks existed cannot say whether one was already there.
+    new_marks = anchor.caution_level >= CAUTION_LEVEL
     present: dict[tuple[str, str], list[set[str]]] = {}
     for unit in parsed.units:
-        present.setdefault((unit.scope, unit.key), []).append(set(unit.exits))
+        found = {e for e in unit.exits if new_marks or not e.startswith("~")}
+        present.setdefault((unit.scope, unit.key), []).append(found)
     notes: dict[str, None] = {}  # ordered, without repeats
     for scope, key, recorded in anchor.exits:
         before = set(recorded)
@@ -213,9 +217,57 @@ def _changed_exits(anchor: Anchor, tree: Tree, home: str) -> tuple[str, ...]:
             continue
         now = min(copies, key=lambda found: len(found ^ before))
         for check_ in sorted(before - now):
-            notes[f"no longer before it: {anchor.describe(check_)}"] = None
+            if not check_.startswith("~"):  # an unreachable statement coming back is not news
+                notes[f"no longer before it: {anchor.describe(check_)}"] = None
         for check_ in sorted(now - before):
-            notes[f"now before it: {parsed.readable.get(check_, check_)}"] = None
+            text = parsed.readable.get(check_, check_)
+            notes[text if check_.startswith("~") else f"now before it: {text}"] = None
+    return tuple(notes)
+
+
+def _shown(anchor: Anchor, parsed, item: str) -> str:
+    key = item.split("\t", 1)[1]
+    text = parsed.readable.get(key) or anchor.describe(key)
+    return text.removeprefix("base ").removeprefix("extends ")
+
+
+def _changed_layout(anchor: Anchor, tree: Tree, home: str) -> tuple[str, ...]:
+    """Decorators, base classes and class options that changed without the cited
+    code itself changing: the order of decorators and bases, arguments passed to a
+    decorator, class keywords such as `metaclass=`, TypeScript `implements`."""
+    source = tree.read(home)
+    parsed = None if source is None else parse_file(home, source)
+    if parsed is None or not anchor.layout:
+        return ()
+    notes: dict[str, None] = {}
+    for scope, kind, recorded in anchor.layout:
+        definitions = parsed.layout.get((scope, kind), [])
+        if len(definitions) != 1:
+            continue
+        now = list(definitions[0])
+        if kind in ("keywords", "implements"):  # their order does not matter
+            now, recorded = sorted(now), sorted(recorded)
+        if now == recorded:
+            continue
+        show_before = ", ".join(_shown(anchor, parsed, i) for i in recorded) or "none"
+        show_now = ", ".join(_shown(anchor, parsed, i) for i in now) or "none"
+        place = f" of {scope}"
+        if kind in ("decorators", "bases") and sorted(now) == sorted(recorded):
+            what = "decorators" if kind == "decorators" else "base classes"
+            notes[f"{what}{place} were reordered: was {show_before}; now {show_now}"] = None
+        elif kind == "decorators":
+            names_before = [i.split("\t", 1)[0] for i in recorded]
+            names_now = [i.split("\t", 1)[0] for i in now]
+            for item in recorded:
+                name = item.split("\t", 1)[0]
+                if names_before.count(name) == 1 and names_now.count(name) == 1 and item not in now:
+                    other = next(i for i in now if i.split("\t", 1)[0] == name)
+                    was, is_ = _shown(anchor, parsed, item), _shown(anchor, parsed, other)
+                    notes[f"decorator{place} changed: was {was}; now {is_}"] = None
+        elif kind == "keywords":
+            notes[f"class options{place} changed: was {show_before}; now {show_now}"] = None
+        elif kind == "implements":
+            notes[f"`implements`{place} changed: was {show_before}; now {show_now}"] = None
     return tuple(notes)
 
 
@@ -238,8 +290,9 @@ def check(
         extra += _lost_deps(anchor, tree, verdict.path)
     if extra:
         return Verdict(CHANGED, verdict.path, verdict.lines, verdict.lost + extra)
-    if use_guards and verdict.trusted and anchor.exits:
-        verdict.cautions = _changed_exits(anchor, tree, verdict.path)
+    if use_guards and verdict.trusted and (anchor.exits or anchor.layout):
+        cautions = _changed_exits(anchor, tree, verdict.path) if anchor.exits else ()
+        verdict.cautions = cautions + _changed_layout(anchor, tree, verdict.path)
     return verdict
 
 

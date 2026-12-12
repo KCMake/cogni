@@ -1,0 +1,1939 @@
+{
+"py:func:0:LIMIT = 5": [
+"verified",
+"m.py",
+[
+5,
+5
+],
+[]
+],
+"py:func:0:db.delete": [
+"verified",
+"m.py",
+[
+4,
+4
+],
+[]
+],
+"py:func:0:log(u)": [
+"verified",
+"m.py",
+[
+2,
+2
+],
+[]
+],
+"py:func:0:return u.name": [
+"verified",
+"m.py",
+[
+6,
+6
+],
+[]
+],
+"py:func:10:LIMIT = 5": [
+"verified",
+"m.py",
+[
+3,
+3
+],
+[]
+],
+"py:func:10:db.delete": [
+"verified",
+"m.py",
+[
+4,
+4
+],
+[]
+],
+"py:func:10:log(u)": [
+"verified",
+"m.py",
+[
+2,
+2
+],
+[]
+],
+"py:func:10:return u.name": [
+"verified",
+"m.py",
+[
+5,
+5
+],
+[]
+],
+"py:func:1:LIMIT = 5": [
+"verified",
+"m.py",
+[
+5,
+5
+],
+[]
+],
+"py:func:1:db.delete": [
+"verified",
+"m.py",
+[
+4,
+4
+],
+[]
+],
+"py:func:1:log(u)": [
+"verified",
+"m.py",
+[
+2,
+2
+],
+[]
+],
+"py:func:1:return u.name": [
+"verified",
+"m.py",
+[
+6,
+6
+],
+[]
+],
+"py:func:25:LIMIT = 5": [
+"verified",
+"m.py",
+[
+4,
+4
+],
+[]
+],
+"py:func:25:db.delete": [
+"changed",
+"m.py",
+[],
+[
+[
+"f",
+"#3d321a45ce58bf86"
+]
+]
+],
+"py:func:25:log(u)": [
+"verified",
+"m.py",
+[
+2,
+2
+],
+[]
+],
+"py:func:25:return u.name": [
+"verified",
+"m.py",
+[
+5,
+5
+],
+[]
+],
+"py:func:26:LIMIT = 5": [
+"verified",
+"m.py",
+[
+3,
+3
+],
+[]
+],
+"py:func:26:db.delete": [
+"changed",
+"m.py",
+[],
+[
+[
+"f",
+"#3d321a45ce58bf86"
+]
+]
+],
+"py:func:26:log(u)": [
+"verified",
+"m.py",
+[
+2,
+2
+],
+[]
+],
+"py:func:26:return u.name": [
+"verified",
+"m.py",
+[
+4,
+4
+],
+[]
+],
+"py:func:27:LIMIT = 5": [
+"verified",
+"m.py",
+[
+4,
+4
+],
+[]
+],
+"py:func:27:db.delete": [
+"verified",
+"m.py",
+[
+3,
+3
+],
+[]
+],
+"py:func:27:log(u)": [
+"verified",
+"m.py",
+[
+2,
+2
+],
+[]
+],
+"py:func:27:return u.name": [
+"changed",
+"m.py",
+[],
+[
+[
+"f",
+"#3fe8bd063aae6ca7"
+]
+]
+],
+"py:func:2:LIMIT = 5": [
+"verified",
+"m.py",
+[
+7,
+7
+],
+[]
+],
+"py:func:2:db.delete": [
+"verified",
+"m.py",
+[
+4,
+4
+],
+[]
+],
+"py:func:2:log(u)": [
+"verified",
+"m.py",
+[
+2,
+2
+],
+[]
+],
+"py:func:2:return u.name": [
+"verified",
+"m.py",
+[
+8,
+8
+],
+[]
+],
+"py:func:30:LIMIT = 5": [
+"missing",
+"m.py",
+[],
+[
+[
+"f",
+"LIMIT = #8101619acb0f71cd"
+]
+]
+],
+"py:func:30:db.delete": [
+"missing",
+"m.py",
+[],
+[
+[
+"f",
+"#3d321a45ce58bf86"
+]
+]
+],
+"py:func:30:log(u)": [
+"missing",
+"m.py",
+[],
+[
+[
+"f",
+"#3d8d469acb23ee46"
+]
+]
+],
+"py:func:30:return u.name": [
+"missing",
+"m.py",
+[],
+[
+[
+"f",
+"#3fe8bd063aae6ca7"
+]
+]
+],
+"py:func:32:LIMIT = 5": [
+"verified",
+"m.py",
+[
+4,
+4
+],
+[]
+],
+"py:func:32:db.delete": [
+"verified",
+"m.py",
+[
+3,
+3
+],
+[]
+],
+"py:func:32:log(u)": [
+"changed",
+"m.py",
+[],
+[
+[
+"f",
+"#3d8d469acb23ee46"
+]
+]
+],
+"py:func:32:return u.name": [
+"verified",
+"m.py",
+[
+5,
+5
+],
+[]
+],
+"py:func:34:LIMIT = 5": [
+"verified",
+"m.py",
+[
+7,
+7
+],
+[]
+],
+"py:func:34:db.delete": [
+"changed",
+"m.py",
+[],
+[
+[
+"f",
+"#3d321a45ce58bf86"
+]
+]
+],
+"py:func:34:log(u)": [
+"verified",
+"m.py",
+[
+2,
+2
+],
+[]
+],
+"py:func:34:return u.name": [
+"verified",
+"m.py",
+[
+8,
+8
+],
+[]
+],
+"py:func:3:LIMIT = 5": [
+"verified",
+"m.py",
+[
+7,
+7
+],
+[]
+],
+"py:func:3:db.delete": [
+"verified",
+"m.py",
+[
+4,
+4
+],
+[]
+],
+"py:func:3:log(u)": [
+"verified",
+"m.py",
+[
+2,
+2
+],
+[]
+],
+"py:func:3:return u.name": [
+"verified",
+"m.py",
+[
+8,
+8
+],
+[]
+],
+"py:func:4:LIMIT = 5": [
+"verified",
+"m.py",
+[
+5,
+5
+],
+[]
+],
+"py:func:4:db.delete": [
+"verified",
+"m.py",
+[
+4,
+4
+],
+[]
+],
+"py:func:4:log(u)": [
+"verified",
+"m.py",
+[
+2,
+2
+],
+[]
+],
+"py:func:4:return u.name": [
+"verified",
+"m.py",
+[
+6,
+6
+],
+[]
+],
+"py:func:5:LIMIT = 5": [
+"verified",
+"m.py",
+[
+4,
+4
+],
+[]
+],
+"py:func:5:db.delete": [
+"verified",
+"m.py",
+[
+3,
+3
+],
+[]
+],
+"py:func:5:log(u)": [
+"verified",
+"m.py",
+[
+2,
+2
+],
+[]
+],
+"py:func:5:return u.name": [
+"verified",
+"m.py",
+[
+5,
+5
+],
+[]
+],
+"py:func:6:LIMIT = 5": [
+"verified",
+"m.py",
+[
+4,
+4
+],
+[]
+],
+"py:func:6:db.delete": [
+"verified",
+"m.py",
+[
+3,
+3
+],
+[]
+],
+"py:func:6:log(u)": [
+"verified",
+"m.py",
+[
+2,
+2
+],
+[]
+],
+"py:func:6:return u.name": [
+"verified",
+"m.py",
+[
+5,
+5
+],
+[]
+],
+"py:func:7:LIMIT = 5": [
+"verified",
+"m.py",
+[
+4,
+4
+],
+[]
+],
+"py:func:7:db.delete": [
+"verified",
+"m.py",
+[
+3,
+3
+],
+[]
+],
+"py:func:7:log(u)": [
+"verified",
+"m.py",
+[
+2,
+2
+],
+[]
+],
+"py:func:7:return u.name": [
+"verified",
+"m.py",
+[
+5,
+5
+],
+[]
+],
+"py:func:8:LIMIT = 5": [
+"changed",
+"m.py",
+[],
+[
+[
+"f",
+"LIMIT = #8101619acb0f71cd"
+]
+]
+],
+"py:func:8:db.delete": [
+"verified",
+"m.py",
+[
+3,
+3
+],
+[]
+],
+"py:func:8:log(u)": [
+"verified",
+"m.py",
+[
+2,
+2
+],
+[]
+],
+"py:func:8:return u.name": [
+"verified",
+"m.py",
+[
+5,
+5
+],
+[]
+],
+"py:func:9:LIMIT = 5": [
+"verified",
+"m.py",
+[
+3,
+3
+],
+[]
+],
+"py:func:9:db.delete": [
+"verified",
+"m.py",
+[
+2,
+2
+],
+[]
+],
+"py:func:9:log(u)": [
+"changed",
+"m.py",
+[],
+[
+[
+"f",
+"#3d8d469acb23ee46"
+]
+]
+],
+"py:func:9:return u.name": [
+"verified",
+"m.py",
+[
+4,
+4
+],
+[]
+],
+"py:guarded:21:fetch(user)": [
+"verified",
+"m.py",
+[
+5,
+5
+],
+[]
+],
+"py:guarded:21:save(user)": [
+"verified",
+"m.py",
+[
+8,
+8
+],
+[]
+],
+"py:guarded:22:fetch(user)": [
+"verified",
+"m.py",
+[
+3,
+3
+],
+[]
+],
+"py:guarded:22:save(user)": [
+"verified",
+"m.py",
+[
+6,
+6
+],
+[]
+],
+"py:guarded:23:fetch(user)": [
+"verified",
+"m.py",
+[
+5,
+5
+],
+[]
+],
+"py:guarded:23:save(user)": [
+"verified",
+"m.py",
+[
+8,
+8
+],
+[]
+],
+"py:guarded:24:fetch(user)": [
+"verified",
+"m.py",
+[
+5,
+5
+],
+[]
+],
+"py:guarded:24:save(user)": [
+"verified",
+"m.py",
+[
+8,
+8
+],
+[]
+],
+"py:guarded:29:fetch(user)": [
+"verified",
+"m.py",
+[
+5,
+5
+],
+[]
+],
+"py:guarded:29:save(user)": [
+"changed",
+"m.py",
+[],
+[
+[
+"h",
+"#c3bb9dd554ce287b"
+]
+]
+],
+"py:guarded:33:fetch(user)": [
+"verified",
+"m.py",
+[
+5,
+5
+],
+[]
+],
+"py:guarded:33:save(user)": [
+"changed",
+"m.py",
+[],
+[
+[
+"h",
+"#c3bb9dd554ce287b"
+]
+]
+],
+"py:klass:14:db.delete": [
+"verified",
+"m.py",
+[
+7,
+7
+],
+[]
+],
+"py:klass:14:return self.size": [
+"verified",
+"m.py",
+[
+8,
+8
+],
+[]
+],
+"py:klass:14:size = 10": [
+"verified",
+"m.py",
+[
+4,
+4
+],
+[]
+],
+"py:klass:15:db.delete": [
+"verified",
+"m.py",
+[
+6,
+6
+],
+[]
+],
+"py:klass:15:return self.size": [
+"verified",
+"m.py",
+[
+7,
+7
+],
+[]
+],
+"py:klass:15:size = 10": [
+"verified",
+"m.py",
+[
+3,
+3
+],
+[]
+],
+"py:klass:16:db.delete": [
+"verified",
+"m.py",
+[
+7,
+7
+],
+[]
+],
+"py:klass:16:return self.size": [
+"verified",
+"m.py",
+[
+8,
+8
+],
+[]
+],
+"py:klass:16:size = 10": [
+"verified",
+"m.py",
+[
+4,
+4
+],
+[]
+],
+"py:klass:17:db.delete": [
+"verified",
+"m.py",
+[
+7,
+7
+],
+[]
+],
+"py:klass:17:return self.size": [
+"verified",
+"m.py",
+[
+8,
+8
+],
+[]
+],
+"py:klass:17:size = 10": [
+"verified",
+"m.py",
+[
+4,
+4
+],
+[]
+],
+"py:klass:18:db.delete": [
+"verified",
+"m.py",
+[
+7,
+7
+],
+[]
+],
+"py:klass:18:return self.size": [
+"verified",
+"m.py",
+[
+8,
+8
+],
+[]
+],
+"py:klass:18:size = 10": [
+"verified",
+"m.py",
+[
+4,
+4
+],
+[]
+],
+"py:klass:19:db.delete": [
+"verified",
+"m.py",
+[
+7,
+7
+],
+[]
+],
+"py:klass:19:return self.size": [
+"verified",
+"m.py",
+[
+8,
+8
+],
+[]
+],
+"py:klass:19:size = 10": [
+"verified",
+"m.py",
+[
+4,
+4
+],
+[]
+],
+"py:klass:20:db.delete": [
+"verified",
+"m.py",
+[
+7,
+7
+],
+[]
+],
+"py:klass:20:return self.size": [
+"verified",
+"m.py",
+[
+8,
+8
+],
+[]
+],
+"py:klass:20:size = 10": [
+"changed",
+"m.py",
+[],
+[
+[
+"A",
+"size = #a2838193f9273215"
+]
+]
+],
+"py:klass:31:db.delete": [
+"changed",
+"m.py",
+[],
+[
+[
+"A.run",
+"#ba0dc5dcf1f33d80"
+]
+]
+],
+"py:klass:31:return self.size": [
+"verified",
+"m.py",
+[
+8,
+8
+],
+[]
+],
+"py:klass:31:size = 10": [
+"verified",
+"m.py",
+[
+4,
+4
+],
+[]
+],
+"py:klass:35:db.delete": [
+"verified",
+"m.py",
+[
+7,
+7
+],
+[]
+],
+"py:klass:35:return self.size": [
+"verified",
+"m.py",
+[
+8,
+8
+],
+[]
+],
+"py:klass:35:size = 10": [
+"verified",
+"m.py",
+[
+4,
+4
+],
+[]
+],
+"py:klass:36:db.delete": [
+"verified",
+"m.py",
+[
+7,
+7
+],
+[]
+],
+"py:klass:36:return self.size": [
+"verified",
+"m.py",
+[
+8,
+8
+],
+[]
+],
+"py:klass:36:size = 10": [
+"verified",
+"m.py",
+[
+4,
+4
+],
+[]
+],
+"py:loop:11:return len(items)": [
+"verified",
+"m.py",
+[
+5,
+5
+],
+[]
+],
+"py:loop:11:send(x)": [
+"verified",
+"m.py",
+[
+4,
+4
+],
+[]
+],
+"py:loop:12:return len(items)": [
+"verified",
+"m.py",
+[
+7,
+7
+],
+[]
+],
+"py:loop:12:send(x)": [
+"verified",
+"m.py",
+[
+6,
+6
+],
+[]
+],
+"py:loop:13:return len(items)": [
+"verified",
+"m.py",
+[
+7,
+7
+],
+[]
+],
+"py:loop:13:send(x)": [
+"verified",
+"m.py",
+[
+6,
+6
+],
+[]
+],
+"py:loop:28:return len(items)": [
+"verified",
+"m.py",
+[
+6,
+6
+],
+[]
+],
+"py:loop:28:send(x)": [
+"changed",
+"m.py",
+[],
+[
+[
+"g",
+"#1d4493f91b665d78"
+]
+]
+],
+"ts:func:0:const LIMIT = 5": [
+"verified",
+"m.ts",
+[
+5,
+5
+],
+[]
+],
+"ts:func:0:db.delete": [
+"verified",
+"m.ts",
+[
+4,
+4
+],
+[]
+],
+"ts:func:0:log(u)": [
+"verified",
+"m.ts",
+[
+2,
+2
+],
+[]
+],
+"ts:func:0:return u.name": [
+"verified",
+"m.ts",
+[
+6,
+6
+],
+[]
+],
+"ts:func:17:const LIMIT = 5": [
+"verified",
+"m.ts",
+[
+4,
+4
+],
+[]
+],
+"ts:func:17:db.delete": [
+"changed",
+"m.ts",
+[],
+[
+[
+"remove",
+"#79e5782b0e2d8ea4"
+]
+]
+],
+"ts:func:17:log(u)": [
+"verified",
+"m.ts",
+[
+2,
+2
+],
+[]
+],
+"ts:func:17:return u.name": [
+"verified",
+"m.ts",
+[
+5,
+5
+],
+[]
+],
+"ts:func:18:const LIMIT = 5": [
+"verified",
+"m.ts",
+[
+3,
+3
+],
+[]
+],
+"ts:func:18:db.delete": [
+"changed",
+"m.ts",
+[],
+[
+[
+"remove",
+"#79e5782b0e2d8ea4"
+]
+]
+],
+"ts:func:18:log(u)": [
+"verified",
+"m.ts",
+[
+2,
+2
+],
+[]
+],
+"ts:func:18:return u.name": [
+"verified",
+"m.ts",
+[
+4,
+4
+],
+[]
+],
+"ts:func:19:const LIMIT = 5": [
+"verified",
+"m.ts",
+[
+4,
+4
+],
+[]
+],
+"ts:func:19:db.delete": [
+"verified",
+"m.ts",
+[
+3,
+3
+],
+[]
+],
+"ts:func:19:log(u)": [
+"verified",
+"m.ts",
+[
+2,
+2
+],
+[]
+],
+"ts:func:19:return u.name": [
+"changed",
+"m.ts",
+[],
+[
+[
+"remove",
+"return #a434cebcf166323d"
+]
+]
+],
+"ts:func:1:const LIMIT = 5": [
+"verified",
+"m.ts",
+[
+5,
+5
+],
+[]
+],
+"ts:func:1:db.delete": [
+"verified",
+"m.ts",
+[
+4,
+4
+],
+[]
+],
+"ts:func:1:log(u)": [
+"verified",
+"m.ts",
+[
+2,
+2
+],
+[]
+],
+"ts:func:1:return u.name": [
+"verified",
+"m.ts",
+[
+6,
+6
+],
+[]
+],
+"ts:func:23:const LIMIT = 5": [
+"verified",
+"m.ts",
+[
+4,
+4
+],
+[]
+],
+"ts:func:23:db.delete": [
+"verified",
+"m.ts",
+[
+3,
+3
+],
+[]
+],
+"ts:func:23:log(u)": [
+"changed",
+"m.ts",
+[],
+[
+[
+"remove",
+"#c777e1195a0b87ac"
+]
+]
+],
+"ts:func:23:return u.name": [
+"verified",
+"m.ts",
+[
+5,
+5
+],
+[]
+],
+"ts:func:24:const LIMIT = 5": [
+"verified",
+"m.ts",
+[
+6,
+6
+],
+[]
+],
+"ts:func:24:db.delete": [
+"changed",
+"m.ts",
+[],
+[
+[
+"remove",
+"#79e5782b0e2d8ea4"
+]
+]
+],
+"ts:func:24:log(u)": [
+"verified",
+"m.ts",
+[
+2,
+2
+],
+[]
+],
+"ts:func:24:return u.name": [
+"verified",
+"m.ts",
+[
+7,
+7
+],
+[]
+],
+"ts:func:2:const LIMIT = 5": [
+"verified",
+"m.ts",
+[
+6,
+6
+],
+[]
+],
+"ts:func:2:db.delete": [
+"verified",
+"m.ts",
+[
+4,
+4
+],
+[]
+],
+"ts:func:2:log(u)": [
+"verified",
+"m.ts",
+[
+2,
+2
+],
+[]
+],
+"ts:func:2:return u.name": [
+"verified",
+"m.ts",
+[
+7,
+7
+],
+[]
+],
+"ts:func:3:const LIMIT = 5": [
+"verified",
+"m.ts",
+[
+8,
+8
+],
+[]
+],
+"ts:func:3:db.delete": [
+"verified",
+"m.ts",
+[
+4,
+4
+],
+[]
+],
+"ts:func:3:log(u)": [
+"verified",
+"m.ts",
+[
+2,
+2
+],
+[]
+],
+"ts:func:3:return u.name": [
+"verified",
+"m.ts",
+[
+9,
+9
+],
+[]
+],
+"ts:func:4:const LIMIT = 5": [
+"verified",
+"m.ts",
+[
+8,
+8
+],
+[]
+],
+"ts:func:4:db.delete": [
+"verified",
+"m.ts",
+[
+4,
+4
+],
+[]
+],
+"ts:func:4:log(u)": [
+"verified",
+"m.ts",
+[
+2,
+2
+],
+[]
+],
+"ts:func:4:return u.name": [
+"verified",
+"m.ts",
+[
+9,
+9
+],
+[]
+],
+"ts:func:5:const LIMIT = 5": [
+"verified",
+"m.ts",
+[
+5,
+5
+],
+[]
+],
+"ts:func:5:db.delete": [
+"verified",
+"m.ts",
+[
+4,
+4
+],
+[]
+],
+"ts:func:5:log(u)": [
+"verified",
+"m.ts",
+[
+2,
+2
+],
+[]
+],
+"ts:func:5:return u.name": [
+"verified",
+"m.ts",
+[
+6,
+6
+],
+[]
+],
+"ts:func:6:const LIMIT = 5": [
+"verified",
+"m.ts",
+[
+4,
+4
+],
+[]
+],
+"ts:func:6:db.delete": [
+"verified",
+"m.ts",
+[
+3,
+3
+],
+[]
+],
+"ts:func:6:log(u)": [
+"verified",
+"m.ts",
+[
+2,
+2
+],
+[]
+],
+"ts:func:6:return u.name": [
+"verified",
+"m.ts",
+[
+5,
+5
+],
+[]
+],
+"ts:func:7:const LIMIT = 5": [
+"changed",
+"m.ts",
+[],
+[
+[
+"remove",
+"LIMIT = #26f4429c3f4005e1"
+]
+]
+],
+"ts:func:7:db.delete": [
+"verified",
+"m.ts",
+[
+3,
+3
+],
+[]
+],
+"ts:func:7:log(u)": [
+"verified",
+"m.ts",
+[
+2,
+2
+],
+[]
+],
+"ts:func:7:return u.name": [
+"verified",
+"m.ts",
+[
+5,
+5
+],
+[]
+],
+"ts:func:8:const LIMIT = 5": [
+"verified",
+"m.ts",
+[
+3,
+3
+],
+[]
+],
+"ts:func:8:db.delete": [
+"verified",
+"m.ts",
+[
+2,
+2
+],
+[]
+],
+"ts:func:8:log(u)": [
+"changed",
+"m.ts",
+[],
+[
+[
+"remove",
+"#c777e1195a0b87ac"
+]
+]
+],
+"ts:func:8:return u.name": [
+"verified",
+"m.ts",
+[
+4,
+4
+],
+[]
+],
+"ts:klass:11:db.delete": [
+"verified",
+"m.ts",
+[
+6,
+6
+],
+[]
+],
+"ts:klass:11:return this.size": [
+"verified",
+"m.ts",
+[
+7,
+7
+],
+[]
+],
+"ts:klass:11:size = 10": [
+"verified",
+"m.ts",
+[
+4,
+4
+],
+[]
+],
+"ts:klass:12:db.delete": [
+"verified",
+"m.ts",
+[
+5,
+5
+],
+[]
+],
+"ts:klass:12:return this.size": [
+"verified",
+"m.ts",
+[
+6,
+6
+],
+[]
+],
+"ts:klass:12:size = 10": [
+"verified",
+"m.ts",
+[
+3,
+3
+],
+[]
+],
+"ts:klass:13:db.delete": [
+"verified",
+"m.ts",
+[
+6,
+6
+],
+[]
+],
+"ts:klass:13:return this.size": [
+"verified",
+"m.ts",
+[
+7,
+7
+],
+[]
+],
+"ts:klass:13:size = 10": [
+"verified",
+"m.ts",
+[
+4,
+4
+],
+[]
+],
+"ts:klass:14:db.delete": [
+"verified",
+"m.ts",
+[
+6,
+6
+],
+[]
+],
+"ts:klass:14:return this.size": [
+"verified",
+"m.ts",
+[
+7,
+7
+],
+[]
+],
+"ts:klass:14:size = 10": [
+"verified",
+"m.ts",
+[
+4,
+4
+],
+[]
+],
+"ts:klass:15:db.delete": [
+"verified",
+"m.ts",
+[
+6,
+6
+],
+[]
+],
+"ts:klass:15:return this.size": [
+"verified",
+"m.ts",
+[
+7,
+7
+],
+[]
+],
+"ts:klass:15:size = 10": [
+"verified",
+"m.ts",
+[
+4,
+4
+],
+[]
+],
+"ts:klass:16:db.delete": [
+"verified",
+"m.ts",
+[
+6,
+6
+],
+[]
+],
+"ts:klass:16:return this.size": [
+"verified",
+"m.ts",
+[
+7,
+7
+],
+[]
+],
+"ts:klass:16:size = 10": [
+"changed",
+"m.ts",
+[],
+[
+[
+"A",
+"size = #088b0ceb48a80225"
+]
+]
+],
+"ts:klass:22:db.delete": [
+"changed",
+"m.ts",
+[],
+[
+[
+"A.run",
+"#efed4c71086467f7"
+]
+]
+],
+"ts:klass:22:return this.size": [
+"verified",
+"m.ts",
+[
+7,
+7
+],
+[]
+],
+"ts:klass:22:size = 10": [
+"verified",
+"m.ts",
+[
+4,
+4
+],
+[]
+],
+"ts:klass:25:db.delete": [
+"verified",
+"m.ts",
+[
+6,
+6
+],
+[]
+],
+"ts:klass:25:return this.size": [
+"verified",
+"m.ts",
+[
+7,
+7
+],
+[]
+],
+"ts:klass:25:size = 10": [
+"verified",
+"m.ts",
+[
+4,
+4
+],
+[]
+],
+"ts:klass:26:db.delete": [
+"verified",
+"m.ts",
+[
+6,
+6
+],
+[]
+],
+"ts:klass:26:return this.size": [
+"verified",
+"m.ts",
+[
+7,
+7
+],
+[]
+],
+"ts:klass:26:size = 10": [
+"verified",
+"m.ts",
+[
+4,
+4
+],
+[]
+],
+"ts:loop:10:return items.length": [
+"verified",
+"m.ts",
+[
+7,
+7
+],
+[]
+],
+"ts:loop:10:send(x)": [
+"verified",
+"m.ts",
+[
+5,
+5
+],
+[]
+],
+"ts:loop:20:return items.length": [
+"verified",
+"m.ts",
+[
+6,
+6
+],
+[]
+],
+"ts:loop:20:send(x)": [
+"changed",
+"m.ts",
+[],
+[
+[
+"g",
+"#51afee6f3f602eb8"
+]
+]
+],
+"ts:loop:21:return items.length": [
+"missing",
+"m.ts",
+[],
+[
+[
+"g",
+"return #7d1838714be130a0"
+]
+]
+],
+"ts:loop:21:send(x)": [
+"missing",
+"m.ts",
+[],
+[
+[
+"g",
+"#51afee6f3f602eb8"
+]
+]
+],
+"ts:loop:9:return items.length": [
+"verified",
+"m.ts",
+[
+6,
+6
+],
+[]
+],
+"ts:loop:9:send(x)": [
+"verified",
+"m.ts",
+[
+4,
+4
+],
+[]
+]
+}

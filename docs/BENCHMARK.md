@@ -205,6 +205,14 @@ appeared on this share of verified memories (`bench/results/caution-*.txt`):
 | Python, unseen | 0.5% | 0.7% |
 | TypeScript, unseen | 0.3% | 0.2% |
 
+Five further kinds of caution (unconditional exit above the statement, a `try` that
+swallows errors, reordered decorators or base classes, changed class options or
+`implements`) were added later and measured on the development projects only, with
+`bench/caution_rate.py`, never on an unseen project. Exact citations: Python (click,
+requests, jinja) 0.95% before and 1.07% after; TypeScript (hono, zod, trpc) 0.88%
+before and after. Replaying the same history with the old and the new detector gave
+identical statuses on every one of about 76,000 replayed memories.
+
 For claims about a statement (calls, raises) it was 0.5 to 2% on unseen projects and up to 3.6% on development ones. The unseen projects were
 run once, after the feature was written. The number of memories flagged outdated
 is identical to the frozen run, so the table above still applies. Whether a

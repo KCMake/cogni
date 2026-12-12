@@ -86,7 +86,7 @@ function update() {
   verdict.className = result.error || !result.trusted ? "bad" : result.caution ? "warn" : "good";
   verdict.textContent = result.error ? result.error
     : !result.trusted ? "Cogni: outdated. Do not rely on it."
-    : result.caution ? "Cogni: same code, but re-read it. A check before it changed."
+    : result.caution ? "Cogni: same code, but re-read it. Something around it changed."
     : "Cogni: still true. Safe to use.";
   $("detail").textContent = result.detail || "";
   $("others").replaceChildren(...(result.others || []).map(([name, flagged]) => {

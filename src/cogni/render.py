@@ -108,7 +108,7 @@ def comparison(before: str, now: str, symbol: str) -> list[str]:
     return [f"    how {symbol} differs from when it was written:", inert("\n".join(diff), "      ")]
 
 
-CAUTION = "VERIFIED WITH A CAUTION: the cited code is unchanged, a check before it is not."
+CAUTION = "VERIFIED WITH A CAUTION: the cited code is unchanged, what surrounds it is not."
 
 
 def checked(item: Checked, tree: WorkTree) -> str:

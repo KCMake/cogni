@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""How often does a verified memory carry a caution about changed early checks?
+"""How often does a verified memory carry a caution (an early check, unreachable code,
+swallowed errors, decorator or base-class order, class options changed)?
 
 Same replay as StaleBench. A caution never changes whether a memory is flagged,
 so this measures only how much extra reading it asks for.

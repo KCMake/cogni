@@ -18,6 +18,7 @@ import warnings
 from dataclasses import asdict, dataclass, field
 from typing import cast
 
+CAUTION_LEVEL = 1  # raised when anchors record something new that cautions use
 MODULE = ""  # scope name for code that is not inside any function or class
 
 PYTHON = (".py", ".pyi")
@@ -74,6 +75,10 @@ class Parsed:
     star_imports: list[tuple[int, str]] = field(default_factory=list)  # from m import *
     bases: dict[str, list[str]] = field(default_factory=dict)  # class -> its base classes
     readable: dict[str, str] = field(default_factory=dict)  # key -> readable form
+    # (scope, kind) -> one tuple of "name<TAB>key" items per definition of that scope.
+    # Kinds: decorators, bases, keywords, implements. Used only for cautions, so it is
+    # kept out of `units`, which decide whether a memory is outdated.
+    layout: dict[tuple[str, str], list[tuple[str, ...]]] = field(default_factory=dict)
 
     def keys(self, scope: str) -> set[str]:
         return {u.key for u in self.units if u.scope == scope}
@@ -173,6 +178,31 @@ def _exits(statements: list[ast.stmt]) -> bool:
     return isinstance(last, (ast.Return, ast.Raise, ast.Continue, ast.Break))
 
 
+def _same_scope(node: ast.AST):
+    """Walk a statement without going into functions, lambdas or classes."""
+    yield node
+    for child in ast.iter_child_nodes(node):
+        if not isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda, ast.ClassDef)):
+            yield from _same_scope(child)
+
+
+BROAD = ("Exception", "BaseException")
+
+
+def _swallowing(handlers: list[ast.ExceptHandler]) -> list[str]:
+    """Broad `except` clauses that never raise again: the error stops there."""
+    found = []
+    for handler in handlers:
+        if any(isinstance(n, ast.Raise) for stmt in handler.body for n in _same_scope(stmt)):
+            continue
+        if handler.type is None:
+            found.append("a bare except")
+            continue
+        types = handler.type.elts if isinstance(handler.type, ast.Tuple) else [handler.type]
+        found += [f"except {n}" for n in (_last_name(t) for t in types) if n in BROAD]
+    return sorted(set(found))
+
+
 def _params(fn: ast.FunctionDef | ast.AsyncFunctionDef):
     """Yield (kind, arg, default) for every parameter."""
     a = fn.args
@@ -198,6 +228,18 @@ class _Collector:
         self.suppressing: tuple[tuple[str, ...], ...] = ()  # `with suppress(...)` blocks
         self.bases: dict[str, list[str]] = {}
         self.readable: dict[str, str] = {}
+        self.layout: dict[tuple[str, str], list[tuple[str, ...]]] = {}
+
+    def swallows(self, names: list[str], what: str) -> tuple[str, ...]:
+        """Cautions-only marker for code that runs where errors are swallowed."""
+        if not names:
+            return ()
+        key = f"~swallowed by {', '.join(names)}"
+        where = f"{what} ({', '.join(names)})"
+        self.readable[key] = (
+            f"it now runs inside {where} that swallows errors, so a failure is silent"
+        )
+        return (key,)
 
     def guarded(self, guard: str, statements: list[ast.stmt], scope: str) -> None:
         outer = self.guards
@@ -244,6 +286,13 @@ class _Collector:
                 found = (f"if {mark(node.test)}",)
             if len(node.orelse) == 1 and isinstance(node.orelse[0], ast.If):
                 found += self.leaves(node.orelse[0])
+        elif isinstance(node, (ast.Return, ast.Raise, ast.Break, ast.Continue)):
+            word = type(node).__name__.lower()
+            key = f"~{word}"
+            self.readable[key] = (
+                f"an unconditional `{word}` now comes before it, so it may never run"
+            )
+            found = (key,)
         return found
 
     def statement(self, node: ast.stmt, scope: str) -> None:
@@ -273,20 +322,28 @@ class _Collector:
                 self.add(scope, node, key, f"with {_src(expr)}", expr, _refs(expr))
                 self.readable[key] = f"with {_src(expr)}"
             self.guards = outer + tuple(f"with {mark(i.context_expr)}" for i in node.items)
-            outer_suppressing = self.suppressing
+            outer_suppressing, outer_exits = self.suppressing, self.exits
             for item in node.items:
                 call = item.context_expr
                 if isinstance(call, ast.Call) and _last_name(call) == "suppress":
-                    self.suppressing += (tuple(_last_name(a) for a in call.args),)
+                    names = tuple(_last_name(a) for a in call.args)
+                    self.suppressing += (names,)
+                    broad = [n for n in names if n in BROAD]
+                    self.exits += self.swallows(
+                        [f"suppress({n})" for n in broad], "a `with suppress(...)`"
+                    )
             self.body(node.body, scope)
-            self.suppressing = outer_suppressing
+            self.suppressing, self.exits = outer_suppressing, outer_exits
             self.guards = outer
         elif isinstance(node, ast.Try) or type(node).__name__ == "TryStar":
             node = cast(ast.Try, node)  # TryStar (3.11+) has the same fields
             outer_handlers = self.handlers
             if node.handlers:
                 self.handlers = outer_handlers + (node.handlers,)
+            outer_exits = self.exits
+            self.exits += self.swallows(_swallowing(node.handlers), "a `try`")
             self.body(node.body, scope)
+            self.exits = outer_exits
             self.handlers = outer_handlers
             for handler in node.handlers:
                 key = f"except {mark(handler.type)}"
@@ -346,8 +403,23 @@ class _Collector:
             self.scopes[name] = (first, node.end_lineno)
         for deco in node.decorator_list:
             self.add(name, deco, f"@{mark(deco)}", f"@{_src(deco)}")
+        decorators = tuple(
+            f"{_src(d.func if isinstance(d, ast.Call) else d)}\t@{mark(d)}"
+            for d in node.decorator_list
+        )
+        self.layout.setdefault((name, "decorators"), []).append(decorators)
         if isinstance(node, ast.ClassDef):
             self.bases[name] = [_src(base) for base in node.bases]
+            self.layout.setdefault((name, "bases"), []).append(
+                tuple(f"{_src(b)}\tbase {mark(b)}" for b in node.bases)
+            )
+            keywords = []
+            for kw in node.keywords:
+                key = f"kw {kw.arg}={mark(kw.value)}"
+                label = f"{kw.arg}={_src(kw.value)}" if kw.arg else f"**{_src(kw.value)}"
+                self.readable[key] = label
+                keywords.append(f"{kw.arg or '**'}\t{key}")
+            self.layout.setdefault((name, "keywords"), []).append(tuple(keywords))
             self.units.append(Unit(name, node.lineno, node.lineno, "class", show="class"))
             for base in node.bases:
                 self.add(name, base, f"base {mark(base)}", f"base {_src(base)}")
@@ -393,6 +465,7 @@ def parse(source: str) -> Parsed | None:
     except (SyntaxError, ValueError, RecursionError):
         return None
     parsed = Parsed(collector.units, collector.scopes, bases=collector.bases)
+    parsed.layout = collector.layout
     parsed.readable = {u.key: u.show for u in collector.units} | collector.readable
     classes = {u.scope for u in collector.units if u.key == "class"}
     for unit in collector.units:
@@ -567,7 +640,7 @@ def _check_types(data: dict) -> None:
     for name in ("path", "symbol", "text", "file_hash", "symbol_hash", "ast_hash", "shape"):
         if name in data and not isinstance(data[name], str):
             raise ValueError(f"{name} is not text")
-    for name in ("start", "end"):
+    for name in ("start", "end", "caution_level"):
         if name in data and type(data[name]) is not int:
             raise ValueError(f"{name} is not a number")
     for name in ("path", "symbol"):  # shown on their own lines in the output
@@ -578,7 +651,7 @@ def _check_types(data: dict) -> None:
             raise ValueError(f"{name} is malformed")
     if not all(p.isprintable() for p, _ in data.get("deps", [])):
         raise ValueError("a path contains control characters")
-    for name in ("guards", "exits"):
+    for name in ("guards", "exits", "layout"):
         for scope, key, items in data.get(name, []):
             if not (strings([scope, key], 2) and strings(items, len(items))):
                 raise ValueError(f"{name} is malformed")
@@ -604,6 +677,8 @@ class Anchor:
     reads: list[tuple[str, str, str]] = field(default_factory=list)  # (name, scope, key)
     guards: list[tuple[str, str, list[str]]] = field(default_factory=list)
     exits: list[tuple[str, str, list[str]]] = field(default_factory=list)  # for cautions
+    layout: list[tuple[str, str, list[str]]] = field(default_factory=list)  # for cautions
+    caution_level: int = 0  # 0: written before `layout` and the "~" exits existed
     shape: str = ""  # hashes of the enclosing code, used to recognise a move
     readable: dict[str, str] = field(default_factory=dict)  # for messages only
 
@@ -623,6 +698,7 @@ class Anchor:
         data["reads"] = [tuple(r) for r in data.get("reads", [])]
         data["guards"] = [(s, k, list(g)) for s, k, g in data.get("guards", [])]
         data["exits"] = [(s, k, list(g)) for s, k, g in data.get("exits", [])]
+        data["layout"] = [(s, k, list(g)) for s, k, g in data.get("layout", [])]
         return cls(**data)
 
 
@@ -714,6 +790,8 @@ def capture(
         {(u.scope, u.key, u.exits) for u in cited if not u.whole and not _defines(u.key)}
     )
     anchor.exits = [(s, k, list(e)) for s, k, e in exits]
+    anchor.caution_level = CAUTION_LEVEL
+    anchor.layout = _layout_of(parsed, {u.scope for u in cited})
     if anchor.symbol:
         anchor.shape = " ".join(sorted(shape_of(parsed, anchor.symbol.split(".")[0]))[:300])
     readable = dict(parsed.readable)
@@ -749,10 +827,28 @@ def capture(
     used = {k for _, k in anchor.facts} | {k for _, k in anchor.deps}
     used |= {g.removeprefix("else of ") for _, _, guards in anchor.guards for g in guards}
     used |= {e for _, _, checks in anchor.exits for e in checks}
+    used |= {i.split("\t", 1)[1] for _, _, items in anchor.layout for i in items}
     anchor.readable = {k: readable[k] for k in sorted(used) if readable.get(k, k) != k}
     anchor.symbol_text_hash = digest(symbol_text(source, parsed, anchor.symbol) or "")
     anchor.symbol_ast_hash = digest(symbol_ast_form(parsed, anchor.symbol))
     return anchor
+
+
+def _layout_of(parsed: Parsed, scopes: set[str]) -> list[tuple[str, str, list[str]]]:
+    """Decorators, base classes and class options of the cited code and what encloses it."""
+    wanted = set()
+    for scope in scopes:
+        parts = scope.split(".") if scope else []
+        wanted |= {".".join(parts[:i]) for i in range(1, len(parts) + 1)}
+    found = []
+    for (scope, kind), definitions in sorted(parsed.layout.items()):
+        if (
+            scope in wanted
+            and len(definitions) == 1
+            and (definitions[0] or kind in ("keywords", "implements"))
+        ):
+            found.append((scope, kind, list(definitions[0])))
+    return found
 
 
 def symbol_range(source: str, symbol: str) -> tuple[int, int]:
