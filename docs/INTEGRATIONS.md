@@ -88,8 +88,8 @@ after `@` in `uses:`. Without the action, the same job is:
 ```
 
 **Not verified:** this was written and validated against GitHub's action and workflow JSON
-schemas (`check-jsonschema --builtin-schema vendor.github-actions` and
-`vendor.github-workflows`), and its two scripts were run by hand, but it has not run on
+schemas (`check-jsonschema --builtin-schema vendor.github-actions` for `action.yml`,
+`vendor.github-workflows` for the samples here), and its two scripts were run by hand, but it has not run on
 GitHub Actions. Treat the first run as the test.
 
 ## pre-commit
@@ -108,7 +108,8 @@ repos:
 ```
 
 The hook is defined in [`.pre-commit-hooks.yaml`](../.pre-commit-hooks.yaml). It takes no
-file names. To run it only before pushing, add `stages: [pre-push]` to the hook entry.
+file names. It was run with `pre-commit try-repo` against a throwaway repository (passes when
+verified, exits 1 when outdated). To run it only before pushing, add `stages: [pre-push]` to the hook entry.
 
 ## Claims in AGENTS.md or CLAUDE.md
 
