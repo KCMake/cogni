@@ -1,0 +1,11 @@
+# What goes into the source distribution. Everything stays in git; this only keeps the
+# sdist small and free of benchmark output. The tests need bench/*.py, docs/playground.html.
+include LICENSE README.md CHANGELOG.md CONTRIBUTING.md SECURITY.md CODE_OF_CONDUCT.md
+graft docs
+graft playground
+graft tests
+include bench/*.py
+include bench/ts_truth.js
+include bench/PREREGISTRATION-*.md
+prune bench/results
+prune bench/agents

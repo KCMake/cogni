@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Report a security problem privately
+    url: https://github.com/KCMake/cogni/security/advisories/new
+    about: Use this for vulnerabilities. Do not put details in a public issue.
