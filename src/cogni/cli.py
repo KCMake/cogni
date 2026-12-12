@@ -71,8 +71,8 @@ def parser() -> argparse.ArgumentParser:
         parents=[where],
         help="verify every memory; exit 1 if any is outdated",
         description="Check every memory against the code and print the outdated ones and "
-        "any with a caution, then a one-line count. Exits 1 if any memory is outdated, or if a memory file is damaged "
-        "(or, with --strict, if a cited file cannot be parsed), "
+        "any with a caution, then a one-line count. Exits 1 if any memory is outdated or a "
+        "memory file is damaged (with --strict, also if a cited file cannot be parsed), "
         "so it can fail a CI job.",
     )
     check.add_argument("--json", action="store_true", help="print the full report as JSON")
