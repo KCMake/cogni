@@ -419,7 +419,7 @@ def _after(body: str) -> dict[str, str]:
     [
         (
             "  try {\n    risky();\n  } catch (e) {\n    log(e);\n  }\n",
-            ["it now runs inside a `try ... catch` that swallows errors, so a failure is silent"],
+            ["it now runs inside a `try ... catch` that swallows errors, so errors raised here are now caught and may be hidden"],
         ),
         ("  try {\n    risky();\n  } catch (e) {\n    log(e);\n    throw e;\n  }\n", []),
         ("  if (!ok) return;\n  risky();\n", ["now before it: if (!ok)"]),

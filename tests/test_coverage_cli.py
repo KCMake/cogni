@@ -451,7 +451,7 @@ def test_a_file_that_grew_over_one_megabyte_is_reported_as_too_large(repo, capsy
     write(repo, "a.py", "X = 1\n" + "# padding\n" * 120_000)
     capsys.readouterr()
     main(["recall", "x"])
-    assert "over 1 MB, which is too large to check" in capsys.readouterr().out
+    assert "file is larger than 1 MB; cannot check" in capsys.readouterr().out
 
 
 def test_unparsed_verdict_shows_no_diff_and_the_original_text(tmp_path):

@@ -80,7 +80,7 @@ def test_only_verified_and_moved_are_trusted():
 def test_files_that_are_not_code_are_matched_as_text_with_whitespace_ignored():
     files = {"conf.yaml": "db:\n  port: 5432\n  host: x\n"}
     assert judge(files, files, "conf.yaml", "port").status == VERIFIED
-    spaced = {"conf.yaml": "db:\n    port:   5432\n\n  host: x\n"}
+    spaced = {"conf.yaml": "db:\n    port:   5432\n\n    host: x\n"}
     assert judge(files, spaced, "conf.yaml", "port").status == VERIFIED
     result = judge(files, edit(files, "conf.yaml", "5432", "5433"), "conf.yaml", "port")
     assert result.status == CHANGED

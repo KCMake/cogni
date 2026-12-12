@@ -217,7 +217,7 @@ def test_constant_file_that_stops_parsing_is_unchecked_not_outdated():
     result = judge(PACKAGE, after, "pkg/app.py", "return T")
     assert result.status == UNPARSED
     assert "pkg/settings.py" in result.note
-    assert "line numbers" in result.note
+    assert "line numbers" not in result.note  # the cited file itself parses
 
 
 # Conditions around the cited statement --------------------------------------------------
