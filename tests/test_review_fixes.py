@@ -27,7 +27,9 @@ def test_named_secrets_are_refused(tmp_path, line):
 
 
 def test_ordinary_constants_are_not_mistaken_for_secrets(tmp_path):
-    store = make(tmp_path, "a.py", 'TOKEN_URL = "https://example.com/oauth/token"\nMAX_TOKENS = 4096\n')
+    store = make(
+        tmp_path, "a.py", 'TOKEN_URL = "https://example.com/oauth/token"\nMAX_TOKENS = 4096\n'
+    )
     assert store.remember("limits", ["a.py:2"]).id
 
 

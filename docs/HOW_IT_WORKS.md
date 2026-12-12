@@ -25,8 +25,8 @@ Python can turn source code into a tree of its meaning with the built-in `ast`
 module. These three lines state the same fact:
 
 ```python
-retries=3
-retries = 3   # try a few times
+retries = 3
+retries = 3  # try a few times
 retries: int = 3
 ```
 
