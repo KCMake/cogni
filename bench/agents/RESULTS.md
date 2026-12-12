@@ -30,4 +30,5 @@ TypeScript: all 6 stale facts flagged, and 3 of the 6 still-true facts flagged t
 
 **What this does not test.** The questions could be re-checked with one search. A
 fair test of the benefit needs facts that are expensive to re-verify, or long tasks
-where an agent acts on a note without re-reading. Neither has been run.
+where an agent acts on a note without re-reading. Neither has been run. A design for that test, with a
+task generator, is in [PLAN-v2.md](PLAN-v2.md); it has not been run either.
