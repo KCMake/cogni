@@ -1,5 +1,7 @@
 # Cogni
 
+[![tests](https://github.com/KCMake/cogni/actions/workflows/ci.yml/badge.svg)](https://github.com/KCMake/cogni/actions/workflows/ci.yml)
+
 **Code memory for AI coding agents that knows when it is out of date.**
 
 Agents that remember things about your codebase have a quiet failure: the code

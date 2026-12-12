@@ -1,18 +1,53 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "cogni-memory"
-version = "0.1.0"
+dynamic = ["version"]  # read from cogni.__version__, so there is one place to change it
 description = "Code memory for AI coding agents that knows when it is out of date"
 readme = "README.md"
-license = { text = "MIT" }
+license = "MIT"
+license-files = ["LICENSE"]
 authors = [{ name = "Kenney Chen" }]
 requires-python = ">=3.10"
+keywords = [
+    "ai-agents",
+    "mcp",
+    "model-context-protocol",
+    "agent-memory",
+    "code-memory",
+    "stale-memory",
+    "static-analysis",
+    "tree-sitter",
+    "claude-code",
+]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Software Development",
+    "Topic :: Software Development :: Quality Assurance",
+    "Typing :: Typed",
+]
 # The grammar version is pinned: a new one could name nodes differently, which
 # would make saved TypeScript facts look changed.
 dependencies = ["mcp>=1.2", "tree-sitter>=0.25", "tree-sitter-typescript>=0.23.2,<0.24"]
+
+[project.urls]
+Homepage = "https://github.com/KCMake/cogni"
+Source = "https://github.com/KCMake/cogni"
+Issues = "https://github.com/KCMake/cogni/issues"
+Changelog = "https://github.com/KCMake/cogni/blob/main/CHANGELOG.md"
+Benchmark = "https://github.com/KCMake/cogni/blob/main/docs/BENCHMARK.md"
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "ruff>=0.6", "mypy>=1.10"]
@@ -22,6 +57,12 @@ cogni = "cogni.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+cogni = ["py.typed"]
+
+[tool.setuptools.dynamic]
+version = { attr = "cogni.__version__" }
 
 [tool.ruff]
 line-length = 100
