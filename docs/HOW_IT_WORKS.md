@@ -90,5 +90,6 @@ query's words, more so when those words are rare.
 different runs. Cogni does the cheap, repeatable check and shows the agent what
 changed so the agent can judge.
 
-**Say OUTDATED when unsure.** A false alarm costs a re-read. A false VERIFIED
-means acting on something untrue.
+**Prefer OUTDATED where the check can tell.** A false alarm costs a re-read. A false
+VERIFIED means acting on something untrue. Some changes are not detected at all (see
+the known gaps in BENCHMARK.md).

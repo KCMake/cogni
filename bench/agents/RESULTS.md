@@ -2,7 +2,7 @@
 
 **No measurable benefit.** Where a question had a clear answer, all 12 agents
 (Claude Haiku) got it right, with no notes, plain notes or Cogni-checked notes. Reading the code was
-cheap enough that stale notes did not mislead them, so there was nothing for a
+cheap enough that stale notes did not mislead them, so there was probably nothing for a
 check to fix. The design is in [PLAN.md](PLAN.md); every answer is in `runs.json`.
 
 | Project | Condition | Correct, clear items | Correct, all items by the answer key | Tool calls | Tokens (mean) |

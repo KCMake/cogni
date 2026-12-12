@@ -122,7 +122,7 @@ yielded claims from only 5 of its 8 starting commits.
 ### Where Cogni does worse
 
 - Socket.IO catch rate is slightly below text search.
-- On Python `raises` and `raises-when` claims it raises more false alarms than
+- On set 1, on Python `raises` and `raises-when` claims it raises more false alarms than
   text search (5.0% and 3.9% against 3.7% and 3.4%), while catching all outdated
   ones where text search catches about half.
 
@@ -143,9 +143,9 @@ raise inside `contextlib.suppress` as caught. It was frozen, the projects were n
 and then each was run once with version 3 and with the previous version
 (`bench/results/unseen2-*`; rows are gzipped).
 
-**Version 3 and version 2 gave the same verdict on every one of the 110,000 checks**
-of set 2, and on every check of set 1 (rerun with version 3: 118,656 rows, no
-difference). So these changes are neither a gain nor a cost on real history. They
+**Version 3 and version 2 gave the same verdict on all 36,665 checks of set 2** (110,000
+rows over three citation widths). The same rerun on set 1 also showed no difference,
+but its rows were not kept. So these changes are neither a gain nor a cost on real history. They
 matter only in the rare cases where a note depends on such a constant.
 
 Exact citations (caught / false alarms / warnings that were right), with 95%
@@ -166,7 +166,7 @@ intervals from resampling projects and starting commits:
 
 By project (exact): Python caught 100% on Pillow and Django REST framework, 99.5%
 on pytest, 91.3% on Sphinx and 90.4% on FastAPI; TypeScript 98.6% on vitest and
-99.8 to 100% elsewhere. False alarms were 0.9 to 2.7% (Python) and 1.1 to 4.4%
+99.8 to 100% elsewhere (Svelte rests on only 157 checks, 44 outdated). False alarms were 0.9 to 2.7% (Python) and 1.1 to 4.4%
 (TypeScript). Cogni missed 20 Python and 4 TypeScript outdated memories in total,
 spread over every kind of claim. Listing them afterwards (no detector change): all
 10 on Sphinx are at the 400-commit horizon in one file, `sphinx/domains/cpp.py`
@@ -205,7 +205,7 @@ appeared on this share of verified memories (`bench/results/caution-*.txt`):
 | Python, unseen | 0.5% | 0.7% |
 | TypeScript, unseen | 0.3% | 0.2% |
 
-For claims about a statement (calls, raises) it was 1 to 3%. The unseen projects were
+For claims about a statement (calls, raises) it was 0.5 to 2% on unseen projects and up to 3.6% on development ones. The unseen projects were
 run once, after the feature was written. The number of memories flagged outdated
 is identical to the frozen run, so the table above still applies. Whether a
 caution is *useful* to an agent has not been measured.

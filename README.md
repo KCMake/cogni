@@ -20,7 +20,7 @@ runs locally, calls no AI model and needs no API key.
           def get(self, url, timeout=DEFAULT_TIMEOUT):
 ```
 
-The cited line above did not change. The constant it reads did.
+The cited code is unchanged in meaning. The constant it reads changed. (Output shortened.)
 
 ## Try it
 
@@ -42,7 +42,7 @@ claude mcp add --scope user cogni -- cogni mcp
 ```
 
 The agent gets four tools: `recall`, `remember`, `update_memory` and `forget`.
-Agents use memory more reliably when the project asks them to, so add this to your
+Agents may skip memory tools unless the project tells them to use them, so add this to your
 `CLAUDE.md` or `AGENTS.md`:
 
 ```markdown
@@ -78,8 +78,9 @@ repository includes one: **StaleBench**. It takes facts from old commits of
 open-source projects, jumps forward 25 to 400 commits, works out which facts are
 still true, and asks each method which memories it would flag.
 
-Two sets of five projects per language were each named in a commit before they were
-downloaded, with the method frozen first. Citing exactly the lines that prove each
+Two sets of five projects per language were each named in a local commit before they were
+downloaded, with the method frozen first (a record of the order of work, not independent
+proof; the history was later rewritten to remove private notes). Citing exactly the lines that prove each
 fact:
 
 | Test set | Checks (outdated) | Method | Outdated caught | True wrongly flagged | Warnings that were right |
@@ -101,7 +102,10 @@ fact:
 
 Read these numbers with their limits:
 
-- **Even with exact citations, 2 to 4 warnings in 10 are wrong**, because most
+- **"Outdated" is the answer key's judgement.** In a small audit of TypeScript labels,
+  independent judges agreed with the key on only 6 of 14 "outdated" ones, so catch
+  rates are relative to a strict key (details in docs/BENCHMARK.md).
+- **Even with exact citations, roughly 2 to 4 warnings in 10 are wrong**, because most
   memories stay true. A warning means "re-read this", not "this is false".
 - **Citation width matters as much as the method.** Wider citations make most
   warnings wrong (false alarms, warnings right; set 1 / set 2):
@@ -179,15 +183,16 @@ says VERIFIED when:
 
 It covers an early `if` that returns, raises, breaks or continues, and a Python
 `assert`, in the same function. It appeared on about 0.5% of verified Python
-memories and 0.3% of TypeScript ones in the unseen test (1 to 2% of those citing a
-statement), and never changes which memories are flagged. In a sample from the
-development projects the changes were real, such as a new argument check.
+memories and 0.3% of TypeScript ones in the unseen test (0.5 to 2% of those citing a
+statement), and never changes which memories are flagged. Reading a sample from the
+development projects, the changes looked real, such as a new argument check; that
+sample is not committed.
 
 It can say OUTDATED for something still true after a rename, an unrelated edit to
 a cited object or import list, or a refactor that keeps the behaviour.
 
-Files that are not Python or TypeScript (`.ts`, `.tsx`, `.mts`, `.cts`) are checked
-by searching for the cited text.
+Python and TypeScript (`.ts`, `.tsx`, `.mts`, `.cts`) files are parsed; other files are
+checked by searching for the cited text.
 
 ## Safety
 
