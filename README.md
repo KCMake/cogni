@@ -73,8 +73,9 @@ non-obvious facts with the narrowest citation that proves them.
 
 ## By hand
 
-Cogni works in any folder that has a `.git` or `.cogni` folder above it (otherwise it
-uses the folder you are in). To try it on a throwaway project:
+Cogni works in any folder that has a `.git` or `.cogni` folder above it. In a folder
+with no project files, in your home folder or in `/`, it refuses to create `.cogni/`
+unless you pass `--root .` (or set `COGNI_ROOT`). To try it on a throwaway project:
 
 ```bash
 mkdir -p /tmp/try/app && cd /tmp/try && git init -q
@@ -101,8 +102,9 @@ cogni forget <id>                                  # no longer useful
 Use `confirm` only after reading the code: it keeps the old wording and makes the
 memory pass again, so after the change above it would wrongly keep saying "10 MB".
 A memory added without `-c` is stored but never checked (UNCHECKED). Exit codes: 0 fine,
-1 `check` found outdated or unreadable memories, 2 a mistake in the command (the message
-says how to fix it).
+1 `check` found outdated memories or damaged memory files, 2 a mistake in the command (the
+message says how to fix it). A cited file that cannot be parsed is UNCHECKED and does not
+make `check` exit 1 unless you pass `--strict`.
 
 What you can cite with `-c` (the same strings work in the agent's `remember` tool):
 

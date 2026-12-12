@@ -193,10 +193,10 @@ P(the agent then gets it right) minus what an unflagged note costs.
 - `default` family: Cogni should flag nearly all (it watches the constant; on the
   synthetic test repository it does). If an agent that is told a note is outdated then
   does as well as with no notes (30% to 40%), lift is about 0.25 to 0.35.
-- `fanout` and `calls`: in a diagnostic over 202 notes from a 70-task relaxed dry run
+- `fanout` and `calls`: in a diagnostic over roughly 200 notes from a 65 to 70-task relaxed dry run
   on click, requests and jinja (small repositories, selection-biased, so only
-  indicative), Cogni flagged 6 of 60 stale count-type notes (10%), and also 11 of 136
-  true ones (8%). Lift here is close to 0 by construction.
+  indicative; the exact counts vary slightly with the Cogni version), Cogni flagged about
+  10% of stale count-type notes and about 8% of true ones. Lift here is close to 0 by construction.
 - With the pre-registered mix of 50% `default`, 25% `fanout`, 25% `calls`, the
   pooled lift is about 0.12 to 0.17. If agents under-use labels, less.
 
@@ -241,7 +241,7 @@ no agents at all by the deterministic StaleBench. Go to Stage B only if Stage A 
 
 `make_tasks_v2.py generate --repo ... --n 10 --relaxed` took about 6 seconds and made
 10 tasks (5 stale; 8 `fanout`, 1 `calls`, 1 `default`: two of the three repositories have
-no cross-file defaults at all), re-verified 120 values against git with no problems, and wrote byte-identical output on a second run. In the dry run Cogni labelled the target note `OUTDATED` for 1 of the 5 stale tasks
+no cross-file defaults at all), re-verified 120 values against git with no problems, and wrote byte-identical output on a second run (the committed file predates the later caution changes, so regenerating it with the current code differs in one note). In the dry run Cogni labelled the target note `OUTDATED` for 1 of the 5 stale tasks
 and for 1 of the 5 fresh ones (a moved file it could not follow). The file is
 `tasks-v2-dryrun.json`. It is a demonstration, not an experiment set (relaxed gates,
 small repositories).

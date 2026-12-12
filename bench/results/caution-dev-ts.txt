@@ -1,14 +1,14 @@
 hono: 69 of 4059 (1.7%)
 zod: 7 of 3888 (0.2%)
-trpc: 29 of 4034 (0.7%)
+trpc: 29 of 4033 (0.7%)
 
 Verified memories that carried a caution:
-  exact: 105 of 11981 (0.9%)
-  padded: 118 of 11502 (1.0%)
-  whole-symbol: 72 of 10487 (0.7%)
+  exact: 105 of 11980 (0.9%)
+  padded: 118 of 11501 (1.0%)
+  whole-symbol: 72 of 10486 (0.7%)
   by kind of claim, exact citations:
     base: 0 of 1406 (0.0%)
-    calls: 21 of 1337 (1.6%)
+    calls: 21 of 1336 (1.6%)
     constant: 0 of 1404 (0.0%)
     default: 0 of 955 (0.0%)
     field: 0 of 1396 (0.0%)

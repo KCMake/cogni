@@ -251,7 +251,7 @@ def _changed_exits(anchor: Anchor, tree: Tree, home: str) -> tuple[str, ...]:
 
 
 def _shown(anchor: Anchor, parsed, item: str) -> str:
-    key = item.split("\t", 1)[1]
+    key = item.partition("\t")[2] or item
     text = parsed.readable.get(key) or anchor.describe(key)
     return text.removeprefix("base ").removeprefix("extends ")
 

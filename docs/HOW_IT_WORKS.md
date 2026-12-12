@@ -83,6 +83,7 @@ been measured.
 | `detectors.py` | are the facts still there? |
 | `store.py` | save, load and search memories |
 | `worktree.py` | read files safely: no secrets, nothing outside the repository |
+| `cache.py` | size-bounded cache for parsed files |
 | `server.py` | lets agents call Cogni over MCP |
 | `cli.py`, `render.py` | the command and its output |
 | `bench/` | StaleBench and the agent experiment |

@@ -4,8 +4,11 @@ include LICENSE README.md CHANGELOG.md CONTRIBUTING.md SECURITY.md CODE_OF_CONDU
 graft docs
 graft playground
 graft tests
+graft examples
+global-exclude __pycache__ *.pyc
 include bench/*.py
 include bench/ts_truth.js
+include bench/agents/make_tasks_v2.py
 include bench/PREREGISTRATION-*.md
 prune bench/results
 prune bench/agents

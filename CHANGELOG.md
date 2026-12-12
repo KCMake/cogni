@@ -34,6 +34,22 @@ method; they are not package versions.
   removed, changed or added (an `if` that returns, raises, breaks or continues, or a
   Python `assert`), the answer is "VERIFIED WITH A CAUTION" and names the check. It never
   changes which memories are flagged as outdated.
+- **More cautions** (they never change which memories are flagged as outdated): an
+  unconditional `return`, `raise`, `break` or `continue` added above the cited statement;
+  the statement newly wrapped in a `try` that swallows errors; decorators reordered or
+  their arguments changed; base classes reordered; class options (`metaclass=`,
+  `frozen=True`) or TypeScript `implements` changed.
+- **UNCHECKED for files this Python cannot parse.** A syntax error, or syntax newer than
+  the running Python, now reports UNCHECKED instead of OUTDATED. `cogni check` exits 0 for
+  it unless `--strict` is given. Anchors record the Python version they were made with.
+- **`--root DIR`** (and `COGNI_ROOT`) to choose the project. Cogni refuses to create
+  `.cogni/` in a home folder, `/` or a folder with no project files unless told to, and
+  reports a mistyped `--root` instead of creating it.
+- **Faster `check`** when many memories point at moved or deleted files (a 3000-file test
+  repository went from 9.7 s to 0.3 s with identical verdicts). File reads and parsed
+  trees are cached within a run, and the parse cache is bounded by size.
+- **Locking and hostile files.** All writes take the lock and wait up to 30 s. Damaged or
+  hostile memory files are reported rather than crashing.
 - **Clearer output.** Outdated memories show the value that is there now and every
   reason they are outdated. Duplicate memories are skipped. Plural words find singular
   notes. Common citation styles are accepted, and error messages say what to fix.
@@ -58,7 +74,7 @@ method; they are not package versions.
   repository: stored fields are validated, crafted ids cannot reach other files, stored
   text cannot forge a VERIFIED line, symlinked stores are refused, and malformed,
   conflicted, very large or non-UTF-8 files are reported instead of crashing.
-- Line length and file size are capped, and memory ids are never reused.
+- Line length and file size are capped, and a new memory never overwrites an existing id.
 
 ### Fixed
 

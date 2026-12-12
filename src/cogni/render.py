@@ -160,7 +160,7 @@ def unreadable(names: list[str]) -> str:
 
 def saved(memory: Memory) -> str:
     out = [f"Saved memory {memory.id}."]
-    out += [inert(one_line(w, 500), "") for w in memory.warnings]
+    out += [inert(one_line(w, 900), "") for w in memory.warnings]
     if not memory.anchors:
         out.append("No code was cited, so Cogni cannot tell if this ever goes out of date.")
     for anchor in memory.anchors:

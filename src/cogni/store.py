@@ -362,6 +362,8 @@ class Store:
         # .cogni/ is created in it.
         self.explicit = bool(root) or bool(os.environ.get("COGNI_ROOT"))
         self.root = Path(root).resolve() if root else find_root()
+        if self.explicit and not self.root.is_dir():
+            raise CogniError(f"{self.root} is not a folder; check --root or COGNI_ROOT")
         self.folder = self.root / ".cogni" / "memories"
 
     def tree(self) -> WorkTree:

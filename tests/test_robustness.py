@@ -237,6 +237,7 @@ def test_an_existing_store_keeps_working_without_markers(guessed):
 def test_an_explicit_root_is_trusted(tmp_path, monkeypatch):
     monkeypatch.setenv("COGNI_ROOT", str(tmp_path))
     assert Store().remember("a fact").id
+    (tmp_path / "other").mkdir()
     assert Store(tmp_path / "other").explicit
 
 

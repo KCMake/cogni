@@ -71,10 +71,16 @@ def parser() -> argparse.ArgumentParser:
         parents=[where],
         help="verify every memory; exit 1 if any is outdated",
         description="Check every memory against the code and print the outdated ones and "
-        "any with a caution, then a one-line count. Exits 1 if any memory is outdated or "
-        "unreadable, so it can fail a CI job.",
+        "any with a caution, then a one-line count. Exits 1 if any memory is outdated, or if a memory file is damaged "
+        "(or, with --strict, if a cited file cannot be parsed), "
+        "so it can fail a CI job.",
     )
     check.add_argument("--json", action="store_true", help="print the full report as JSON")
+    check.add_argument(
+        "--strict",
+        action="store_true",
+        help="also exit 1 when a cited file cannot be parsed (UNCHECKED), for CI gates",
+    )
 
     for name, help_text, long_text in (
         (
@@ -140,7 +146,7 @@ def from_here(store: Store, citations: list[str] | None) -> list[str] | None:
     return result
 
 
-def run_check(store: Store, as_json: bool) -> int:
+def run_check(store: Store, as_json: bool, strict: bool = False) -> int:
     results = store.verify_all()
     outdated = [r for r in results if r.outdated]
     unchecked = sum(r.status == UNCITED for r in results)
@@ -186,7 +192,7 @@ def run_check(store: Store, as_json: bool) -> int:
             f"{count}: {verified} verified{note}, {len(outdated)} outdated, "
             f"{unchecked} cite no code{cannot}."
         )
-    return 1 if outdated or damaged else 0
+    return 1 if outdated or damaged or (strict and unparsed) else 0
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -219,7 +225,7 @@ def main(argv: list[str] | None = None) -> int:
             if damaged:
                 print(render.unreadable(damaged), file=sys.stderr)
         elif args.command == "check":
-            return run_check(store, args.json)
+            return run_check(store, args.json, args.strict)
         elif args.command == "confirm":
             print(render.saved(store.confirm(args.id, from_here(store, args.cite))))
         elif args.command == "update":
@@ -229,6 +235,12 @@ def main(argv: list[str] | None = None) -> int:
             print(f"Deleted {args.id}.")
     except CogniError as error:
         print(f"cogni: {error}", file=sys.stderr)
+        return 2
+    except OSError as error:  # an unwritable or mistyped folder is a mistake, not a crash
+        print(
+            f"cogni: {error.strerror or error}" + (f": {error.filename}" if error.filename else ""),
+            file=sys.stderr,
+        )
         return 2
     return 0
 
