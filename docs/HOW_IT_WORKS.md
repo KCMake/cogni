@@ -19,6 +19,10 @@ The hard part is what "re-check" means:
 
 Cogni asks: **are the facts in those lines still true of the same function?**
 
+Anchoring a note to code and re-checking it is not new; other tools do it with file,
+symbol or snippet hashes. [RELATED_WORK.md](RELATED_WORK.md) compares them with Cogni,
+including what they do better.
+
 ## Syntax trees
 
 Python can turn source code into a tree of its meaning with the built-in `ast`
@@ -106,3 +110,6 @@ changed so the agent can judge.
 **Prefer OUTDATED where the check can tell.** A false alarm costs a re-read. A false
 VERIFIED means acting on something untrue. Some changes are not detected at all (see
 the known gaps in BENCHMARK.md).
+
+To see how these choices compare with other tools, and which of them already existed,
+read [RELATED_WORK.md](RELATED_WORK.md).
