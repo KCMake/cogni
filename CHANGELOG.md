@@ -78,6 +78,13 @@ method; they are not package versions.
 
 ### Fixed
 
+- Review follow-ups: moving between `with_metaclass(Y)`, `@six.add_metaclass(Y)` and
+  `metaclass=Y` no longer raises a class-options caution, and a first class option is
+  reported as "added". The swallowed-error caution no longer says the failure is silent. A
+  Python file that grows past 1 MB is UNCHECKED, not gone. The "cite line numbers" advice
+  appears only when the cited file is the unparseable one, and a deeply nested file is
+  described as such. The README links work on PyPI. Memory files keep non-ASCII code
+  readable; invisible and unencodable characters are still written as `\u` escapes.
 - `confirm` could move a memory onto an identical line elsewhere, and a nested checkout
   could use the outer repository's memory. `confirm` now runs the same secret check as
   `add`.

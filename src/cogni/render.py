@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import difflib
+import textwrap
 import unicodedata
 
 from .detectors import MOVED, UNPARSED, VERIFIED
@@ -160,7 +161,9 @@ def unreadable(names: list[str]) -> str:
 
 def saved(memory: Memory) -> str:
     out = [f"Saved memory {memory.id}."]
-    out += [inert(one_line(w, 900), "") for w in memory.warnings]
+    for warning in memory.warnings:  # wrapped, not cut: the advice comes last
+        lines = textwrap.wrap(one_line(warning, 1200), 260)
+        out += [inert(line, "" if i == 0 else "  ") for i, line in enumerate(lines)]
     if not memory.anchors:
         out.append("No code was cited, so Cogni cannot tell if this ever goes out of date.")
     for anchor in memory.anchors:

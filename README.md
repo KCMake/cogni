@@ -26,7 +26,7 @@ The cited code is unchanged in meaning. The constant it reads changed. (Output s
 
 ## Try it
 
-**In a browser:** download [docs/playground.html](docs/playground.html), open it and
+**In a browser:** download [docs/playground.html](https://github.com/KCMake/cogni/blob/main/docs/playground.html), open it and
 edit code to see what each method concludes.
 
 **Installed** (Python 3.10 or newer and [pipx](https://pipx.pypa.io) or
@@ -45,8 +45,8 @@ Without pipx or uv, `python -m venv .venv && .venv/bin/pip install .` works too;
 give the agent the full path to `.venv/bin/cogni`.
 
 A complete agent session you can run is in
-[examples/agent_session.py](examples/agent_session.py), and
-[docs/QUICKSTART.md](docs/QUICKSTART.md) is the same material on one page.
+[examples/agent_session.py](https://github.com/KCMake/cogni/blob/main/examples/agent_session.py), and
+[docs/QUICKSTART.md](https://github.com/KCMake/cogni/blob/main/docs/QUICKSTART.md) is the same material on one page.
 
 ## Connect it to Claude Code
 
@@ -145,7 +145,7 @@ fact:
 | | | search for the cited text | 89.5% | 4.5% | 60% |
 | | | the same, following moved files | 84.2% | 3.4% | 65% |
 
-![False alarm rate by method, Python test set 1](docs/false-alarms.svg)
+![False alarm rate by method, Python test set 1](https://raw.githubusercontent.com/KCMake/cogni/main/docs/false-alarms.svg)
 
 Read these numbers with their limits:
 
@@ -172,11 +172,11 @@ Read these numbers with their limits:
   methods, fields, base classes, calls, raises), not claims about behaviour.
 - The comparison methods are minimal versions of each idea written for this study,
   not the existing tools themselves.
-- **No benefit to agents has been shown.** A [small pilot](bench/agents/RESULTS.md)
+- **No benefit to agents has been shown.** A [small pilot](https://github.com/KCMake/cogni/blob/main/bench/agents/RESULTS.md)
   found none: agents that could cheaply re-read the code answered correctly with
   or without notes.
 
-[docs/BENCHMARK.md](docs/BENCHMARK.md) has the method, full tables and history.
+[docs/BENCHMARK.md](https://github.com/KCMake/cogni/blob/main/docs/BENCHMARK.md) has the method, full tables and history.
 
 ## How it works
 
@@ -194,7 +194,7 @@ type hints and moved lines do not matter. A changed value, condition or referenc
 constant usually does (see the gaps below). If a function moves to another file, Cogni follows it when one
 candidate matches and resembles the original.
 
-[docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md) explains the whole thing.
+[docs/HOW_IT_WORKS.md](https://github.com/KCMake/cogni/blob/main/docs/HOW_IT_WORKS.md) explains the whole thing.
 
 ## What it misses
 
@@ -249,7 +249,8 @@ one-line reason:
 - an unconditional `return`, `raise`, `throw`, `break` or `continue` now comes before the
   cited statement in the same block, so it may never run
 - the cited statement now sits inside a `try` whose `except Exception`, bare `except` or
-  `catch` never raises again (or a `with suppress(Exception)`), so a failure is silent.
+  `catch` never raises again (or a `with suppress(Exception)`), so errors raised there are
+  now caught and may be hidden.
   Narrow handlers such as `except KeyError`, and `try/finally`, are not reported
 - the decorators of the cited function or class, or of the class around it, were reordered,
   or the arguments of one changed (`@dataclass(frozen=True)` to `@dataclass()`)

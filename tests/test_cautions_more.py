@@ -312,7 +312,7 @@ def test_base_classes_of_a_dotted_scope_count():
 def test_added_class_keyword_is_a_caution(old, new):
     result = verdict("a.py", CLS, CLS.replace(old, new), "db.delete")
     assert result.trusted
-    assert len(result.cautions) == 1 and "class options of A changed" in result.cautions[0]
+    assert len(result.cautions) == 1 and "class options of A added" in result.cautions[0]
 
 
 def test_changed_class_keyword_is_a_caution():

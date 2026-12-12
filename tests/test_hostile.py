@@ -139,7 +139,9 @@ def test_a_file_grown_past_the_limit_is_not_called_gone(repo):
     store = Store()
     store.remember("x is 30", ["a.py:1"])
     (repo / "a.py").write_text("X = 30\n" + "#" * 1_100_000)
-    assert "too large to check" in output(store)
+    text = output(store)
+    assert "file is larger than 1 MB; cannot check" in text
+    assert "UNCHECKED" in text and "OUTDATED" not in text
 
 
 def test_latin1_edits_are_still_seen(repo):
