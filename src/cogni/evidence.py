@@ -54,16 +54,20 @@ def _version(label: str) -> tuple[int, ...] | None:
         return None
 
 
+TOO_DEEP = "too deeply nested"
+
+
 def syntax_problem(source: str) -> str:
     """Where this Python gives up on a file, such as "line 4: invalid syntax"."""
     try:
         with warnings.catch_warnings():
             warnings.simplefilter("ignore", SyntaxWarning)
-            ast.parse(source.removeprefix("\ufeff"))
+            tree = ast.parse(source.removeprefix("\ufeff"))
+        _Collector().body(tree.body, MODULE)  # parse() fails on the same files
     except SyntaxError as error:
         return f"line {error.lineno}: {error.msg}" if error.lineno else str(error.msg)
     except RecursionError:
-        return "too deeply nested"
+        return TOO_DEEP
     except ValueError as error:
         return str(error)
     return ""
@@ -85,6 +89,11 @@ def cannot_parse(path: str, source: str, remembered: str = "") -> str:
     now = python_label()
     problem = syntax_problem(source)
     where = f" ({problem})" if problem else ""
+    if problem == TOO_DEEP:  # not a syntax error, and a newer Python would not help
+        return (
+            f"{path} is too deeply nested to analyse under Python {now}: flatten the "
+            "deepest expression or split the file"
+        )
     older, written = _version(now), _version(remembered)
     if older and written and written > older:
         remembered = ".".join(map(str, written))
@@ -300,7 +309,8 @@ class _Collector:
         key = f"~swallowed by {', '.join(names)}"
         where = f"{what} ({', '.join(names)})"
         self.readable[key] = (
-            f"it now runs inside {where} that swallows errors, so a failure is silent"
+            f"it now runs inside {where} that swallows errors, "
+            "so errors raised here are now caught and may be hidden"
         )
         return (key,)
 

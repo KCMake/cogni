@@ -17,6 +17,7 @@ import secrets
 import stat
 import tempfile
 import time
+import unicodedata
 from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -142,9 +143,9 @@ def parse_citation(tree: WorkTree, citation: str, warnings: list[str] | None = N
     unreadable = path.endswith(PYTHON + TYPESCRIPT) and parse_file(path, source) is None
     if warnings is not None and unreadable:
         warnings.append(
-            f"Warning: {cannot_parse(path, source)}. Until it parses, {citation} is "
-            "checked as plain text only (whitespace ignored): a moved function or a "
-            "changed constant it relies on will not be noticed."
+            f"Warning: {cannot_parse(path, source)}. Until it parses, citations into it are "
+            "checked as plain text only: a moved function or a changed constant they "
+            "rely on will not be noticed."
         )
     return anchor
 
@@ -154,6 +155,30 @@ def _refuse_secrets(anchor: Anchor, citation: str) -> None:
     kind = find_secret("\n".join([anchor.text, *anchor.readable.values()]))
     if kind:
         raise CogniError(f"{citation} would copy what looks like {kind} into .cogni/")
+
+
+UNSEEN = {"Cc", "Cf", "Cs", "Zl", "Zp"}  # the same set that render.py hides
+
+
+def _dump(data: object) -> str:
+    """JSON that keeps non-ASCII code readable in a diff.
+
+    Characters that cannot be seen or cannot be encoded as UTF-8 (control, invisible
+    formatting, direction and separator characters, and lone surrogates) are still
+    written as \\u escapes, so a reviewer sees them and a memory with one in it saves.
+    """
+    out = []
+    for char in json.dumps(data, indent=2, ensure_ascii=False):
+        if char != "\n" and unicodedata.category(char) in UNSEEN:
+            code = ord(char)
+            if code > 0xFFFF:  # JSON spells these as a surrogate pair
+                code -= 0x10000
+                out.append(f"\\u{0xD800 + (code >> 10):04x}\\u{0xDC00 + (code & 0x3FF):04x}")
+            else:
+                out.append(f"\\u{code:04x}")
+        else:
+            out.append(char)
+    return "".join(out)
 
 
 def _locate(path: str, source: str, symbol: str, param: str | None) -> tuple[str, int, int]:
@@ -483,7 +508,7 @@ class Store:
     def _save(self, memory: Memory) -> None:
         for anchor in memory.anchors:
             _refuse_secrets(anchor, anchor.path)
-        body = json.dumps(memory.to_dict(), indent=2) + "\n"
+        body = _dump(memory.to_dict()) + "\n"
         if len(body.encode("utf-8")) > MAX_FILE // 2:
             raise CogniError("that memory would be too large to store; cite fewer or shorter lines")
         self._prepare()

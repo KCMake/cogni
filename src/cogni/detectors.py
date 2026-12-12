@@ -10,6 +10,7 @@ approaches so they can be compared on equal terms.
 
 from __future__ import annotations
 
+import ast
 from collections import Counter
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
@@ -171,7 +172,9 @@ def _lost_deps(anchor: Anchor, tree: Tree, home: str) -> tuple[tuple, str]:
                 homes.append((other_path, None))
         if len(_prefer_same_name(path, homes)) != 1:
             if source is not None and where.endswith(PYTHON):
-                unreadable = unreadable or cannot_parse(where, source, anchor.python) + LINE_NUMBERS
+                # Citing line numbers helps only when the cited file is the unreadable one.
+                advice = LINE_NUMBERS if where == home else ""
+                unreadable = unreadable or cannot_parse(where, source, anchor.python) + advice
             else:
                 lost.append((MODULE, key))
     return tuple(dict.fromkeys(lost)), unreadable
@@ -256,6 +259,57 @@ def _shown(anchor: Anchor, parsed, item: str) -> str:
     return text.removeprefix("base ").removeprefix("extends ")
 
 
+METACLASS_HELPERS = ("with_metaclass", "add_metaclass")  # six, future, Django's old six copy
+
+
+def _normal(text: str) -> str:
+    try:
+        return ast.unparse(ast.parse(text.strip(), mode="eval").body)
+    except (SyntaxError, ValueError, RecursionError):
+        return text.strip()
+
+
+def _metaclasses(shown: list[str]) -> set[str]:
+    """The metaclasses named by `metaclass=Y`, `with_metaclass(Y, ...)` and
+    `@six.add_metaclass(Y)`, given the source text of class options, bases and decorators."""
+    found = set()
+    for text in shown:
+        if text.startswith("metaclass="):
+            found.add(_normal(text.removeprefix("metaclass=")))
+            continue
+        try:
+            call = ast.parse(text.removeprefix("@"), mode="eval").body
+        except (SyntaxError, ValueError, RecursionError):
+            continue
+        if isinstance(call, ast.Call) and call.args:
+            func = call.func
+            name = func.attr if isinstance(func, ast.Attribute) else getattr(func, "id", "")
+            if name in METACLASS_HELPERS:
+                found.add(_normal(ast.unparse(call.args[0])))
+    return found
+
+
+def _same_metaclass(anchor: Anchor, parsed, scope: str) -> bool:
+    """True when the class had a metaclass when the memory was written and has the
+    same one now, however it is spelled (`with_metaclass(Y, B)` against `metaclass=Y`)."""
+    kinds = ("keywords", "bases", "decorators")
+    before = [
+        _shown(anchor, parsed, i)
+        for s, k, items in anchor.layout
+        if s == scope
+        for i in items
+        if k in kinds
+    ]
+    now = [
+        _shown(anchor, parsed, i)
+        for k in kinds
+        for definition in parsed.layout.get((scope, k), [])[:1]
+        for i in definition
+    ]
+    wanted = _metaclasses(before)
+    return bool(wanted) and wanted == _metaclasses(now)
+
+
 def _changed_layout(anchor: Anchor, tree: Tree, home: str) -> tuple[str, ...]:
     """Decorators, base classes and class options that changed without the cited
     code itself changing: the order of decorators and bases, arguments passed to a
@@ -290,7 +344,14 @@ def _changed_layout(anchor: Anchor, tree: Tree, home: str) -> tuple[str, ...]:
                     was, is_ = _shown(anchor, parsed, item), _shown(anchor, parsed, other)
                     notes[f"decorator{place} changed: was {was}; now {is_}"] = None
         elif kind == "keywords":
-            notes[f"class options{place} changed: was {show_before}; now {show_now}"] = None
+            if _same_metaclass(anchor, parsed, scope):  # only the spelling of the metaclass
+                others = [i for i in recorded if not i.startswith("metaclass\t")]
+                if others == [i for i in now if not i.startswith("metaclass\t")]:
+                    continue
+            if not recorded:
+                notes[f"class options{place} added: {show_now}"] = None
+            else:
+                notes[f"class options{place} changed: was {show_before}; now {show_now}"] = None
         elif kind == "implements":
             notes[f"`implements`{place} changed: was {show_before}; now {show_now}"] = None
     return tuple(notes)
@@ -325,8 +386,15 @@ def check(
     return verdict
 
 
+TOO_LARGE = "file is larger than 1 MB; cannot check"
+
+
 def _check_facts(anchor: Anchor, tree: Tree, follow_moves: bool) -> Verdict:
     source = tree.read(anchor.path)
+    too_large = getattr(tree, "too_large", None)
+    if source is None and too_large is not None and too_large(anchor.path):
+        # The file is still there: it grew past what Cogni reads, which is not "gone".
+        return Verdict(UNPARSED, anchor.path, None, note=f"{anchor.path}: {TOO_LARGE}")
 
     if not anchor.facts:  # not Python, or only comments/docstrings were cited
         if source is None:

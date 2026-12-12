@@ -146,6 +146,10 @@ class WorkTree:
     the same size, timestamps and identity on disk, so a tree that lives for a
     long time never returns text that has since changed. Inside `snapshot()` that
     check is skipped as well: the repository is treated as frozen for one run.
+
+    The list of files from `code_files()` is different: it is remembered until the
+    next `snapshot()` starts, so a file added in between is not listed before then.
+    `Store.recall` and `verify_all` each run inside a snapshot, so they start from a fresh list.
     """
 
     def __init__(self, root: Path):
@@ -266,7 +270,8 @@ class WorkTree:
 
     def too_large(self, path: str) -> bool:
         try:
-            return (self.root / self.relative(path)).stat().st_size > MAX_BYTES
+            full = self.root / self.relative(path)
+            return full.is_file() and full.stat().st_size > MAX_BYTES
         except (UnsafePath, OSError, RuntimeError, ValueError):
             return False
 

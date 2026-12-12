@@ -533,7 +533,7 @@ class _Collector:
                 key = "~swallowed by catch"
                 self.readable[key] = (
                     "it now runs inside a `try ... catch` that swallows errors, "
-                    "so a failure is silent"
+                    "so errors raised here are now caught and may be hidden"
                 )
                 self.exits += (key,)
             self.statement(body, scope)
