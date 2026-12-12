@@ -1,0 +1,40 @@
+{
+ "version": 1,
+ "gap": 400,
+ "worlds": [
+  {
+   "world": "prisma",
+   "old": "633e7ad87aeaebb2c121198e6f2c97f2235ec793",
+   "new": "b157b8791eaa4e47522a6b47451fbdd5284cfe61",
+   "gap": 400,
+   "first_parent_commits": 6454,
+   "families": {
+    "default": {
+     "facts": 0,
+     "stale": 0,
+     "strict": 0,
+     "strict_stale": 0,
+     "pass": 0,
+     "pass_stale": 0,
+     "pass_stale_capped": 0,
+     "pass_stale_touched": 0,
+     "pass_stale_constants": 0
+    }
+   },
+   "dropped": {}
+  }
+ ],
+ "totals": {
+  "default": {
+   "facts": 0,
+   "stale": 0,
+   "strict": 0,
+   "strict_stale": 0,
+   "pass": 0,
+   "pass_stale": 0,
+   "pass_stale_capped": 0,
+   "pass_stale_touched": 0,
+   "pass_stale_constants": 0
+  }
+ }
+}

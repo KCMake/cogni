@@ -1,0 +1,40 @@
+{
+ "version": 1,
+ "gap": 400,
+ "worlds": [
+  {
+   "world": "nest",
+   "old": "55fa17196fdc792529113cb4b4cf383a92a3d71b",
+   "new": "f4ec6fd9ff3881a2d8cc724b1c99de6be27048d3",
+   "gap": 400,
+   "first_parent_commits": 9410,
+   "families": {
+    "default": {
+     "facts": 0,
+     "stale": 0,
+     "strict": 0,
+     "strict_stale": 0,
+     "pass": 0,
+     "pass_stale": 0,
+     "pass_stale_capped": 0,
+     "pass_stale_touched": 0,
+     "pass_stale_constants": 0
+    }
+   },
+   "dropped": {}
+  }
+ ],
+ "totals": {
+  "default": {
+   "facts": 0,
+   "stale": 0,
+   "strict": 0,
+   "strict_stale": 0,
+   "pass": 0,
+   "pass_stale": 0,
+   "pass_stale_capped": 0,
+   "pass_stale_touched": 0,
+   "pass_stale_constants": 0
+  }
+ }
+}

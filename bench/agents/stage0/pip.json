@@ -1,0 +1,87 @@
+{
+ "version": 1,
+ "gap": 400,
+ "worlds": [
+  {
+   "world": "pip",
+   "old": "9f082bc6cc2cfd38ea2161ad6b30db7be1047ca3",
+   "new": "16e24adacc627af2b19354326d59210716d76c5c",
+   "gap": 400,
+   "first_parent_commits": 5419,
+   "families": {
+    "default": {
+     "facts": 4,
+     "stale": 0,
+     "strict": 3,
+     "strict_stale": 0,
+     "pass": 1,
+     "pass_stale": 0,
+     "pass_stale_capped": 0,
+     "pass_stale_touched": 0,
+     "pass_stale_constants": 0
+    },
+    "fanout": {
+     "facts": 60,
+     "stale": 4,
+     "strict": 2,
+     "strict_stale": 0,
+     "pass": 2,
+     "pass_stale": 0,
+     "pass_stale_capped": 0,
+     "pass_stale_touched": 0
+    },
+    "calls": {
+     "facts": 770,
+     "stale": 135,
+     "strict": 46,
+     "strict_stale": 33,
+     "pass": 34,
+     "pass_stale": 24,
+     "pass_stale_capped": 23,
+     "pass_stale_touched": 24
+    }
+   },
+   "dropped": {
+    "calls: below the spread gate": 1256,
+    "calls: not defined exactly once, in one file, at both commits": 834,
+    "default: not resolvable at the new commit": 1,
+    "disputed between tree and text derivations": 70,
+    "fanout: below the spread gate": 589,
+    "fanout: not defined exactly once, in one file, at both commits": 170
+   }
+  }
+ ],
+ "totals": {
+  "default": {
+   "facts": 4,
+   "stale": 0,
+   "strict": 3,
+   "strict_stale": 0,
+   "pass": 1,
+   "pass_stale": 0,
+   "pass_stale_capped": 0,
+   "pass_stale_touched": 0,
+   "pass_stale_constants": 0
+  },
+  "fanout": {
+   "facts": 60,
+   "stale": 4,
+   "strict": 2,
+   "strict_stale": 0,
+   "pass": 2,
+   "pass_stale": 0,
+   "pass_stale_capped": 0,
+   "pass_stale_touched": 0
+  },
+  "calls": {
+   "facts": 770,
+   "stale": 135,
+   "strict": 46,
+   "strict_stale": 33,
+   "pass": 34,
+   "pass_stale": 24,
+   "pass_stale_capped": 23,
+   "pass_stale_touched": 24
+  }
+ }
+}
