@@ -85,7 +85,8 @@ def test_a_file_that_stops_parsing_is_not_trusted(store):
     (store.root / "copy.py").write_text("def f(x=1):\n    pass\n")
     store.remember("x defaults to 1", ["a.py::f(x)"])
     (store.root / "a.py").write_text("def f(x=2:\n")
-    assert store.verify_all()[0].status == "changed"
+    # Not "changed": a file that does not parse says nothing about the cited code.
+    assert store.verify_all()[0].status == "unparsed"
 
 
 def test_nested_git_folders_cannot_be_cited(tmp_path):

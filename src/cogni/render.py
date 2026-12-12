@@ -5,7 +5,7 @@ from __future__ import annotations
 import difflib
 import unicodedata
 
-from .detectors import MOVED
+from .detectors import MOVED, UNPARSED, VERIFIED
 from .evidence import parse_file, split_lines
 from .store import UNCITED, WIDE_CITATION, Checked, Memory
 from .worktree import WorkTree
@@ -16,6 +16,7 @@ LABELS = {
     "changed": "OUTDATED: the cited code changed. Do not rely on this.",
     "missing": "OUTDATED: the cited code is gone. Do not rely on this.",
     UNCITED: "UNCHECKED: no code cited",
+    UNPARSED: "UNCHECKED: the cited file cannot be parsed, so Cogni cannot tell if this is true.",
 }
 SNIPPET_LINES = 15
 DIFF_LINES = 30
@@ -114,7 +115,7 @@ CAUTION = "VERIFIED WITH A CAUTION: the cited code is unchanged, a check before 
 def checked(item: Checked, tree: WorkTree) -> str:
     memory = item.memory
     label = LABELS[item.status]
-    if not item.outdated and any(v.cautions for v in item.verdicts):
+    if item.status in (VERIFIED, MOVED) and any(v.cautions for v in item.verdicts):
         label = CAUTION
     out = [f"[{memory.id}] {label}", inert(memory.text)]
     for anchor, verdict in zip(memory.anchors, item.verdicts):
@@ -128,6 +129,10 @@ def checked(item: Checked, tree: WorkTree) -> str:
                 out.append(inert(one_line(caution, 120), "    "))
             continue
         out.append(f"  evidence: {one_line(anchor.path)}:{anchor.start} {verdict.status}")
+        if verdict.status == UNPARSED:  # not a change to the code: do not show a diff
+            out.append(inert(one_line(verdict.note, 400), "    "))
+            out += ["    when it was written:", clip(anchor.text)]
+            continue
         if tree.too_large(anchor.path):
             out.append("    the file is now over 1 MB, which is too large to check")
             continue
@@ -155,6 +160,7 @@ def unreadable(names: list[str]) -> str:
 
 def saved(memory: Memory) -> str:
     out = [f"Saved memory {memory.id}."]
+    out += [inert(one_line(w, 500), "") for w in memory.warnings]
     if not memory.anchors:
         out.append("No code was cited, so Cogni cannot tell if this ever goes out of date.")
     for anchor in memory.anchors:

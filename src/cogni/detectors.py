@@ -17,8 +17,10 @@ from typing import Protocol
 
 from .evidence import (
     MODULE,
+    PYTHON,
     TYPESCRIPT,
     Anchor,
+    cannot_parse,
     digest,
     find_constant,
     parse_file,
@@ -41,6 +43,10 @@ class Tree(Protocol):
 
 
 VERIFIED, MOVED, CHANGED, MISSING = "verified", "moved", "changed", "missing"
+# The file exists but this Python cannot read it (a syntax error, or syntax newer than
+# this Python). Not a change to the cited code, and not a reason to trust it either.
+UNPARSED = "unparsed"
+LINE_NUMBERS = "; or cite line numbers instead, which are checked as plain text"
 TRUSTED = (VERIFIED, MOVED)
 
 
@@ -51,6 +57,7 @@ class Verdict:
     lines: tuple[int, int] | None = None
     lost: tuple[tuple[str, str], ...] = ()  # facts that can no longer be found
     cautions: tuple[str, ...] = ()  # trusted, but something worth a second look
+    note: str = ""  # for UNPARSED: which file could not be read, and what to do
 
     @property
     def trusted(self) -> bool:
@@ -125,9 +132,13 @@ def _prefer_same_name(old_path: str, homes: list) -> list:
     return same or homes
 
 
-def _lost_deps(anchor: Anchor, tree: Tree, home: str) -> tuple:
-    """Constants the cited code relied on that no longer have the same value."""
-    lost, followed = [], set()
+def _lost_deps(anchor: Anchor, tree: Tree, home: str) -> tuple[tuple, str]:
+    """Constants the cited code relied on that no longer have the same value.
+
+    Also returns a note when one of them could not be judged because the file that
+    defines it exists but cannot be parsed by this Python.
+    """
+    lost, followed, unreadable = [], set(), ""
     # First ask what each name means today, from where the code is now. This
     # notices a changed import, and accepts a constant moved to its own module.
     source = tree.read(home)
@@ -158,8 +169,11 @@ def _lost_deps(anchor: Anchor, tree: Tree, home: str) -> tuple:
             if found_in is not None and found_in.constants.get(name) == key:
                 homes.append((other_path, None))
         if len(_prefer_same_name(path, homes)) != 1:
-            lost.append((MODULE, key))
-    return tuple(dict.fromkeys(lost))
+            if source is not None and where.endswith(PYTHON):
+                unreadable = unreadable or cannot_parse(where, source, anchor.python) + LINE_NUMBERS
+            else:
+                lost.append((MODULE, key))
+    return tuple(dict.fromkeys(lost)), unreadable
 
 
 def _still_runs(before: tuple[str, ...], now: tuple[str, ...]) -> bool:
@@ -239,16 +253,20 @@ def check(
 ) -> Verdict:
     """The Cogni detector: are the cited facts, and what they rely on, intact?"""
     verdict = _check_facts(anchor, tree, follow_moves)
-    if verdict.status == MISSING:
+    if verdict.status in (MISSING, UNPARSED):
         return verdict
     # Collect every reason, so the reader is told everything that changed.
     extra: tuple = ()
+    unreadable = ""
     if use_guards and verdict.trusted and anchor.guards:
         extra += _lost_guards(anchor, tree, verdict.path)
     if use_deps and anchor.deps:
-        extra += _lost_deps(anchor, tree, verdict.path)
+        lost_deps, unreadable = _lost_deps(anchor, tree, verdict.path)
+        extra += lost_deps
     if extra:
         return Verdict(CHANGED, verdict.path, verdict.lines, verdict.lost + extra)
+    if unreadable:  # a real change would have been reported above; this is only "unknown"
+        return Verdict(UNPARSED, verdict.path, verdict.lines, note=unreadable)
     if use_guards and verdict.trusted and anchor.exits:
         verdict.cautions = _changed_exits(anchor, tree, verdict.path)
     return verdict
@@ -275,14 +293,18 @@ def _check_facts(anchor: Anchor, tree: Tree, follow_moves: bool) -> Verdict:
     # Maybe the code was moved to another file. Only follow it if the whole
     # function or class is gone from here, and exactly one other file has it.
     here = parse_file(anchor.path, source) if source is not None else None
-    if source is not None and here is None:  # the file no longer parses
-        # A broken Python file is a real change. An unreadable TypeScript file is
-        # more likely syntax the grammar does not know, so compare the text.
+    if source is not None and here is None:  # this Python cannot read the file
         if anchor.path.endswith(TYPESCRIPT):
+            # Most likely syntax the grammar does not know, so compare the text. If the
+            # cited text is gone, that is evidence of a change.
             span = find_lines(source, anchor.text, anchor.start)
             if span is not None:
                 return Verdict(VERIFIED, anchor.path, span)
-        return Verdict(CHANGED, anchor.path, None, lost)
+            return Verdict(CHANGED, anchor.path, None, lost)
+        # A Python file that this Python cannot read says nothing about the cited code:
+        # it may have been broken by an edit, or use syntax newer than this Python.
+        note = cannot_parse(anchor.path, source, anchor.python) + LINE_NUMBERS
+        return Verdict(UNPARSED, anchor.path, None, note=note)
     gone = here is None or any(s != MODULE and s not in here.scopes for s in scopes)
     if follow_moves and (source is None or (gone and MODULE not in scopes)):
         # Cheap text filter before parsing every file in the repository.

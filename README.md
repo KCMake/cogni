@@ -223,8 +223,6 @@ says VERIFIED when:
   (Python follows only UPPER_CASE constants; TypeScript follows any)
 - the file is neither Python nor TypeScript: those are matched as text with whitespace
   ignored, so moving a YAML line under another key still verifies
-- the memory was written with a newer Python than the one checking it, and the file uses
-  syntax the older one cannot parse; that file then reports OUTDATED instead of unchecked
 
 Cogni refuses to store text that looks like a secret, but it recognises known token
 shapes and names such as `SECRET_KEY = "..."`, not every secret. Do not cite files that
@@ -252,6 +250,19 @@ a cited object or import list, or a refactor that keeps the behaviour.
 
 Python and TypeScript (`.ts`, `.tsx`, `.mts`, `.cts`) files are parsed; other files are
 checked by searching for the cited text.
+
+**A Python file that the running Python cannot parse** is reported as UNCHECKED, never
+OUTDATED. Two things cause it and Cogni cannot tell them apart for certain: an edit
+broke the file, or it uses syntax newer than the Python doing the checking (a memory made
+on Python 3.14 and checked on 3.11, say). The message gives the line where Python gave up
+and, when the memory recorded the Python it was written under and that one is newer, says
+so. `cogni check` counts these separately and does not fail on them, because nothing is
+known to be outdated; read the code yourself, or check with a newer Python. The same
+applies when a constant the cited code reads lives in such a file. Citing a name
+(`file.py::func`) in an unparseable file is refused; citing line numbers works but is
+saved with a warning, because it can only be checked as plain text. A TypeScript file that
+the grammar cannot read is still compared as text and reported OUTDATED if the text is
+gone. Memories saved before Cogni recorded the Python version get the generic message.
 
 ## Safety
 
