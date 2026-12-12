@@ -29,21 +29,40 @@ The cited code is unchanged in meaning. The constant it reads changed. (Output s
 **In a browser:** download [docs/playground.html](docs/playground.html), open it and
 edit code to see what each method concludes.
 
-**Installed** (Python 3.10 or newer). From this folder:
+**Installed** (Python 3.10 or newer and [pipx](https://pipx.pypa.io) or
+[uv](https://docs.astral.sh/uv/)). Cogni is not on PyPI yet, so install it from a
+checkout of this repository, run from its top folder:
 
 ```bash
 pipx install .       # or: uv tool install .
-cogni demo           # ten-second tour in a temporary folder
+cogni --version
+cogni demo           # a short tour in a temporary folder; touches nothing of yours
 ```
 
-Either command puts `cogni` on your PATH, which the agent needs (run `pipx ensurepath`
-if your shell cannot find it). With Claude Code:
+Either command puts `cogni` on your PATH, which the agent needs. If your shell cannot
+find it, run `pipx ensurepath` (or `uv tool update-shell`) and open a new terminal.
+Without pipx or uv, `python -m venv .venv && .venv/bin/pip install .` works too; then
+give the agent the full path to `.venv/bin/cogni`.
+
+A complete agent session you can run is in
+[examples/agent_session.py](examples/agent_session.py), and
+[docs/QUICKSTART.md](docs/QUICKSTART.md) is the same material on one page.
+
+## Connect it to Claude Code
 
 ```bash
 claude mcp add --scope user cogni -- cogni mcp
 ```
 
-The agent gets four tools: `recall`, `remember`, `update_memory` and `forget`.
+`--scope user` makes it available in every project; leave it out to add it to the
+current project only. The `--` separates Claude Code's options from the command it will
+run. Check that it connected with `/mcp` inside Claude Code. Cogni looks for the repository
+from the project folder Claude Code reports (or the current folder) and keeps that
+repository's memories in its `.cogni/` folder.
+
+The agent gets four tools: `recall`, `remember`, `update_memory` and `forget`. There is
+no separate confirm tool: to re-confirm a memory, the agent calls `update_memory` with
+the same text and a new citation.
 Agents may skip memory tools unless the project tells them to use them, so add this to your
 `CLAUDE.md` or `AGENTS.md`:
 
@@ -54,14 +73,38 @@ non-obvious facts with the narrowest citation that proves them.
 
 ## By hand
 
+Cogni works in any folder that has a `.git` or `.cogni` folder above it (otherwise it
+uses the folder you are in). To try it on a throwaway project:
+
 ```bash
-cogni add "Uploads are capped at 10 MB" -c "app/config.py::MAX_UPLOAD"
-cogni recall upload limit
-cogni check                  # exit code 1 if any memory is outdated, for CI
-cogni confirm <id> -c app/config.py:12   # still true, though the code changed
-cogni update <id> "..." -c app/config.py:12
-cogni forget <id>
+mkdir -p /tmp/try/app && cd /tmp/try && git init -q
+printf 'MAX_UPLOAD = 10\n' > app/config.py
 ```
+
+Then, from that folder:
+
+```bash
+cogni add "Uploads are capped at 10 MB" -c "app/config.py::MAX_UPLOAD"   # prints the memory's id
+cogni recall upload limit    # search; every result is checked against the code first
+cogni check                  # all memories; exit code 1 if any is outdated, for CI
+```
+
+Now change the file (`MAX_UPLOAD = 25`) and run `cogni recall upload` again: the memory
+is OUTDATED and says why. Then choose one:
+
+```bash
+cogni update <id> "Uploads are capped at 25 MB" -c app/config.py::MAX_UPLOAD   # the fact changed
+cogni confirm <id> -c app/config.py::MAX_UPLOAD   # the wording is still true: record the code as it is now
+cogni forget <id>                                  # no longer useful
+```
+
+Use `confirm` only after reading the code: it keeps the old wording and makes the
+memory pass again, so after the change above it would wrongly keep saying "10 MB".
+A memory added without `-c` is stored but never checked (UNCHECKED). Exit codes: 0 fine,
+1 `check` found outdated or unreadable memories, 2 a mistake in the command (the message
+says how to fix it).
+
+What you can cite with `-c` (the same strings work in the agent's `remember` tool):
 
 | Cite | Meaning |
 |---|---|
@@ -230,6 +273,7 @@ checked by searching for the cited text.
 python -m venv .venv && . .venv/bin/activate
 pip install -e ".[dev]"
 pytest
+python examples/agent_session.py  # the scripted agent session, also run by the tests
 python playground/build.py        # after changing the detector
 python bench/stalebench.py path/to/a/python/clone
 npm install --no-save typescript@5  # the TypeScript answer key needs Node
