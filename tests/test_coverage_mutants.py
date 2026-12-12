@@ -174,19 +174,14 @@ def test_with_suppress_names_what_it_swallows_for_a_bare_raise():
         {"a.py": "def f():\n    with suppress(KeyError):\n        raise\n"}, "a.py", "raise"
     )
     keys = [k for _, k in anchor.facts]
-    assert keys == ["caught by KeyError"]
+    assert [k.split(" ", 1)[1] for k in keys] == ["caught by KeyError"]
     assert anchor.describe("caught by KeyError") == "with suppress(KeyError)"
+    assert anchor.describe(keys[0]) == "raise  (inside with suppress(KeyError))"
     named = {"a.py": "def f():\n    with suppress(KeyError, OSError):\n        raise KeyError\n"}
     anchor = cite(named, "a.py", "raise KeyError")
     assert anchor.describe("caught by KeyError") == "with suppress(KeyError)"  # not OSError
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="BUG: Collector.add in evidence.py overwrites the fact key of a `raise` with "
-    "'caught by X' when a try/except or `with suppress` could catch it, so changing the "
-    "exception's arguments (ValueError('a') -> ValueError('b')) is not noticed",
-)
 @pytest.mark.parametrize(
     "source",
     [
@@ -275,5 +270,5 @@ def test_star_import_of_a_module_outside_the_repository_is_skipped_on_a_real_che
 def test_a_bare_except_catches_everything_a_try_body_raises():
     source = "def f():\n    try:\n        raise ValueError\n    except:\n        pass\n"
     anchor = cite({"a.py": source}, "a.py", "raise ValueError")
-    assert [k for _, k in anchor.facts] == ["caught by everything"]
+    assert [k.split(" ", 1)[1] for _, k in anchor.facts] == ["caught by everything"]
     assert anchor.describe("caught by everything") == "try ... except everything"

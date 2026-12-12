@@ -99,24 +99,16 @@ This is a sample, not every possible change, and says nothing about the other mo
 
 ## Bugs the new tests found
 
-None of these were fixed (not part of this task). Each has a test marked
-`xfail(strict=True)`, which fails the suite as soon as the bug is fixed, so the marker must
-then be removed.
+All three were fixed afterwards (detector level 5); their tests no longer carry an xfail
+marker and sit with new false-positive controls.
 
-1. **A `raise` inside a handled `try` or `with suppress` is not watched by what it raises.**
-   In `evidence.py`, `_Collector.add` overwrites the fact key of a `raise` with
-   `caught by ValueError` when a surrounding `except` could catch it. Changing
-   `raise ValueError('a')` to `raise ValueError('b')` there is reported VERIFIED. The
-   TypeScript `throw` is handled correctly. Tests:
-   `test_changing_what_a_caught_raise_says_is_noticed` (two cases).
-2. **A comment between JSX children makes a memory OUTDATED.** `{/* note */}` parses as an
-   empty expression, not a comment, so a memory on the surrounding element is reported
-   changed although nothing renders differently. The README says comments never matter.
-   Test: `test_jsx_comment_between_children_is_harmless`.
-3. **Two fields are not type-checked when a memory file is read.** `_check_types` tests
-   `symbol_hash` and `ast_hash`, but the fields are `symbol_text_hash` and `symbol_ast_hash`.
-   A number there is accepted. Only the benchmark baselines read those fields, so this is
-   low risk. Test: `test_symbol_hash_fields_are_type_checked`.
+1. A `raise` inside a handled `try` or `with suppress` was not watched by what it raises
+   (`_Collector.add` replaced its fact key with `caught by ValueError`). Tests:
+   `test_changing_what_a_caught_raise_says_is_noticed`, and `tests/test_v5.py`.
+2. A comment between JSX children made a memory OUTDATED (`{/* note */}` is an empty
+   expression node). Test: `test_jsx_comment_between_children_is_harmless`, and `tests/test_v5.py`.
+3. `_check_types` tested `symbol_hash` and `ast_hash`, but the fields are `symbol_text_hash`
+   and `symbol_ast_hash`. Test: `test_symbol_hash_fields_are_type_checked`.
 
 ## Known gaps
 

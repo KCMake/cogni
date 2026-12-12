@@ -1,0 +1,52 @@
+{
+  "id": "934896a1",
+  "text": "load rejects a bad path with a ValueError",
+  "created": "2026-12-12T17:19:39.330777Z",
+  "updated": "2026-12-12T17:19:39.330800Z",
+  "anchors": [
+    {
+      "path": "pkg/errors.py",
+      "start": 7,
+      "end": 7,
+      "text": "            raise ValueError(\"bad path\")",
+      "symbol": "load",
+      "facts": [
+        [
+          "load",
+          "caught by ValueError"
+        ]
+      ],
+      "file_hash": "610f40c8c0c3d5a5",
+      "symbol_text_hash": "a5de5b01683e3aaa",
+      "symbol_ast_hash": "4e9bade579469ae0",
+      "deps": [],
+      "reads": [],
+      "guards": [
+        [
+          "load",
+          "caught by ValueError",
+          [
+            "if #2ef599a85262c542",
+            "caught by ValueError"
+          ]
+        ]
+      ],
+      "exits": [
+        [
+          "load",
+          "caught by ValueError",
+          []
+        ]
+      ],
+      "layout": [],
+      "caution_level": 1,
+      "shape": "11110db7 20261ebb 2b4d3446 31ead8c2 4fcccb2d 5769fbbc aa75eb43 c2520b1e e0d7ea4b",
+      "readable": {
+        "caught by ValueError": "try ... except ValueError",
+        "if #2ef599a85262c542": "if strict"
+      },
+      "python": "3.13"
+    }
+  ],
+  "history": []
+}

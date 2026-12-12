@@ -205,12 +205,6 @@ def test_jsx_layout_changes_are_not(old, new):
     assert result.status == VERIFIED
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="BUG: a JSX comment child `{/* ... */}` is an empty expression node, not a comment, "
-    "so adding one marks a memory about the surrounding element OUTDATED although it renders "
-    "nothing (the README says comments never matter)",
-)
 def test_jsx_comment_between_children_is_harmless():
     files = {"c.tsx": TSX}
     after = edit(files, "c.tsx", "{shown.map", "{/* list */}\n      {shown.map")

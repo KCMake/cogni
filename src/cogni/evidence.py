@@ -23,7 +23,7 @@ from .cache import bounded
 CAUTION_LEVEL = 1  # raised when anchors record something new that cautions use
 # Raised when fact keys change. Anchors written before the change (level 0) are matched with
 # the old keys, so a memory made by an earlier Cogni does not turn into a false alarm.
-DETECTOR_LEVEL = 4
+DETECTOR_LEVEL = 5
 MODULE = ""  # scope name for code that is not inside any function or class
 
 # Facts about how something is declared (TypeScript `const`), not about its contents. They
@@ -386,18 +386,25 @@ class _Collector:
         guards = self.guards
         if isinstance(node, ast.Raise):
             raised = _last_name(node.exc)
+            caught_by = where = ""  # what could swallow it; the innermost enclosing block wins
             for handlers in self.handlers:
                 caught = sorted({n for h in handlers for n in _catches(h, raised)})
                 if caught:
-                    key = f"caught by {', '.join(caught)}"
-                    self.readable[key] = f"try ... except {', '.join(caught)}"
-                    guards += (key,)
+                    caught_by = f"caught by {', '.join(caught)}"
+                    where = f"try ... except {', '.join(caught)}"
+                    guards += (caught_by,)
+                    self.readable[caught_by] = where
             for names in self.suppressing:
                 caught = sorted({n for n in names if n in (raised, "Exception", "BaseException")})
                 if caught or not raised:
-                    key = f"caught by {', '.join(caught or names)}"
-                    self.readable[key] = f"with suppress({', '.join(caught or names)})"
-                    guards += (key,)
+                    caught_by = f"caught by {', '.join(caught or names)}"
+                    where = f"with suppress({', '.join(caught or names)})"
+                    guards += (caught_by,)
+                    self.readable[caught_by] = where
+            if caught_by:
+                # Before DETECTOR_LEVEL 5 the key was only `caught by X`, which hid what was raised.
+                key = f"{key} {caught_by}"
+                self.readable[key] = f"{show}  (inside {where})"
         unit = Unit(scope, node.lineno, end, key, refs, guards, show, exits=self.exits)
         self.units.append(unit)
 
@@ -785,7 +792,9 @@ def _check_types(data: dict) -> None:
         "symbol",
         "text",
         "file_hash",
-        "symbol_hash",
+        "symbol_text_hash",
+        "symbol_ast_hash",
+        "symbol_hash",  # the names an early version gave these two; still accepted
         "ast_hash",
         "shape",
         "python",
@@ -864,8 +873,20 @@ class Anchor:
         return cls(**data)
 
 
+def key_before_v5(key: str) -> str:
+    """The key an anchor written before DETECTOR_LEVEL 5 would have for this fact.
+
+    A raise that a surrounding `except` or `with suppress` may swallow was recorded as
+    `caught by X` alone; it is now `<the raise> caught by X`, so that a different exception
+    or message is noticed."""
+    if key.startswith("#") and " caught by " in key:
+        return key.partition(" ")[2]
+    return key
+
+
 def old_key(key: str) -> str:
     """The key an anchor written before DETECTOR_LEVEL 4 would have for this fact."""
+    key = key_before_v5(key)
     head, _, rest = key.partition(" ")
     if head in ("kwonly", "posonly"):
         return f"param {rest}"
@@ -874,12 +895,24 @@ def old_key(key: str) -> str:
     return key
 
 
+def as_written_before_v5(parsed: Parsed) -> Parsed:
+    """The same syntax tree, with a swallowed `raise` described as before DETECTOR_LEVEL 5."""
+
+    def old(unit: Unit) -> Unit:
+        return replace(
+            unit, key=key_before_v5(unit.key), guards=tuple(key_before_v5(g) for g in unit.guards)
+        )
+
+    return replace(parsed, units=[old(u) for u in parsed.units])
+
+
 def as_written_before_v4(parsed: Parsed) -> Parsed:
     """The same syntax tree, described the way Cogni did before DETECTOR_LEVEL 4.
 
     Parameters of every kind are `param`, `async for` and `async with` are `for` and
     `with`, and a def that a later def replaces still counts. An anchor from an older
-    Cogni is compared against this, so reading it with a newer Cogni flags nothing new."""
+    Cogni is compared against this, so reading it with a newer Cogni flags nothing new.
+    (Such an anchor also predates DETECTOR_LEVEL 5, so that is undone as well.)"""
 
     def old(unit: Unit) -> Unit:
         return replace(unit, key=old_key(unit.key), guards=tuple(old_key(g) for g in unit.guards))

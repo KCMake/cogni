@@ -434,11 +434,6 @@ def test_hand_edited_anchor_data_is_refused_with_a_reason(change, message):
         Anchor.from_dict(data)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="BUG: _check_types validates 'symbol_hash' and 'ast_hash', but the fields are named "
-    "symbol_text_hash and symbol_ast_hash, so a non-text value in those two is accepted",
-)
 @pytest.mark.parametrize("field", ["symbol_text_hash", "symbol_ast_hash"])
 def test_symbol_hash_fields_are_type_checked(field):
     data = {"path": "a.py", "start": 1, "end": 1, "text": "x = 1", field: 5}

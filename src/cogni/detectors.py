@@ -24,6 +24,7 @@ from .evidence import (
     TYPESCRIPT,
     Anchor,
     as_written_before_v4,
+    as_written_before_v5,
     cannot_parse,
     digest,
     find_constant,
@@ -97,8 +98,16 @@ def _holding(tree: Tree, like: str, names: list[str]) -> list[tuple[str, str]]:
 def _parsed(path: str, source: str, anchor: Anchor):
     """The file's facts, in the vocabulary the anchor was written in."""
     parsed = parse_file(path, source)
-    if parsed is not None and anchor.detector < DETECTOR_LEVEL and path.endswith(PYTHON):
-        return as_written_before_v4(parsed)
+    if parsed is None or anchor.detector >= DETECTOR_LEVEL:
+        return parsed
+    if path.endswith(PYTHON):
+        return (
+            as_written_before_v5(parsed) if anchor.detector == 4 else as_written_before_v4(parsed)
+        )
+    if path.endswith(TYPESCRIPT):
+        from . import typescript
+
+        return typescript.parse(source, path.endswith(".tsx"), before_v5=True)
     return parsed
 
 

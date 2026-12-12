@@ -197,6 +197,15 @@ swap and no def newly replaced by a later one outside a test file. The one TypeS
 The evidence for version 4 is `tests/test_v4.py`: its 16 cases that expect a flag fail on
 version 3 and pass on version 4, and its controls (changes that must stay quiet) pass on both.
 
+**Three correctness fixes before the freeze** (a `raise` that a handler may swallow, JSX
+comment children, the hash-field check; see `docs/HOW_IT_WORKS.md`) were replayed against
+version 4 as first written (commit f3b47d5). Python: 2 of 36,975 Cogni verdicts changed,
+both from flagged to not flagged on memories the answer key calls still true, so exact
+false alarms went from 3.46% to 3.44% and 1,149 of 1,149 outdated memories are still
+caught. TypeScript: no verdict changed in 39,342 rows. The benchmark never edits the
+message of a swallowed `raise` or adds a JSX comment, so it shows no benefit; the evidence
+is `tests/test_v5.py`. Tables: `bench/results/dev-v4-before-after-fixes.md`.
+
 Following lowercase module variables that are assigned once was also built and replayed,
 and removed. Against version 3 it added 2 flagged memories at exact citations (3.46% to
 3.48% false alarms), and 23 over the three citation widths (padded 10.96% to 11.05%, whole

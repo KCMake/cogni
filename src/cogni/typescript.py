@@ -8,6 +8,7 @@ declarations the types *are* the content, so there they are kept.
 from __future__ import annotations
 
 import re
+from contextvars import ContextVar
 
 import tree_sitter_typescript
 from tree_sitter import Language, Node, Parser
@@ -92,7 +93,19 @@ def _plain_parameters(node: Node) -> list[str] | None:
     return names
 
 
+# Set while reading a file for an anchor written before DETECTOR_LEVEL 5 (see below).
+_BEFORE_V5: ContextVar[bool] = ContextVar("cogni_before_v5", default=False)
+
+
+def _is_empty_expression(node: Node) -> bool:
+    """`{/* a comment */}` or `{}` between JSX children: it renders nothing."""
+    return node.type == "jsx_expression" and all(c.type == "comment" for c in node.named_children)
+
+
 def _canonical(node: Node, keep_types: bool, out: list[str], elide: bool = False) -> None:
+    before_v5 = _BEFORE_V5.get()
+    if not before_v5 and _is_empty_expression(node):
+        return
     if elide and _is_callback_body(node):
         out.append("{...}")  # its statements are separate facts
         return
@@ -112,8 +125,11 @@ def _canonical(node: Node, keep_types: bool, out: list[str], elide: bool = False
         return
     if kind == "jsx_text":  # re-wrapping a line of text changes nothing
         words = _text(node).split()
-        if words:
-            out.append("text:" + " ".join(words))
+        if before_v5:
+            if words:
+                out.append("text:" + " ".join(words))
+        else:  # one word at a time, so that a comment between two words changes nothing
+            out.extend("text:" + word for word in words)
         return
     if kind in ("union_type", "intersection_type"):  # a leading `|` is layout
         out.append(kind + "(")
@@ -906,16 +922,22 @@ def _tree(source: str, tsx: bool):
 
 
 @bounded()
-def parse(source: str, tsx: bool = False) -> Parsed | None:
-    """Parse TypeScript source; None if the grammar cannot read all of it."""
+def parse(source: str, tsx: bool = False, before_v5: bool = False) -> Parsed | None:
+    """Parse TypeScript source; None if the grammar cannot read all of it.
+
+    With `before_v5` the JSX is described the way Cogni did before DETECTOR_LEVEL 5, when a
+    comment child `{/* x */}` counted as content. An anchor written then is compared with that."""
     tree = _tree(source, tsx)
     if tree is None:
         return None
     collector = _Collector()
+    token = _BEFORE_V5.set(before_v5)
     try:
         collector.statements(_kids(tree.root_node), MODULE)
     except RecursionError:
         return None
+    finally:
+        _BEFORE_V5.reset(token)
     parsed = Parsed(
         collector.units,
         collector.scopes,

@@ -36,6 +36,25 @@ method; they are not package versions.
   field and are read with the old keys, so they load and check as before (tested with
   memories written by the version 3 code). A memory written by this version needs this
   version to check it.
+- **Detector v4, three correctness fixes** (`tests/test_v5.py`; anchors record `detector: 5`).
+  A Python `raise` that a surrounding `try ... except` or `with suppress(...)` may swallow
+  was recorded only as `caught by X`, so changing `raise ValueError('a')` to
+  `raise ValueError('b')` there stayed VERIFIED; the fact now includes the raise itself, and
+  a raise that moves between swallowed and not swallowed is still a change, as before. An
+  empty JSX expression between children (`{/* a comment */}`, `{}`) is no longer content,
+  so adding a comment to JSX no longer makes a memory about the element OUTDATED (JSX text
+  is also compared word by word, so a comment between two words changes nothing). The
+  hash fields of a memory file are type-checked under their real names, `symbol_text_hash`
+  and `symbol_ast_hash` (the names `symbol_hash` and `ast_hash` are still accepted and
+  ignored). Memories written before the fix, by version 3 or by version 4 at level 4, are
+  compared the way they were written: they load and check as before and do not get these
+  three checks until saved again (`tests/data/v3_project` and `tests/data/v4_project`).
+  Replayed on the development projects, 2 of 36,975 Python Cogni verdicts changed, both
+  from flagged to not flagged on memories the answer key calls still true (a citation of one
+  `raise Abort()` had been recorded once per sibling raise); no TypeScript verdict changed
+  (39,342 rows); 100.0% of outdated Python memories still caught, exact false alarms
+  3.46% to 3.44% (`bench/results/dev-v4-before-after-fixes.md`). The benchmark has no case
+  of a changed message or a JSX comment, so it cannot show a benefit.
 - **Tried and not kept:** following lowercase module variables that are assigned once
   (Python follows only `UPPER_CASE`). On the development projects it caught nothing more
   and flagged 23 memories that are still true. Base-class order stays a caution.

@@ -7,8 +7,10 @@ test on them are added to this file in a separate commit, before any of them is 
 
 ## Detector v4 (frozen)
 
-The detector is frozen at commit 3b6e056 (the commit before this file). The comparison is
-version 3, commit 8b26299. Version 4 changes only how facts are named
+The detector is frozen at the commit that holds this section (anchors write `detector: 5`).
+Its first version is commit 3b6e056; three correctness fixes made after that, before any
+unseen project was touched, are described under "Three correctness fixes" below and are part
+of version 4. The comparison is version 3, commit 8b26299. Version 4 changes only how facts are named
 and which are recorded; it adds no new kind of verdict, and the cautions are unchanged.
 
 ### What was changed, and kept
@@ -22,7 +24,8 @@ and which are recorded; it adds no new kind of verdict, and the cautions are unc
 
 ### Backward compatibility
 
-Anchors carry `detector` (4 for anchors written by this version). An anchor without it
+Anchors carry `detector` (5 for anchors written by this version, 4 by the first commit of
+it, see the fixes below). An anchor without it
 (version 3 and earlier, read as 0) is compared against the current tree as version 3
 described it (`evidence.as_written_before_v4`: all parameters `param`, `async for` as
 `for`, replaced defs counted). `tests/data/v3_project` holds eleven memories written by the
@@ -30,6 +33,62 @@ version 3 code; `tests/test_v4.py` loads and checks them: all verified, no cauti
 catching a changed default, and unaffected by comment and spacing edits. The version 3
 memories do not get the new checks until they are saved again. A version 4 memory read by
 version 3 is not supported.
+
+### Three correctness fixes
+
+A test-writing pass over the first version of the detector (`tests/COVERAGE.md`) left three
+tests marked as expected failures, each documenting a real bug. They were fixed before the
+freeze, with the same rule as for the changes above: replay the development projects, and
+keep the fix only if no outdated memory is lost and false alarms do not rise by more than
+0.1 points.
+
+| | Fix | Where |
+|---|---|---|
+| g | A Python `raise` that a surrounding `try ... except` or `with suppress(...)` may swallow keeps what it raises in its key: `<raise> caught by X`. Before, the key was `caught by X` alone, so `raise ValueError('a')` becoming `raise ValueError('b')` stayed VERIFIED (TypeScript `throw` was fine). A raise moving between swallowed and not swallowed, or to a handler that catches something else, is a change, as before. | `evidence._Collector.add` |
+| h | An empty JSX expression between children (`{/* c */}`, `{}`) is skipped, and JSX text is compared word by word, so a comment between two words changes nothing. Adding a comment used to make a memory about the element OUTDATED. | `typescript._canonical` |
+| i | `_check_types` validates `symbol_text_hash` and `symbol_ast_hash`, the real field names (`symbol_hash` and `ast_hash` are still accepted, and ignored). | `evidence._check_types` |
+
+Backward compatibility, as for (a) to (f): anchors written by the first commit of version 4
+(`detector: 4`) are compared with the swallowed raise described as before
+(`evidence.as_written_before_v5`) and TypeScript read with `before_v5=True`, so they check
+exactly as they did; older anchors get `as_written_before_v4`, which now undoes (g) too. On
+all 2,544 Python and TypeScript files of the six development projects, that old description
+gives exactly the units (scope, lines, key, guards, constants read) that the first commit
+gave. `tests/data/v3_project` (15 memories, four of them about swallowed raises and JSX)
+was written by the version 3 code, and `tests/data/v4_project` (the same four) by the first
+commit of version 4; `tests/test_v5.py` loads and checks both.
+
+Dev numbers, the detector before these fixes (commit f3b47d5, rerun, scores identical to
+`dev-v4-{py,ts}.json`) against the detector after them. Tables per claim kind and width:
+`bench/results/dev-v4-before-after-fixes.md`; scores: `bench/results/dev-v4-final-{py,ts}.json`.
+
+| | checks (outdated) | exact | padded | whole-symbol |
+|---|---|---|---|---|
+| Python before, caught / false alarms | 12,325 (1,149) | 100.0% / 3.46% | 100.0% / 10.96% | 100.0% / 25.73% |
+| Python after | the same | 100.0% / 3.44% | 100.0% / 10.96% | 100.0% / 25.73% |
+| TypeScript before | 13,114 (833) | 99.16% / 2.51% | 99.16% / 6.41% | 99.16% / 14.67% |
+| TypeScript after | the same | 99.16% / 2.51% | 99.16% / 6.41% | 99.16% / 14.67% |
+
+Memories flagged outdated at exact citations, Python, per claim kind (only `raises`
+changed): before 156 / 216 / 248 / 100 / 9 / 93 / 132 / **312** / 270 (all 1,536), after
+156 / 216 / 248 / 100 / 9 / 93 / 132 / **310** / 270 (all 1,534), in the order base, calls,
+constant, default, indirect-default, method, param, raises, raises-when. TypeScript: no
+change in any kind (1,134 flagged).
+
+Two Python rows changed, both for the same claim (a citation of one `raise Abort()` in
+click's `BaseCommand.main`), both still true by the answer key and flagged before, not
+flagged after. The old key was shared by every raise the same handler could swallow, so
+citing one raise recorded three facts, and the memory failed when fewer than three remained.
+That is the only verdict change in 76,317 rows, in a direction that lowers false alarms.
+Nothing outdated was lost (1,149 of 1,149 caught). In the text-search and hash baselines no
+row changed in either language.
+
+What this does not show: the benchmark never changes the message of a swallowed `raise` and
+never adds a JSX comment, so (g) and (h) have no case to win here. The evidence that they
+work is `tests/test_v5.py` (125 cases with controls that must stay quiet). The effect of
+(g) on the rate of false alarms on projects it has not seen is not measured; a message that
+is reworded without changing meaning is now flagged when the `raise` is cited, as it already
+was outside a `try`.
 
 ### Looked at and left alone
 

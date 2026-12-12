@@ -281,7 +281,7 @@ def v3_project(tmp_path, monkeypatch):
 
 def test_the_fixture_was_written_before_version_4(v3_project):
     files = sorted((v3_project / ".cogni" / "memories").glob("*.json"))
-    assert len(files) == 11
+    assert len(files) == 15
     for file in files:
         for anchor in json.loads(file.read_text())["anchors"]:
             assert "detector" not in anchor
@@ -290,8 +290,8 @@ def test_the_fixture_was_written_before_version_4(v3_project):
 
 def test_memories_from_version_3_load_and_check_without_new_flags(v3_project):
     checked = Store().verify_all()
-    assert len(checked) == 11
-    assert [c.status for c in checked] == ["verified"] * 11
+    assert len(checked) == 15
+    assert [c.status for c in checked] == ["verified"] * 15
     assert not any(v.cautions for c in checked for v in c.verdicts)
 
 

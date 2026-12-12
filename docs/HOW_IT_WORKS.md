@@ -101,11 +101,24 @@ outdated. Version 4 puts four more things into it:
   that put it in made some moved objects and functions look unrelated and raised four
   false alarms on the TypeScript development projects before it was fixed.
 
-Anchors record the version that wrote them (`detector`, 4 now, absent in older files).
-When an older anchor is checked, the current tree is first described the way version 3
-did (`as_written_before_v4`: every parameter is `param`, `async for` is `for`, replaced
-defs still count), so a memory saved by an earlier Cogni neither gains new flags nor
-loses old ones. The cost is that old memories do not get the new checks until they are
+Three correctness fixes were made before the detector was frozen (detector level 5, still
+described as version 4):
+
+- **A `raise` that a handler may swallow.** The key used to be just `caught by X`, so what
+  was raised could change unseen. It is now `<the raise> caught by X`. Moving the raise into
+  or out of the handler, or changing what the handler catches, is still a change, as it was.
+- **Empty JSX expressions.** `{/* comment */}` and `{}` between JSX children parse as an
+  expression with nothing in it; they are skipped, and JSX text is compared word by word so
+  that a comment between two words changes nothing.
+- **Memory-file validation.** `symbol_text_hash` and `symbol_ast_hash` must be text.
+
+Anchors record the version that wrote them (`detector`, 5 now, absent in older files).
+When an older anchor is checked, the current tree is first described the way it was
+when the anchor was written. Level 4 anchors get `as_written_before_v5` (a swallowed raise
+is `caught by X`) and TypeScript is read with `before_v5=True` (JSX comments count). Anchors
+below level 4 get `as_written_before_v4`, which also undoes level 5: every parameter is
+`param`, `async for` is `for`, replaced defs still count. So a memory saved by an earlier
+Cogni neither gains new flags nor loses old ones. The cost is that old memories do not get the new checks until they are
 saved again. A memory saved by version 4 and read by version 3 would see keys it does not
 know, so read it with version 4.
 

@@ -259,6 +259,10 @@ says VERIFIED when:
   assigned once was built and measured, and not kept: on the development projects it
   caught nothing the answer key calls outdated and added 23 flagged memories that are
   still true (`bench/PREREGISTRATION-v4.md`)
+- what a surrounding `except` does with an exception that a cited `raise` throws (cite the
+  handler too). The `raise` itself is watched, including a changed exception or message
+  when a `try` or `with suppress` may swallow it. A memory saved before that fix
+  (detector level 4 or lower) is still compared the old way until it is saved again
 - a later `def` of the same name replaces the cited one, but the first carries a decorator
   other than `staticmethod`, `classmethod`, `property` or `abstractmethod`, the second
   builds on it (`@name.setter`), or the name is read in between. The plain case is caught
