@@ -50,7 +50,7 @@ Changelog = "https://github.com/KCMake/cogni/blob/main/CHANGELOG.md"
 Benchmark = "https://github.com/KCMake/cogni/blob/main/docs/BENCHMARK.md"
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "ruff>=0.6", "mypy>=1.10"]
+dev = ["pytest>=8", "ruff>=0.6", "mypy>=1.10", "pyyaml>=6"]
 
 [project.scripts]
 cogni = "cogni.cli:main"
