@@ -148,6 +148,18 @@ def parser() -> argparse.ArgumentParser:
         description="Save two facts about a small file in a temporary folder, edit the file, "
         "and show which memory went out of date. Nothing is written outside that folder.",
     )
+    hook = commands.add_parser(
+        "hook",
+        help="Claude Code hook handler (started by Claude Code, not by you)",
+        description="Read a Claude Code hook's JSON from standard input and print at most one "
+        "JSON object. Events: SessionStart (summary of the notes), PostToolUse (notes that "
+        "cite a file Claude just edited and are now outdated), UserPromptSubmit (off unless "
+        "you register it). Always exits 0, so it can never break a session. Set "
+        "COGNI_HOOK_DISABLE=1 to silence it. See docs/INTEGRATIONS.md.",
+    )
+    hook.add_argument(
+        "event", nargs="?", default="", help="SessionStart, PostToolUse or UserPromptSubmit"
+    )
     commands.add_parser(
         "mcp",
         parents=[where],
@@ -157,6 +169,17 @@ def parser() -> argparse.ArgumentParser:
         "`claude mcp add --scope user cogni -- cogni mcp`. It offers the tools recall, "
         "remember, update_memory and forget.",
     )
+    from . import init_cmd
+
+    init = commands.add_parser(
+        "init",
+        parents=[where],
+        help="wire the MCP server and instructions into Claude Code, Cursor, VS Code, ...",
+        description="Add the Cogni MCP server and a short instruction block to an agent's "
+        "project files. Prints what would change; nothing is written without --write. "
+        "Existing settings are kept. See docs/INTEGRATIONS.md.",
+    )
+    init_cmd.add_arguments(init)
     return top
 
 
@@ -232,7 +255,16 @@ def main(argv: list[str] | None = None) -> int:
     for stream in (sys.stdout, sys.stderr):  # old Windows consoles cannot print everything
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(errors="replace")
+    given = list(sys.argv[1:] if argv is None else argv)
+    if given[:1] == ["hook"]:  # a hook never exits non-zero, so it skips argparse
+        from .hooks import main as hook_main
+
+        return hook_main(given[1:])
     args = parser().parse_args(argv)
+    if args.command == "init":
+        from . import init_cmd
+
+        return init_cmd.run(args)
     if args.command == "demo":
         from .demo import run
 

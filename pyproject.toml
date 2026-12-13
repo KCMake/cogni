@@ -50,7 +50,11 @@ Changelog = "https://github.com/KCMake/cogni/blob/main/CHANGELOG.md"
 Benchmark = "https://github.com/KCMake/cogni/blob/main/docs/BENCHMARK.md"
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "ruff>=0.6", "mypy>=1.10", "pyyaml>=6"]
+# Go is read with tree-sitter too, but the grammar is optional: without it Go files are checked
+# as text and the output says so. Pinned like the TypeScript grammar, because a new one could
+# name nodes differently and saved Go facts would look changed.
+go = ["tree-sitter-go>=0.25,<0.26"]
+dev = ["pytest>=8", "ruff>=0.6", "mypy>=1.10", "pyyaml>=6", "tree-sitter-go>=0.25,<0.26"]
 
 [project.scripts]
 cogni = "cogni.cli:main"

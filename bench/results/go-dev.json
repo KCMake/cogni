@@ -1,0 +1,349 @@
+{
+  "config": {
+    "bases": 8,
+    "horizons": [
+      25,
+      100,
+      400
+    ],
+    "per_kind": 25,
+    "seed": 0,
+    "heads": {
+      "mux": "db9d1d0073d27a0a2d9a8c1bc52aa0af4374d265",
+      "chi": "7a71d40988a63728d8a700c0667325ed29fd3933",
+      "cobra": "27be41434d8149d6d08273b751ec070ad9bf6479"
+    }
+  },
+  "scores": {
+    "exact": {
+      "never-check": {
+        "caught": 0.0,
+        "false_alarm": 0.0,
+        "precision": NaN,
+        "f1": 0.0,
+        "balanced_accuracy": 0.5,
+        "n": 9102,
+        "stale": 530
+      },
+      "file-deleted": {
+        "caught": 0.19245283018867926,
+        "false_alarm": 0.00244983667755483,
+        "precision": 0.8292682926829268,
+        "f1": 0.3124042879019908,
+        "balanced_accuracy": 0.5950014967555621,
+        "n": 9102,
+        "stale": 530
+      },
+      "file-hash": {
+        "caught": 1.0,
+        "false_alarm": 0.8505599626691553,
+        "precision": 0.06776627029791586,
+        "f1": 0.12693090647826608,
+        "balanced_accuracy": 0.5747200186654223,
+        "n": 9102,
+        "stale": 530
+      },
+      "line-range": {
+        "caught": 0.9924528301886792,
+        "false_alarm": 0.6241250583294446,
+        "precision": 0.08951667801225323,
+        "f1": 0.16422104277240088,
+        "balanced_accuracy": 0.6841638859296173,
+        "n": 9102,
+        "stale": 530
+      },
+      "line-search": {
+        "caught": 0.8584905660377359,
+        "false_alarm": 0.01271581894540364,
+        "precision": 0.8067375886524822,
+        "f1": 0.8318098720292505,
+        "balanced_accuracy": 0.9228873735461661,
+        "n": 9102,
+        "stale": 530
+      },
+      "line-search+moves": {
+        "caught": 0.8547169811320755,
+        "false_alarm": 0.010499300046663556,
+        "precision": 0.8342541436464088,
+        "f1": 0.8443616029822927,
+        "balanced_accuracy": 0.9221088405427059,
+        "n": 9102,
+        "stale": 530
+      },
+      "symbol-hash": {
+        "caught": 0.9962264150943396,
+        "false_alarm": 0.2469668688754083,
+        "precision": 0.1996219281663516,
+        "f1": 0.3325984251968504,
+        "balanced_accuracy": 0.8746297731094657,
+        "n": 9102,
+        "stale": 530
+      },
+      "symbol-ast-hash": {
+        "caught": 0.9943396226415094,
+        "false_alarm": 0.2586327578161456,
+        "precision": 0.19205539358600582,
+        "f1": 0.321930360415394,
+        "balanced_accuracy": 0.867853432412682,
+        "n": 9102,
+        "stale": 530
+      },
+      "cogni-no-moves": {
+        "caught": 1.0,
+        "false_alarm": 0.01726551563229118,
+        "precision": 0.7817109144542773,
+        "f1": 0.8774834437086093,
+        "balanced_accuracy": 0.9913672421838544,
+        "n": 9102,
+        "stale": 530
+      },
+      "cogni-no-deps": {
+        "caught": 0.9867924528301887,
+        "false_alarm": 0.01108259449370042,
+        "precision": 0.8462783171521036,
+        "f1": 0.9111498257839721,
+        "balanced_accuracy": 0.9878549291682441,
+        "n": 9102,
+        "stale": 530
+      },
+      "cogni-no-guards": {
+        "caught": 0.9641509433962264,
+        "false_alarm": 0.00863275781614559,
+        "precision": 0.8735042735042735,
+        "f1": 0.9165919282511211,
+        "balanced_accuracy": 0.9777590927900405,
+        "n": 9102,
+        "stale": 530
+      },
+      "cogni": {
+        "caught": 1.0,
+        "false_alarm": 0.014115725618292115,
+        "precision": 0.8141321044546851,
+        "f1": 0.8975444538526672,
+        "balanced_accuracy": 0.9929421371908539,
+        "n": 9102,
+        "stale": 530
+      }
+    },
+    "padded": {
+      "never-check": {
+        "caught": 0.0,
+        "false_alarm": 0.0,
+        "precision": NaN,
+        "f1": 0.0,
+        "balanced_accuracy": 0.5,
+        "n": 9102,
+        "stale": 530
+      },
+      "file-deleted": {
+        "caught": 0.19245283018867926,
+        "false_alarm": 0.00244983667755483,
+        "precision": 0.8292682926829268,
+        "f1": 0.3124042879019908,
+        "balanced_accuracy": 0.5950014967555621,
+        "n": 9102,
+        "stale": 530
+      },
+      "file-hash": {
+        "caught": 1.0,
+        "false_alarm": 0.8505599626691553,
+        "precision": 0.06776627029791586,
+        "f1": 0.12693090647826608,
+        "balanced_accuracy": 0.5747200186654223,
+        "n": 9102,
+        "stale": 530
+      },
+      "line-range": {
+        "caught": 0.9943396226415094,
+        "false_alarm": 0.6370741950536631,
+        "precision": 0.08800935203740815,
+        "f1": 0.1617060447990181,
+        "balanced_accuracy": 0.6786327137939232,
+        "n": 9102,
+        "stale": 530
+      },
+      "line-search": {
+        "caught": 0.9773584905660377,
+        "false_alarm": 0.09811012599160056,
+        "precision": 0.3811626195732156,
+        "f1": 0.5484383271572261,
+        "balanced_accuracy": 0.9396241822872186,
+        "n": 9102,
+        "stale": 530
+      },
+      "line-search+moves": {
+        "caught": 0.9773584905660377,
+        "false_alarm": 0.09694353709752683,
+        "precision": 0.3839881393624907,
+        "f1": 0.5513571048430016,
+        "balanced_accuracy": 0.9402074767342554,
+        "n": 9102,
+        "stale": 530
+      },
+      "symbol-hash": {
+        "caught": 0.9981132075471698,
+        "false_alarm": 0.628908072795147,
+        "precision": 0.08935810810810811,
+        "f1": 0.164031007751938,
+        "balanced_accuracy": 0.6846025673760113,
+        "n": 9102,
+        "stale": 530
+      },
+      "symbol-ast-hash": {
+        "caught": 0.9962264150943396,
+        "false_alarm": 0.6031264582361175,
+        "precision": 0.09266409266409266,
+        "f1": 0.16955684007707128,
+        "balanced_accuracy": 0.696549978429111,
+        "n": 9102,
+        "stale": 530
+      },
+      "cogni-no-moves": {
+        "caught": 1.0,
+        "false_alarm": 0.06241250583294447,
+        "precision": 0.49765258215962443,
+        "f1": 0.664576802507837,
+        "balanced_accuracy": 0.9687937470835277,
+        "n": 9102,
+        "stale": 530
+      },
+      "cogni-no-deps": {
+        "caught": 0.9905660377358491,
+        "false_alarm": 0.05459636024265049,
+        "precision": 0.5287009063444109,
+        "f1": 0.6894287590282338,
+        "balanced_accuracy": 0.9679848387465992,
+        "n": 9102,
+        "stale": 530
+      },
+      "cogni-no-guards": {
+        "caught": 0.9962264150943396,
+        "false_alarm": 0.05529631357909473,
+        "precision": 0.5269461077844312,
+        "f1": 0.6892950391644909,
+        "balanced_accuracy": 0.9704650507576225,
+        "n": 9102,
+        "stale": 530
+      },
+      "cogni": {
+        "caught": 1.0,
+        "false_alarm": 0.059729351376574896,
+        "precision": 0.508637236084453,
+        "f1": 0.6743002544529262,
+        "balanced_accuracy": 0.9701353243117126,
+        "n": 9102,
+        "stale": 530
+      }
+    },
+    "whole-symbol": {
+      "never-check": {
+        "caught": 0.0,
+        "false_alarm": 0.0,
+        "precision": NaN,
+        "f1": 0.0,
+        "balanced_accuracy": 0.5,
+        "n": 9102,
+        "stale": 530
+      },
+      "file-deleted": {
+        "caught": 0.19245283018867926,
+        "false_alarm": 0.00244983667755483,
+        "precision": 0.8292682926829268,
+        "f1": 0.3124042879019908,
+        "balanced_accuracy": 0.5950014967555621,
+        "n": 9102,
+        "stale": 530
+      },
+      "file-hash": {
+        "caught": 1.0,
+        "false_alarm": 0.8505599626691553,
+        "precision": 0.06776627029791586,
+        "f1": 0.12693090647826608,
+        "balanced_accuracy": 0.5747200186654223,
+        "n": 9102,
+        "stale": 530
+      },
+      "line-range": {
+        "caught": 0.9962264150943396,
+        "false_alarm": 0.6640223985067663,
+        "precision": 0.08488745980707396,
+        "f1": 0.15644444444444444,
+        "balanced_accuracy": 0.6661020082937867,
+        "n": 9102,
+        "stale": 530
+      },
+      "line-search": {
+        "caught": 0.9905660377358491,
+        "false_alarm": 0.19598693420438637,
+        "precision": 0.23809523809523808,
+        "f1": 0.38391224862888484,
+        "balanced_accuracy": 0.8972895517657313,
+        "n": 9102,
+        "stale": 530
+      },
+      "line-search+moves": {
+        "caught": 0.9905660377358491,
+        "false_alarm": 0.19470368642090527,
+        "precision": 0.23928896991795806,
+        "f1": 0.3854625550660793,
+        "balanced_accuracy": 0.8979311756574718,
+        "n": 9102,
+        "stale": 530
+      },
+      "symbol-hash": {
+        "caught": 0.9962264150943396,
+        "false_alarm": 0.256882874475035,
+        "precision": 0.1934065934065934,
+        "f1": 0.3239263803680982,
+        "balanced_accuracy": 0.8696717703096524,
+        "n": 9102,
+        "stale": 530
+      },
+      "symbol-ast-hash": {
+        "caught": 0.9943396226415094,
+        "false_alarm": 0.262832477834811,
+        "precision": 0.189568345323741,
+        "f1": 0.318429003021148,
+        "balanced_accuracy": 0.8657535724033493,
+        "n": 9102,
+        "stale": 530
+      },
+      "cogni-no-moves": {
+        "caught": 1.0,
+        "false_alarm": 0.13555762949136724,
+        "precision": 0.3132387706855792,
+        "f1": 0.47704770477047703,
+        "balanced_accuracy": 0.9322211852543164,
+        "n": 9102,
+        "stale": 530
+      },
+      "cogni-no-deps": {
+        "caught": 0.9905660377358491,
+        "false_alarm": 0.12365842277181521,
+        "precision": 0.3312302839116719,
+        "f1": 0.49645390070921985,
+        "balanced_accuracy": 0.9334538074820169,
+        "n": 9102,
+        "stale": 530
+      },
+      "cogni-no-guards": {
+        "caught": 1.0,
+        "false_alarm": 0.1301913205786281,
+        "precision": 0.3219927095990279,
+        "f1": 0.48713235294117646,
+        "balanced_accuracy": 0.934904339710686,
+        "n": 9102,
+        "stale": 530
+      },
+      "cogni": {
+        "caught": 1.0,
+        "false_alarm": 0.1331077928138124,
+        "precision": 0.31717534410532616,
+        "f1": 0.48159927305770106,
+        "balanced_accuracy": 0.9334461035930938,
+        "n": 9102,
+        "stale": 530
+      }
+    }
+  }
+}
