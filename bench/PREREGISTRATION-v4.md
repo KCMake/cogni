@@ -7,7 +7,10 @@ test on them are added to this file in a separate commit, before any of them is 
 
 ## Detector v4 (frozen)
 
-The detector is frozen at the commit that holds this section (anchors write `detector: 5`).
+The detector is frozen at the commit named on the next line (anchors write `detector: 5`).
+
+Freeze commit: <to be filled by the commit that follows this one>
+
 Its first version is commit 3b6e056; three correctness fixes made after that, before any
 unseen project was touched, are described under "Three correctness fixes" below and are part
 of version 4. The comparison is version 3, commit 8b26299. Version 4 changes only how facts are named
@@ -21,6 +24,26 @@ and which are recorded; it adds no new kind of verdict, and the cautions are unc
 | c | A plain `def m` followed in the same block by another `def m` has its facts set aside (`Parsed.shadowed`), so they no longer count as present. Excluded: a first def with a decorator other than `staticmethod`, `classmethod`, `property`, `abstractmethod`, `cached_property`; a second def whose decorators mention the name (`@m.setter`, `@m.register`); a name read between the two; names made only of underscores; defs in different branches or blocks. | `evidence._replaced` |
 | e | TypeScript `const x = value` also records `const x` (first line only). Going from `const` to `let` or `var` loses it; the other way loses nothing. Not for values that are functions or classes. The fact lives in the object's own scope when the value is an object literal, and is left out of `shape_of` and `symbol_ast_form`. | `typescript.declarator`, `evidence.DECLARED` |
 | f | `async for` and `async with` have their own keys, and count as the same soft guards that `for` and `with` were. | `evidence._Collector.statement`, `detectors._still_runs` |
+
+### Changes made after the fixes, before the freeze
+
+A review of the tree found problems that are not about which memories are flagged. Each was
+fixed without changing the verdict of a current-level (5) anchor on Python or TypeScript:
+
+- On Python before 3.11, sources over 200,000 characters are not parsed (CPython 3.10 crashes
+  in `ast.parse` on a file that is one very long chain of terms, measured at 150,000 terms).
+  They are reported UNCHECKED. Python 3.11 and later are unaffected.
+- `confirm` and `update` on a memory written at an earlier level compare the stored facts in
+  the vocabulary they were written in (`evidence.parse_as_written`, which `check` also uses),
+  and save the renewed anchor at the current level.
+- An anchor with `detector` above this install's level is reported UNCHECKED ("written by a
+  newer Cogni") and refused by `confirm` and `update`, instead of being compared with keys
+  this version cannot read.
+- A leading byte order mark is ignored when YAML, JSON, TOML and INI files are read, and
+  memories recorded with the mark in the first key still verify. These files are not part of
+  the benchmark.
+- `cogni check --format github` paths, `cogni import` warnings and the Action's `strict`
+  input do not touch the detector.
 
 ### Backward compatibility
 
