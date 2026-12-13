@@ -16,15 +16,16 @@ all; 5 are reported but excluded, see below.) The plan says "if under 90, stop a
   cost, and the 1,470 for everything, are not justified by this data.
 - The question "does a perfect flag help an agent on the one family where Cogni has a
   mechanism" cannot be asked with real history. Cross-file constant defaults almost never
-  change: 0 of 125 changed in 400 commits, and 0 of 83 (four repositories, the ones with
-  the most facts) in 2,000. Zero stale out of 125 puts the stale rate below about 2.4% (rule
+  change: 0 of 125 changed in 400 commits, and 0 of 83 in 2,000 (four repositories: django, mlflow,
+  openai-python and sentry-python; the choice of these four is not recorded, and mypy, with 8
+  facts at 400 commits, has more than sentry-python, with 3). Zero stale out of 125 puts the stale rate below about 2.4% (rule
   of three); even at that upper bound, 90 stale ones would need about 3,700 facts, and the
   whole sample has 125.
 - What is plentiful is the family where Cogni is blind by design: stale `calls` and
   `fanout` tasks (totals table below). Running Stage B on those alone would fill the
   180 stale slots but would measure a lift the plan already expects to be near 0, so it is
   not recommended as a test of Cogni. A different design (for example, injected default
-  changes in cloned repositories) is a decision for the owner and would break the rule that
+  changes in cloned repositories) would need its own plan, and it would break the rule that
   nothing is invented.
 
 ## Repositories (pinned new commits)
@@ -45,6 +46,10 @@ more TypeScript ones (apollo-client, react-router, typescript-eslint, storybook)
 the ones that overlap the version 1 tests. Both additions are a post hoc search and not
 part of any pre-registered set; none of it changed the answer.
 
+The first-parent counts that applied the 300-commit rule were read from the clones and are
+not in the committed JSON, so the table does not repeat them; every other cell comes from
+`stage0/<repository>.json` (`totals`, in the order facts / stale / pass / pass and stale).
+
 Cell format: **facts / stale / pass / pass-and-stale** per family at a 400-commit gap.
 *facts* are candidate facts that exist at both commits (relaxed spread gate of 2 uses for
 `fanout` and `calls`; for `default`, a literal constant defined in another file at the old
@@ -55,49 +60,50 @@ between the syntax-tree and the text-based derivations. The per-file cap (two ta
 cited file) is applied in the totals only. TypeScript has one derivation, so there
 *pass* means cross-file at both commits.
 
-| Language | Repository | New commit (12) | 1st-parent, 2y | default | fanout | calls | In study set |
-|---|---|---|---|---|---|---|---|
-| py | django/django | 56b3b1bf0209 | 2054 | 27/0/27/0 | 264/1/8/1 | 1282/51/47/12 | yes |
-| py | sqlalchemy/sqlalchemy | c3c8a1f40d78 | 937 | 0/0/0/0 | 354/9/8/2 | 1029/86/31/12 | yes |
-| py | pandas-dev/pandas | ab75e0ff1c43 | 4302 | 0/0/0/0 | 88/3/1/1 | 1374/107/44/19 | yes |
-| py | scikit-learn/scikit-learn | d42ef1273969 | 2279 | 0/0/0/0 | 100/8/6/0 | 812/115/50/34 | yes |
-| py | matplotlib/matplotlib | 5a61a78b8cdb | 1288 | 0/0/0/0 | 131/5/7/1 | 1196/94/45/13 | yes |
-| py | python/mypy | f959c661e78f | 1898 | 8/0/8/0 | 63/3/5/2 | 1894/221/88/50 | yes |
-| py | pypa/pip | 16e24adacc62 | 565 | 4/0/1/0 | 60/4/2/0 | 770/135/34/24 | yes |
-| py | python-poetry/poetry | 3e3f1827b91d | 513 | 0/0/0/0 | 22/1/1/1 | 243/44/11/7 | yes |
-| py | pylint-dev/pylint | 5152cda3daf7 | 938 | 0/0/0/0 | 32/3/1/1 | 429/51/14/10 | yes |
-| py | encode/starlette | 3b1f01ec1e19 | 394 | 0/0/0/0 | 6/0/0/0 | 30/11/1/1 | no: overlaps v1 detector tests |
-| py | getsentry/sentry-python | 5f9ef552fbc3 | 1918 | 3/0/3/0 | 13/1/1/1 | 319/104/21/16 | yes |
-| py | langchain-ai/langchain | f2904444fb3c | 5197 | 0/0/0/0 | 122/6/6/1 | 765/53/25/9 | yes |
-| py | mlflow/mlflow | 89fa726fbc9c | 8090 | 63/0/63/0 | 88/4/9/4 | 3131/143/108/23 | yes |
-| py | PrefectHQ/prefect | d205e38bcb06 | 4651 | 1/0/1/0 | 140/3/2/0 | 1368/93/52/14 | yes |
-| py | tornadoweb/tornado | 3e051be75c64 | 277 | 2/0/2/0 | 24/3/0/0 | 189/61/5/5 | no: only 277 first-parent commits in 2 years |
-| py | huggingface/transformers | bfd7eeb78ba7 | 7781 | 6/0/6/0 | 526/62/33/21 | 1771/183/128/67 | yes |
-| py | scipy/scipy | 13dbe45e6e1c | 2824 | 4/0/4/0 | 66/2/1/0 | 1308/94/45/16 | yes |
-| py | numpy/numpy | 67a9e9885228 | 2844 | 2/0/2/0 | 10/1/0/0 | 569/37/14/2 | yes |
-| py | yt-dlp/yt-dlp | 4a30f99a1bb1 | 1227 | 0/0/0/0 | 313/18/6/3 | 1178/181/115/89 | yes |
-| py | openai/openai-python | 36545fd1769e | 1225 | 7/0/7/0 | 40/11/5/4 | 245/51/24/23 | yes |
-| py | dask/dask | b1e40047e49b | 546 | 3/0/3/0 | 55/3/2/1 | 510/64/30/11 | yes |
-| ts | vitejs/vite | b021d811b97b | 2225 | 0/0/0/0 | n/a | n/a | no: overlaps v1 detector tests |
-| ts | rollup/rollup | b8b6366d3084 | 796 | 0/0/0/0 | n/a | n/a | yes |
-| ts | nestjs/nest | f4ec6fd9ff38 | 3220 | 0/0/0/0 | n/a | n/a | no: overlaps v1 detector tests |
-| ts | prisma/prisma | b157b8791eaa | 6454 | 0/0/0/0 | n/a | n/a | yes |
-| ts | mikro-orm/mikro-orm | 834c0f1fadfc | 2284 | 0/0/0/0 | n/a | n/a | yes |
-| ts | kysely-org/kysely | 5ebdf0558cbb | 681 | 0/0/0/0 | n/a | n/a | yes |
-| ts | vuejs/core | c38f697f1784 | 874 | 0/0/0/0 | n/a | n/a | no: overlaps v1 detector tests (Vue core) |
-| ts | microsoft/playwright | dcbcc870499b | 4984 | 0/0/0/0 | n/a | n/a | yes |
-| ts | langchain-ai/langchainjs | 3c800266a21f | 2258 | 2/0/2/0 | n/a | n/a | yes |
-| ts | angular/angular | 5dd2c450a1ca | 7870 | 0/0/0/0 | n/a | n/a | yes |
-| ts | apollographql/apollo-client | 708b551e9b03 | 421 | 0/0/0/0 | n/a | n/a | yes |
-| ts | remix-run/react-router | 954972db6b9c | 971 | 0/0/0/0 | n/a | n/a | yes |
-| ts | typescript-eslint/typescript-eslint | 9d219b51a1d7 | 1433 | 0/0/0/0 | n/a | n/a | yes |
+| Language | Repository | New commit (12) | default | fanout | calls | In study set |
+|---|---|---|---|---|---|---|
+| py | django/django | 56b3b1bf0209 | 27/0/27/0 | 264/1/8/1 | 1282/51/47/12 | yes |
+| py | sqlalchemy/sqlalchemy | c3c8a1f40d78 | 0/0/0/0 | 354/9/8/2 | 1029/86/31/12 | yes |
+| py | pandas-dev/pandas | ab75e0ff1c43 | 0/0/0/0 | 88/3/1/1 | 1374/107/44/19 | yes |
+| py | scikit-learn/scikit-learn | d42ef1273969 | 0/0/0/0 | 100/8/6/0 | 812/115/50/34 | yes |
+| py | matplotlib/matplotlib | 5a61a78b8cdb | 0/0/0/0 | 131/5/7/1 | 1196/94/45/13 | yes |
+| py | python/mypy | f959c661e78f | 8/0/8/0 | 63/3/5/2 | 1894/221/88/50 | yes |
+| py | pypa/pip | 16e24adacc62 | 4/0/1/0 | 60/4/2/0 | 770/135/34/24 | yes |
+| py | python-poetry/poetry | 3e3f1827b91d | 0/0/0/0 | 22/1/1/1 | 243/44/11/7 | yes |
+| py | pylint-dev/pylint | 5152cda3daf7 | 0/0/0/0 | 32/3/1/1 | 429/51/14/10 | yes |
+| py | encode/starlette | 3b1f01ec1e19 | 0/0/0/0 | 6/0/0/0 | 30/11/1/1 | no: overlaps v1 detector tests |
+| py | getsentry/sentry-python | 5f9ef552fbc3 | 3/0/3/0 | 13/1/1/1 | 319/104/21/16 | yes |
+| py | langchain-ai/langchain | f2904444fb3c | 0/0/0/0 | 122/6/6/1 | 765/53/25/9 | yes |
+| py | mlflow/mlflow | 89fa726fbc9c | 63/0/63/0 | 88/4/9/4 | 3131/143/108/23 | yes |
+| py | PrefectHQ/prefect | d205e38bcb06 | 1/0/1/0 | 140/3/2/0 | 1368/93/52/14 | yes |
+| py | tornadoweb/tornado | 3e051be75c64 | 2/0/2/0 | 24/3/0/0 | 189/61/5/5 | no: only 277 first-parent commits in 2 years |
+| py | huggingface/transformers | bfd7eeb78ba7 | 6/0/6/0 | 526/62/33/21 | 1771/183/128/67 | yes |
+| py | scipy/scipy | 13dbe45e6e1c | 4/0/4/0 | 66/2/1/0 | 1308/94/45/16 | yes |
+| py | numpy/numpy | 67a9e9885228 | 2/0/2/0 | 10/1/0/0 | 569/37/14/2 | yes |
+| py | yt-dlp/yt-dlp | 4a30f99a1bb1 | 0/0/0/0 | 313/18/6/3 | 1178/181/115/89 | yes |
+| py | openai/openai-python | 36545fd1769e | 7/0/7/0 | 40/11/5/4 | 245/51/24/23 | yes |
+| py | dask/dask | b1e40047e49b | 3/0/3/0 | 55/3/2/1 | 510/64/30/11 | yes |
+| ts | vitejs/vite | b021d811b97b | 0/0/0/0 | n/a | n/a | no: overlaps v1 detector tests |
+| ts | rollup/rollup | b8b6366d3084 | 0/0/0/0 | n/a | n/a | yes |
+| ts | nestjs/nest | f4ec6fd9ff38 | 0/0/0/0 | n/a | n/a | no: overlaps v1 detector tests |
+| ts | prisma/prisma | b157b8791eaa | 0/0/0/0 | n/a | n/a | yes |
+| ts | mikro-orm/mikro-orm | 834c0f1fadfc | 0/0/0/0 | n/a | n/a | yes |
+| ts | kysely-org/kysely | 5ebdf0558cbb | 0/0/0/0 | n/a | n/a | yes |
+| ts | vuejs/core | c38f697f1784 | 0/0/0/0 | n/a | n/a | no: overlaps v1 detector tests (Vue core) |
+| ts | microsoft/playwright | dcbcc870499b | 0/0/0/0 | n/a | n/a | yes |
+| ts | langchain-ai/langchainjs | 3c800266a21f | 2/0/2/0 | n/a | n/a | yes |
+| ts | angular/angular | 5dd2c450a1ca | 0/0/0/0 | n/a | n/a | yes |
+| ts | apollographql/apollo-client | 708b551e9b03 | 0/0/0/0 | n/a | n/a | yes |
+| ts | remix-run/react-router | 954972db6b9c | 0/0/0/0 | n/a | n/a | yes |
+| ts | typescript-eslint/typescript-eslint | 9d219b51a1d7 | 0/0/0/0 | n/a | n/a | yes |
+| ts | storybookjs/storybook | c2f5739fdc8f | 0/0/0/0 | n/a | n/a | yes |
 
 
 Totals over the rows marked "yes" (the cap of two targets per cited file applied to the
 last column):
 
 | Language | Family | facts | stale | pass | pass and stale | pass and stale, capped | distinct stale constants |
-|---|---|---|---|---|---|---|---|
+|---|---|---|---|---|---|---|
 | Python (19 repos) | `default` | 128 | 0 | 125 | **0** | **0** | 0 |
 | Python | `fanout` | 2,487 | 148 | 104 | 44 | 35 | n/a |
 | Python | `calls` | 20,193 | 1,907 | 926 | 451 | 283 | n/a |
@@ -105,7 +111,7 @@ last column):
 
 Required for the plan's go/no-go: at least 90 stale `default` tasks. Obtained: **0**.
 
-Longer horizon (sensitivity, outside the pre-registered 400): `--gap 2000` on the four
+Longer horizon (sensitivity, outside the pre-registered 400): `--gap 2000` on four of the
 repositories that had `default` facts (django 24, mlflow 53, openai-python 5 at the 974
 commits it has, sentry-python 1; 83 in all): 0 stale. The generator caps the gap at half of the
 repository's history. Files: `stage0/gap2000-*.json`.
@@ -120,7 +126,7 @@ not use by design.
 ## Commands
 
 ```
-python3 -m venv /tmp/b7-venv && /tmp/b7-venv/bin/pip install -e '.[dev]'
+python3 -m venv .venv && .venv/bin/pip install -e '.[dev]'
 git clone --no-tags https://github.com/OWNER/NAME NAME        # one at a time, deleted after the run
 SHA=$(git -C NAME rev-parse HEAD)                              # the new commit, recorded below
 python bench/agents/make_tasks_v2.py census --repo NAME --pin NAME=$SHA --out NAME.json
