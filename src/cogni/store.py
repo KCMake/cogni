@@ -26,7 +26,16 @@ from pathlib import Path
 
 from . import textfacts
 from .detectors import CHANGED, MISSING, MOVED, UNPARSED, VERIFIED, Verdict, check, find_lines
-from .evidence import PYTHON, TYPESCRIPT, Anchor, cannot_parse, capture, param_name, parse_file
+from .evidence import (
+    DETECTOR_LEVEL,
+    PYTHON,
+    TYPESCRIPT,
+    Anchor,
+    cannot_parse,
+    capture,
+    param_name,
+    parse_file,
+)
 from .worktree import WorkTree, find_secret
 
 UNCITED = "uncited"
@@ -618,9 +627,18 @@ class Store:
             for lines in (verdict.lines,) if old.tkind else exact:
                 if lines is None:
                     continue
-                anchor = capture(verdict.path, source, *lines, tree=tree, only=_only(old))
-                if not Counter(old.facts) - Counter(anchor.facts):
-                    anchors.append(anchor)
+                # The old facts are keyed as the Cogni that wrote them described the code, so
+                # compare in that vocabulary; the anchor that is saved uses the current one.
+                level = min(old.detector, DETECTOR_LEVEL)
+                kept = capture(
+                    verdict.path, source, *lines, tree=tree, only=_only(old), level=level
+                )
+                if not Counter(old.facts) - Counter(kept.facts):
+                    anchors.append(
+                        kept
+                        if level == DETECTOR_LEVEL
+                        else capture(verdict.path, source, *lines, tree=tree, only=_only(old))
+                    )
                     break
             else:
                 raise changed

@@ -1,6 +1,7 @@
 """Low-severity review fixes: wording, edge cases and non-ASCII memory files."""
 
 import json
+import sys
 
 import pytest
 from conftest import DictTree
@@ -144,13 +145,42 @@ def test_line_number_advice_only_when_the_cited_file_is_the_broken_one(store):
 
 
 def test_a_deeply_nested_file_is_not_called_a_syntax_error():
-    source = "x = " + "+".join(["1"] * 200_000) + "\n"
+    source = "x = " + "+".join(["1"] * 200_000) + "\n"  # 400 KB; one 200,000-term expression
     note = evidence.cannot_parse("big.py", source)
-    assert "too deeply nested to analyse" in note
+    if sys.version_info >= (3, 11):  # RecursionError is raised and caught
+        assert "too deeply nested to analyse" in note
+        assert "too deeply nested to analyse" in evidence.cannot_parse("big.py", source, "3.99")
+    else:  # CPython 3.10 would crash on this file, so it is never handed to ast.parse
+        assert "cannot read safely" in note and "3.11" in note
     assert "syntax" not in note
-    assert "too deeply nested to analyse" in evidence.cannot_parse("big.py", source, "3.99")
+    assert evidence.parse_file("big.py", source) is None
     ordinary = evidence.cannot_parse("a.py", "def f(:\n")
     assert "syntax error" in ordinary
+
+
+def test_before_3_11_a_large_file_is_not_parsed(monkeypatch):
+    """On a Python that can crash on deep nesting, big sources are refused, whatever the version."""
+    monkeypatch.setattr(evidence, "_before_3_11", lambda: True)
+    big = "x = 1\n" * (evidence.OLD_PYTHON_PARSE_LIMIT // 6 + 10)
+    assert len(big) > evidence.OLD_PYTHON_PARSE_LIMIT
+    assert evidence.parse_file("big.py", big) is None
+    assert "cannot read safely" in evidence.cannot_parse("big.py", big)
+    assert evidence.parse_file("small.py", "x = 1\n") is not None
+    monkeypatch.setattr(evidence, "_before_3_11", lambda: False)
+    assert evidence.parse_file("big.py", big + "y = 2\n") is not None  # (results are cached)
+
+
+def test_before_3_11_a_large_file_is_unparsed_not_changed(tmp_path, monkeypatch):
+    (tmp_path / ".git").mkdir()
+    small = "def f(a):\n    return a + 1\n"
+    (tmp_path / "m.py").write_text(small)
+    store = Store(tmp_path)
+    store.remember("f adds one", ["m.py:1-2"])
+    (tmp_path / "m.py").write_text(small + "# pad\n" * 40_000)
+    monkeypatch.setattr(evidence, "_before_3_11", lambda: True)
+    results = store.verify_all()
+    assert [r.status for r in results] == ["unparsed"]
+    assert "cannot read safely" in results[0].verdicts[0].note
 
 
 # (6) the file list -------------------------------------------------------------------------

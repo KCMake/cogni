@@ -23,11 +23,10 @@ from .evidence import (
     PYTHON,
     TYPESCRIPT,
     Anchor,
-    as_written_before_v4,
-    as_written_before_v5,
     cannot_parse,
     digest,
     find_constant,
+    parse_as_written,
     parse_file,
     shape_of,
     split_lines,
@@ -97,18 +96,7 @@ def _holding(tree: Tree, like: str, names: list[str]) -> list[tuple[str, str]]:
 
 def _parsed(path: str, source: str, anchor: Anchor):
     """The file's facts, in the vocabulary the anchor was written in."""
-    parsed = parse_file(path, source)
-    if parsed is None or anchor.detector >= DETECTOR_LEVEL:
-        return parsed
-    if path.endswith(PYTHON):
-        return (
-            as_written_before_v5(parsed) if anchor.detector == 4 else as_written_before_v4(parsed)
-        )
-    if path.endswith(TYPESCRIPT):
-        from . import typescript
-
-        return typescript.parse(source, path.endswith(".tsx"), before_v5=True)
-    return parsed
+    return parse_as_written(path, source, anchor.detector)
 
 
 def _facts_in(path: str, source: str, anchor: Anchor):
@@ -389,6 +377,8 @@ def check(
     use_guards: bool = True,
 ) -> Verdict:
     """The Cogni detector: are the cited facts, and what they rely on, intact?"""
+    if anchor.detector > DETECTOR_LEVEL:  # keys this Cogni cannot read would look like changes
+        return Verdict(UNPARSED, anchor.path, None, note=NEWER_COGNI.format(anchor.detector))
     verdict = _check_facts(anchor, tree, follow_moves)
     if verdict.status in (MISSING, UNPARSED):
         return verdict
@@ -410,6 +400,7 @@ def check(
     return verdict
 
 
+NEWER_COGNI = "written by a newer Cogni (detector level {}); upgrade to check it"
 TOO_LARGE = "file is larger than 1 MB; cannot check"
 
 

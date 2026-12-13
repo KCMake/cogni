@@ -62,10 +62,30 @@ def _version(label: str) -> tuple[int, ...] | None:
 
 
 TOO_DEEP = "too deeply nested"
+TOO_BIG = "too large for this Python"
+
+# CPython before 3.11 has no recursion guard when it turns a parsed file into a syntax tree,
+# so a file that is one very long chain (`1+1+1+...`, `a.b.b.b...`, `f()()()...`) crashes the
+# whole process with a segmentation fault instead of raising RecursionError. Measured on
+# CPython 3.10.20 with an 8 MB stack: chains of 130,000 terms parse, 150,000 crash. Every term
+# takes at least two characters, so a source of at most 200,000 characters has at most 100,000
+# terms, which leaves a margin. Larger files are not parsed on those versions.
+OLD_PYTHON_PARSE_LIMIT = 200_000
+
+
+def _before_3_11() -> bool:
+    return sys.version_info < (3, 11)
+
+
+def too_big_for_this_python(source: str) -> bool:
+    """True when parsing `source` could crash this (pre-3.11) Python."""
+    return len(source) > OLD_PYTHON_PARSE_LIMIT and _before_3_11()
 
 
 def syntax_problem(source: str) -> str:
     """Where this Python gives up on a file, such as "line 4: invalid syntax"."""
+    if too_big_for_this_python(source):
+        return TOO_BIG
     try:
         with warnings.catch_warnings():
             warnings.simplefilter("ignore", SyntaxWarning)
@@ -96,6 +116,12 @@ def cannot_parse(path: str, source: str, remembered: str = "") -> str:
     now = python_label()
     problem = syntax_problem(source)
     where = f" ({problem})" if problem else ""
+    if problem == TOO_BIG:  # not a syntax error either; a newer Python reads it
+        return (
+            f"{path} is larger than {OLD_PYTHON_PARSE_LIMIT // 1000} KB, which Python {now} "
+            "cannot read safely (before 3.11 a very deeply nested file can crash it): run "
+            "Cogni under Python 3.11 or newer to check this file"
+        )
     if problem == TOO_DEEP:  # not a syntax error, and a newer Python would not help
         return (
             f"{path} is too deeply nested to analyse under Python {now}: flatten the "
@@ -604,7 +630,9 @@ class _Collector:
 
 @bounded()
 def parse(source: str) -> Parsed | None:
-    """Parse Python source; None if it is not valid Python."""
+    """Parse Python source; None if it is not valid Python (or too big to parse safely)."""
+    if too_big_for_this_python(source):
+        return None
     try:
         with warnings.catch_warnings():
             warnings.simplefilter("ignore", SyntaxWarning)
@@ -921,6 +949,20 @@ def as_written_before_v4(parsed: Parsed) -> Parsed:
     return replace(parsed, units=[old(u) for u in units], shadowed=[])
 
 
+def parse_as_written(path: str, source: str, level: int) -> Parsed | None:
+    """The file's facts, in the vocabulary of an anchor written at DETECTOR_LEVEL `level`."""
+    parsed = parse_file(path, source)
+    if parsed is None or level >= DETECTOR_LEVEL:
+        return parsed
+    if path.endswith(PYTHON):
+        return as_written_before_v5(parsed) if level == 4 else as_written_before_v4(parsed)
+    if path.endswith(TYPESCRIPT):
+        from . import typescript
+
+        return typescript.parse(source, path.endswith(".tsx"), before_v5=True)
+    return parsed
+
+
 def innermost_symbol(parsed: Parsed, start: int, end: int) -> str:
     holding = [(b - a, name) for name, (a, b) in parsed.scopes.items() if a <= start and end <= b]
     return min(holding)[1] if holding else MODULE
@@ -971,12 +1013,15 @@ def capture(
     end: int,
     tree=None,
     only: tuple[str, str] | None = None,
+    level: int = DETECTOR_LEVEL,
 ) -> Anchor:
     """Build an anchor for lines start..end (1-based, inclusive) of a file.
 
     With `tree` given, constants that the cited code reads are recorded too,
     even when they are defined on another line or in another file. With `only`
     set to (function, parameter), neighbours on the same line are not watched.
+    With `level` below DETECTOR_LEVEL the facts are described the way that older Cogni did,
+    which is how a memory written then can be compared with the code as it is now.
     """
     lines = split_lines(source)
     if not 1 <= start <= end <= len(lines):
@@ -984,7 +1029,7 @@ def capture(
     if not "".join(lines[start - 1 : end]).strip():
         raise ValueError(f"{path}:{start}-{end} is blank; cite the lines that hold the fact")
     anchor = Anchor(path, start, end, "\n".join(lines[start - 1 : end]), file_hash=digest(source))
-    parsed = parse_file(path, source)
+    parsed = parse_as_written(path, source, level)
     if parsed is None:
         if not path.endswith(PYTHON + TYPESCRIPT):
             from . import textfacts  # other files: key paths, or text with its context
@@ -1021,7 +1066,7 @@ def capture(
     )
     anchor.exits = [(s, k, list(e)) for s, k, e in exits]
     anchor.caution_level = CAUTION_LEVEL
-    anchor.detector = DETECTOR_LEVEL
+    anchor.detector = min(level, DETECTOR_LEVEL)
     anchor.layout = _layout_of(parsed, {u.scope for u in cited})
     if anchor.symbol:
         anchor.shape = " ".join(sorted(shape_of(parsed, anchor.symbol.split(".")[0]))[:300])
