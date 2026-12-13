@@ -1,8 +1,8 @@
-# Test coverage and mutation check
+# Test coverage
 
-This file says how much of `src/cogni` the tests exercise, how well they notice a broken
-program, and what is still not covered. The numbers were measured on 2026-12-12 with
-Python 3.13, coverage 7.18 and the TypeScript grammar pinned in `pyproject.toml`.
+This file says how much of `src/cogni` the tests exercise, what each group of test files is
+for, and what is still not covered. The numbers were measured on 2026-12-12 with Python 3.13,
+coverage 7.18 and the TypeScript grammar pinned in `pyproject.toml`: 1,445 tests, all passing.
 
 ## How to measure
 
@@ -12,35 +12,38 @@ coverage run --branch --source=src/cogni -m pytest
 coverage report -m
 ```
 
+(With the `pytest-cov` plugin installed, `pytest --cov=cogni --cov-branch` does the same.)
 Coverage counts only code that runs inside the pytest process. A few older tests start
-`cogni mcp` or the command as a separate process; those are not counted, which is why
-`server.py` showed 73% before: the code ran, but in a child. `test_coverage_server.py` now
-calls the same tools in-process.
+`cogni mcp` or the command as a separate process; those are not counted, and neither is the
+test of two Cogni processes writing at once. `test_coverage_server.py` calls the MCP tools
+in-process for that reason.
 
 ## Coverage by module
 
-Line and branch coverage before and after the `test_coverage_*.py` files were added
-(642 tests before, about 1030 after, plus 5 expected failures described below).
+| module | lines | branches |
+|---|---|---|
+| `__init__.py`, `__main__.py` | 100% | n/a |
+| `cache.py` | 100% | 88% |
+| `ci.py` | 94% | 91% |
+| `claims.py` | 98% | 97% |
+| `cli.py` | 99% | 92% |
+| `demo.py` | 100% | 100% |
+| `detectors.py` | 99% | 98% |
+| `evidence.py` | 99% | 99% |
+| `render.py` | 98% | 96% |
+| `server.py` | 100% | 100% |
+| `store.py` | 98% | 99% |
+| `textfacts.py` | 92% | 85% |
+| `typescript.py` | 99% | 94% |
+| `worktree.py` | 98% | 100% |
+| **total** | **97.4%** (3,532 of 3,625 statements) | **94.2%** (1,440 of 1,528 branches) |
 
-| module | lines before | lines after | branches before | branches after |
-|---|---|---|---|---|
-| `__main__.py` | 0% | 100% | n/a | n/a |
-| `cache.py` | 100% | 100% | 88% | 88% |
-| `cli.py` | 84% | 99% | 64% | 90% |
-| `demo.py` | 0% | 100% | 0% | 100% |
-| `detectors.py` | 86% | 100% | 83% | 98% |
-| `evidence.py` | 94% | 99% | 89% | 99% |
-| `render.py` | 95% | 99% | 85% | 96% |
-| `server.py` | 73% | 100% | 50% | 100% |
-| `store.py` | 97% | 98% | 96% | 99% |
-| `typescript.py` | 87% | 99% | 79% | 94% |
-| `worktree.py` | 99% | 99% | 94% | 100% |
-| total | 90% | 99% | 85% | 97% |
+Coverage says the code ran, not that a wrong answer would be caught. `textfacts.py`, the
+reader for YAML, JSON, TOML and INI, is the least covered module: most of the lines that
+are missed are the rarer syntax forms it deliberately gives up on (it then falls back to
+text).
 
-Coverage says the code ran, not that a wrong answer would be caught. That is what the
-mutation check below is for.
-
-## What the new test files cover
+## What the test files cover
 
 | file | what it checks |
 |---|---|
@@ -52,55 +55,35 @@ mutation check below is for.
 | `test_coverage_server.py` | the four MCP tools in-process, every error reaching the agent with its reason, argument clamping, old-SDK fallback |
 | `test_coverage_detectors.py` | the benchmark baselines, `find_lines`, constants whose file vanished, hand-edited anchor data, `capture` limits |
 | `test_coverage_more.py` | inherited constants across files, long diffs, the file walker, snapshots |
-| `test_coverage_mutants.py` | tests added to kill mutants (next section) |
+| `test_coverage_mutants.py` | tests added to pin behaviour that a mutation experiment (below) showed was untested |
+| `test_textfacts.py` | `textfacts.py`: key paths for YAML, JSON, TOML and INI (values, moved keys, removed keys, lists, duplicate keys, quoting), plain-text anchors with indentation and context, a leading byte order mark, files the readers give up on |
+| `test_ci_output.py` | `ci.py` and `check --format github`: one-line annotations, escaping, hostile memory text and paths, file names relative to the repository root (`$GITHUB_WORKSPACE`) or the current folder |
+| `test_claims.py` | `claims.py` and `cogni import`: bullet parsing, code blocks, wrapped bullets, idempotence, refusals, `--check`, malformed `[cite:` bullets |
+| `test_integrations.py` | `action.yml`, `.pre-commit-hooks.yaml` and the YAML samples in `docs/INTEGRATIONS.md` parse and agree with the docs; the Action's `strict` input |
+| `test_v4.py`, `test_v5.py` | detector levels 4 and 5, with controls that must stay quiet, and memories written by earlier levels (`tests/data/v3_project`, `tests/data/v4_project`) |
+| `test_old_memories_renew.py` | `confirm` and `update` on every memory in those two folders, a changed anchor still refused, and a memory from a newer detector level reported UNCHECKED and refused |
+| `test_low_severity_fixes.py`, `test_review_fixes.py`, `test_review_round2.py` | regressions from earlier reviews, including the guard that stops Python before 3.11 from parsing very large sources |
+| the other files | the detector, cautions, constants followed across files, the store and its locking, hostile and malformed memory files, the benchmark scripts, the task generator, the playground build |
 
 `coverage_support.py` holds the small in-memory tree and helpers these files share.
 
-## Mutation check
+## Mutation check (an earlier ad hoc run, not reproducible from this repository)
 
-Method: a small script (not part of the repo) made copies of `detectors.py` and
-`evidence.py` with one change each: a comparison flipped or moved by one, a condition
-negated, `and` swapped with `or`, a constant changed, a statement removed, a return value
-replaced by `None`. It found 1264 possible changes (466 and 798). 150 were sampled at
-random (75 per file, fixed seed) and each was run against the tests. A change that makes
-any test fail counts as killed. I did not use mutmut: it wants a config block in
-`pyproject.toml`, and I was not to change that file.
+During the test-writing pass, a one-off script that is not in the repository made copies of
+`detectors.py` and `evidence.py` with one change each (a comparison flipped or moved by one, a
+condition negated, `and` swapped with `or`, a constant changed, a statement removed, a return
+value replaced by `None`) and ran the tests against 150 randomly chosen changes (75 per file,
+fixed seed). A change that makes a test fail counts as killed. The result was 107 of 150 killed
+before the `test_coverage_*` files existed, 133 with them, and 148 once
+`test_coverage_mutants.py` was added. These numbers come from that run on an earlier version
+of the code. They cannot be regenerated from this repository, were not repeated for the
+current tree, and cover only those two modules. Read them as the reason
+`test_coverage_mutants.py` exists, not as a measurement of the current suite.
 
-One test, `test_playground.py::test_playground_is_rebuilt_after_detector_changes`, compares
-the playground page with the exact text of these two files, so it fails for any edit at all.
-It was left out of the mutation runs because it says nothing about behaviour.
+## Bugs the coverage pass found
 
-| tests | killed | survived |
-|---|---|---|
-| tests before this work | 107 of 150 (71%) | 43 |
-| plus the first `test_coverage_*` files | 133 of 150 (89%) | 17 |
-| plus `test_coverage_mutants.py` | 148 of 150 (99%) | 2 |
-
-Per file after everything: `evidence.py` 75 of 75, `detectors.py` 73 of 75.
-
-The 17 changes that survived the first round showed real gaps, now closed:
-
-- `find_lines` picks the copy of a block nearest the old place by its first line; a change
-  to measure from the last line was not noticed (needs a block of three or more lines).
-- Constants for memories saved before `reads` existed were never tested.
-- `a.b.c.d.NAME` and `call().NAME` were not tested (a change made the second crash).
-- Statements inside `for`/`while`/`try` `else:` blocks and `match` cases were not shown
-  to be facts; neither was the text of a guarded `case`.
-- Parameter order is only watched when a citation covers both parameters; untested.
-- `Class.NAME` for a class in the same file, `capture` without a tree, the second of two
-  star imports, and the 20-name limit in the "no function named" message were untested.
-- A star import of a module outside the repository was only exercised with a fake tree.
-
-The 2 that still survive do not change behaviour: `i.split("\t", 1)` against
-`i.split("\t", 2)` when only the first part is used, and the `continue` that skips the
-cited file itself while looking for a move (the file fails the same check without it).
-
-This is a sample, not every possible change, and says nothing about the other modules.
-
-## Bugs the new tests found
-
-All three were fixed afterwards (detector level 5); their tests no longer carry an xfail
-marker and sit with new false-positive controls.
+Three tests were first written as expected failures, each documenting a real bug. All three
+were fixed (detector level 5) and the tests now sit with false-positive controls.
 
 1. A `raise` inside a handled `try` or `with suppress` was not watched by what it raises
    (`_Collector.add` replaced its fact key with `caught by ValueError`). Tests:
@@ -112,19 +95,22 @@ marker and sit with new false-positive controls.
 
 ## Known gaps
 
-Not covered by tests:
+Not covered by tests (from `coverage report -m`):
 
-- `store.py` lines 316-320 and 331-333: the Windows file-locking branch cannot run on Linux.
-- `store.py` line 570 (a file that vanishes between two reads inside `confirm`) and line 582
-  (re-anchoring finds the cited text but not all of its facts).
-- `typescript.py`: eight lines, all early returns for a syntax-tree child that the pinned
-  grammar always supplies (lines 59, 89, 205, 337, 484, 585, 710 and 855). I could not
-  build input that reaches them.
-- `evidence.py` lines 65-68: the `RecursionError` and `ValueError` branches of
-  `syntax_problem`; Python 3.13 reports both cases as `SyntaxError`, other versions may not.
-  `Parsed.keys` (line 147) is never called anywhere and may be dead code.
-- `cli.py` line 249 is the `if __name__ == "__main__"` call, which only runs as a script
-  (`python -m cogni` is tested through `__main__.py`).
+- `store.py` 366-370 and 381-383: the Windows file-locking branch cannot run on Linux.
+  Line 620 is a file that vanishes between two reads inside `confirm`, and line 644 is
+  re-anchoring that finds the cited text but not all of its facts.
+- `typescript.py`: eight lines (61, 91, 222, 354, 501, 602, 735 and 880), early returns for a
+  syntax-tree child that the pinned grammar always supplies. No input that reaches them
+  has been found.
+- `evidence.py` 98-99: the `RecursionError` and `ValueError` branches of `syntax_problem`;
+  Python 3.13 reports those cases as `SyntaxError`, other versions may not. (The guard that
+  keeps Python before 3.11 from parsing very large sources is tested by making the code
+  believe it runs on an older Python.) `Parsed.keys` (line 192) is never called and may be
+  dead code.
+- `ci.py` 82-83 (a workspace path that cannot be resolved), `cli.py` 286 (the
+  `if __name__ == "__main__"` call, which only runs as a script) and the rarer parser
+  branches of `textfacts.py`.
 
 Behaviour the tests pin but which is a limit of the design (also in the README):
 
@@ -139,9 +125,7 @@ Behaviour the tests pin but which is a limit of the design (also in the README):
 Not tested at all:
 
 - MCP SDK 1.x for real (only a stand-in that mimics its constructor and names).
-- Windows paths and consoles; Python 3.10 to 3.12 (these tests ran on 3.13 only).
-- Two Cogni processes writing at once is covered by an older test, and still not measured by
-  coverage because it runs in child processes.
-- Bytes that are not valid UTF-8 in cited files, beyond what `test_hostile.py` already does.
+- Windows paths and consoles. The numbers above are from Python 3.13; the CI matrix runs
+  3.10, 3.12, 3.13 and 3.14, and the suite was also run by hand on CPython 3.10.20.
 - Real repositories: the benchmark in `bench/` is the only check against history, and it is
   deliberately not run by the tests.
