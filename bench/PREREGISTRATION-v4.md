@@ -3,13 +3,13 @@
 Everything below was measured on the development projects only (Python: click, requests,
 jinja; TypeScript: hono, zod, trpc). No other project was run, read or used to choose
 what to keep. The list of unseen projects, the run plan and the comparison commit for a
-test on them are added to this file in a separate commit, before any of them is cloned.
+test on them are in `bench/PREREGISTRATION-v4-set3.md`, committed before any of them was cloned.
 
 ## Detector v4 (frozen)
 
 The detector is frozen at the commit named on the next line (anchors write `detector: 5`).
 
-Freeze commit: <to be filled by the commit that follows this one>
+Freeze commit: 0ebc07c
 
 Its first version is commit 88dd246; three correctness fixes made after that, before any
 unseen project was touched, are described under "Three correctness fixes" below and are part
