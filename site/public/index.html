@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cogni</title>
+<meta name="claude:search" content="Home page for Cogni, an open-source tool that checks notes about code against the code before an AI agent trusts them. An interactive panel shows a note staying verified after a reformat and another turning outdated after a constant changes, followed by measured results, install steps and limits. Light paper background, ink-dark code panel, yellow highlighter marks on cited lines.">
+<meta name="description" content="Cogni stores notes about your code together with the lines that support them, and re-checks what those lines mean before an AI agent relies on a note. Python and TypeScript, no AI calls. Open source, MIT.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* Plan: one cool paper world; the ink-dark code panel is the only dark block.
+   Layout: left-aligned text column, the live panel on the right at desktop width. */
+:root {
+  --paper: #eceff1;
+  --ink: #17212b;
+  --mute: #55616d;
+  --rule: #c7d0d6;
+  --mark: #ffe36e;
+  --ok: #17794a;
+  --bad: #c0392b;
+  --panel: #17212b;
+  --panel-text: #dbe3ea;
+  --display: "Hanken Grotesk", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+html { background: var(--paper); }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 400 17px/1.55 var(--display); -webkit-font-smoothing: antialiased; }
+a { color: inherit; text-decoration-color: var(--rule); text-underline-offset: 3px; }
+a:hover { text-decoration-color: var(--ink); }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+h1, h2, h3 { text-wrap: balance; margin: 0; }
+p { margin: 0; }
+code { font-family: var(--mono); font-size: .9em; }
+.wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+
+<style>
+header { padding: 22px 0; }
+header .wrap { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.word { font-weight: 800; font-size: 22px; letter-spacing: -.02em; text-decoration: none; }
+nav { display: flex; gap: 22px; font-size: 15px; font-weight: 500; flex-wrap: wrap; }
+nav a { text-decoration: none; color: var(--mute); }
+nav a:hover { color: var(--ink); }
+</style>
+<header>
+  <div class="wrap">
+    <a class="word" href="#top">Cogni</a>
+    <nav aria-label="Main">
+      <a href="#how">How it checks</a>
+      <a href="#measured">Measured</a>
+      <a href="#install">Install</a>
+      <a href="#limits">Limits</a>
+      <a href="https://github.com/KCMake/cogni">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<style>
+.hero { padding: 36px 0 72px; }
+.hero .wrap { display: grid; grid-template-columns: minmax(0, 1fr); gap: 40px; align-items: start; }
+@media (min-width: 960px) { .hero .wrap { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 56px; } }
+.hero h1 { font-size: clamp(38px, 5.4vw, 60px); line-height: 1.02; letter-spacing: -.035em; font-weight: 800; }
+.hero .lede { margin-top: 22px; font-size: 19px; max-width: 34em; color: var(--ink); }
+.hero .lede + .lede { margin-top: 12px; color: var(--mute); font-size: 17px; }
+.cmd { margin-top: 28px; display: flex; align-items: stretch; max-width: 34em; border: 1.5px solid var(--ink); border-radius: 6px; background: #fff; }
+.cmd code { flex: 1; padding: 11px 14px; overflow-x: auto; white-space: nowrap; font-size: 14px; }
+.cmd button { font: 600 14px var(--display); border: 0; border-left: 1.5px solid var(--ink); background: var(--ink); color: #fff; padding: 0 16px; cursor: pointer; border-radius: 0 4px 4px 0; }
+.cmd button:hover { background: #2c3b4a; }
+.hero .small { margin-top: 12px; font-size: 14px; color: var(--mute); }
+</style>
+<main id="top">
+<section class="hero">
+  <div class="wrap">
+    <div>
+      <h1>Notes about your code, checked before an agent trusts them.</h1>
+      <p class="lede">Cogni saves a note together with the lines of code that support it. Before an agent relies on the note, Cogni re-checks what those lines mean.</p>
+      <p class="lede">A reformatted file stays quiet. A changed default, parameter, condition or constant is flagged, with the old and new code side by side. No AI model is called.</p>
+      <div class="cmd">
+        <code id="cmd">git clone https://github.com/KCMake/cogni &amp;&amp; cd cogni &amp;&amp; pipx install . &amp;&amp; cogni demo</code>
+        <button type="button" id="copy">Copy</button>
+      </div>
+      <p class="small">Python 3.10 or newer. Not on PyPI yet. MIT licence.</p>
+    </div>
+
+<style>
+.panel { background: var(--panel); color: var(--panel-text); border-radius: 10px; overflow: hidden; box-shadow: 0 1px 0 #fff inset, 0 18px 40px -22px rgba(23,33,43,.55); }
+.panel-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 16px; border-bottom: 1px solid #2c3a48; font-size: 14px; }
+.seg { display: inline-flex; border: 1px solid #3a4b5c; border-radius: 6px; overflow: hidden; }
+.seg button { font: 500 14px var(--display); color: var(--panel-text); background: transparent; border: 0; padding: 6px 12px; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--mark); color: var(--ink); font-weight: 700; }
+.seg button:focus-visible { outline-color: #fff; outline-offset: -3px; }
+.code { margin: 0; padding: 14px 0; font: 400 13.5px/1.7 var(--mono); overflow-x: auto; }
+.code .ln { display: block; padding: 0 16px 0 0; white-space: pre; min-width: max-content; }
+.code .n { display: inline-block; width: 38px; text-align: right; padding-right: 14px; color: #6d7f90; user-select: none; }
+.code .cited { background: rgba(255,227,110,.17); box-shadow: inset 3px 0 0 var(--mark); }
+.code .chg { color: #ffb4a8; }
+.notes { border-top: 1px solid #2c3a48; }
+.note { padding: 14px 16px 16px; display: grid; gap: 8px; }
+.note + .note { border-top: 1px solid #2c3a48; }
+.note .row { display: flex; gap: 12px; align-items: baseline; justify-content: space-between; flex-wrap: wrap; }
+.note .text { font-weight: 700; font-size: 16px; color: #fff; }
+.stamp { font: 600 12.5px var(--mono); padding: 3px 9px; border-radius: 4px; letter-spacing: .02em; }
+.stamp.ok { background: #1f4d38; color: #8fe0b5; }
+.stamp.bad { background: #5b231d; color: #ffb4a8; }
+.cite { font: 400 12.5px var(--mono); color: #8fa1b2; }
+.diff { font: 400 12.5px/1.6 var(--mono); background: #101922; border-radius: 6px; padding: 10px 12px; overflow-x: auto; white-space: pre; }
+.diff .minus { color: #ffb4a8; }
+.diff .plus { color: #8fe0b5; }
+.cap { padding: 11px 16px; font-size: 13px; color: #8fa1b2; border-top: 1px solid #2c3a48; }
+.cap code { color: var(--panel-text); }
+</style>
+    <div class="panel" aria-labelledby="panel-title">
+      <div class="panel-top">
+        <span id="panel-title"><strong>client.py</strong> and two saved notes</span>
+        <span class="seg" role="group" aria-label="File version">
+          <button type="button" id="b-saved" aria-pressed="true">When saved</button>
+          <button type="button" id="b-edited" aria-pressed="false">After an edit</button>
+        </span>
+      </div>
+      <pre class="code" id="code" aria-label="Contents of client.py"></pre>
+      <div class="notes" id="notes" aria-live="polite"></div>
+      <p class="cap">Recorded from <code>cogni demo</code>. The edit adds a docstring, comments and type hints, moves every line, and changes one constant.</p>
+    </div>
+  </div>
+</section>
+
+<style>
+section.block { padding: 64px 0; border-top: 1.5px solid var(--ink); }
+section.block > .wrap > h2 { font-size: clamp(28px, 3.6vw, 40px); letter-spacing: -.025em; line-height: 1.08; font-weight: 800; max-width: 18em; }
+.intro { margin-top: 14px; max-width: 38em; color: var(--mute); }
+.steps { margin-top: 36px; display: grid; gap: 28px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 820px) { .steps { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 36px; } }
+.steps h3 { font-size: 19px; font-weight: 700; letter-spacing: -.01em; }
+.steps p { margin-top: 8px; color: var(--mute); font-size: 16px; }
+.steps code { background: #fff; padding: 1px 5px; border-radius: 3px; border: 1px solid var(--rule); }
+.verdicts { margin: 44px 0 0; display: grid; gap: 0; border-top: 1px solid var(--rule); }
+.verdicts div { display: grid; gap: 4px 24px; padding: 13px 0; border-bottom: 1px solid var(--rule); grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 720px) { .verdicts div { grid-template-columns: 17em minmax(0, 1fr); } }
+.verdicts dt { font: 600 14px var(--mono); }
+.verdicts dd { margin: 0; color: var(--mute); font-size: 16px; }
+.v-ok { color: var(--ok); }
+.v-bad { color: var(--bad); }
+</style>
+<section class="block" id="how">
+  <div class="wrap">
+    <h2>It checks meaning, not bytes</h2>
+    <p class="intro">A note can go stale while the lines it cites barely change, or stay true while every line moves. Cogni compares small facts read from the syntax tree, not file contents.</p>
+    <div class="steps">
+      <div>
+        <h3>The agent saves a note with its evidence</h3>
+        <p>A note cites code, for example <code>client.py::Client.get(timeout)</code>. Cogni records facts about that code: a default value, a parameter, a condition, a constant it reads.</p>
+      </div>
+      <div>
+        <h3>The code changes</h3>
+        <p>Formatting, comments, docstrings and moved lines do not change the facts. A new default, a flipped condition or an edited constant elsewhere in the file does.</p>
+      </div>
+      <div>
+        <h3>The agent gets a verdict first</h3>
+        <p>Every recall is checked against the current code. An outdated note comes back marked, with the old and new code, so the agent does not act on it.</p>
+      </div>
+    </div>
+    <dl class="verdicts">
+      <div><dt class="v-ok">VERIFIED</dt><dd>The cited facts still exist. This does not prove the sentence is true.</dd></div>
+      <div><dt class="v-ok">VERIFIED WITH A CAUTION</dt><dd>Still holds, but something nearby changed that a person should glance at, such as unreachable code or a swallowed error.</dd></div>
+      <div><dt>MOVED</dt><dd>The code is still there, in a different place.</dd></div>
+      <div><dt class="v-bad">OUTDATED</dt><dd>A fact the note depends on changed. Do not rely on it.</dd></div>
+      <div><dt class="v-bad">MISSING</dt><dd>The cited code is gone.</dd></div>
+      <div><dt>UNCHECKED</dt><dd>The file cannot be parsed, so Cogni says so instead of guessing.</dd></div>
+    </dl>
+  </div>
+</section>
+
+<style>
+.res { margin-top: 36px; display: grid; gap: 44px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 900px) { .res { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 56px; } }
+.res h3 { font-size: 19px; font-weight: 700; }
+.res .sub { color: var(--mute); font-size: 15px; margin-top: 2px; }
+.bars { margin-top: 16px; display: grid; gap: 16px; }
+.bar { display: grid; grid-template-columns: 9.5em minmax(0, 1fr) 4.6em; gap: 12px; align-items: center; font-size: 15px; }
+.bar .track { display: block; height: 14px; background: #fff; border: 1px solid var(--rule); border-radius: 3px; overflow: hidden; }
+.bar .fill { display: block; height: 100%; background: var(--ink); }
+.bar.search .fill { background: #8d99a4; }
+.bar .val { font: 600 14px var(--mono); text-align: right; }
+.fa { font: 400 12.5px var(--mono); color: var(--mute); grid-column: 2 / 4; margin-top: -6px; }
+.bar { row-gap: 2px; }
+.note-small { margin-top: 28px; max-width: 46em; color: var(--mute); font-size: 15px; }
+</style>
+<section class="block" id="measured">
+  <div class="wrap">
+    <h2>Measured on thirty open-source projects</h2>
+    <p class="intro">Each project's git history gives an answer key: for each saved note, whether the cited code really changed. Three sets of ten projects (five Python, five TypeScript) were named before the method was run on them. Bars show the share of outdated notes that were caught. False alarms are the share of still-true notes that were flagged.</p>
+    <div class="res">
+      <div>
+        <h3>Python</h3>
+        <p class="sub">Citations of exactly the lines that prove each fact</p>
+        <div class="bars" id="py"></div>
+      </div>
+      <div>
+        <h3>TypeScript</h3>
+        <p class="sub">Same method, tree-sitter parser</p>
+        <div class="bars" id="ts"></div>
+      </div>
+    </div>
+    <p class="note-small">Set 3 is the newest detector, version 4, run once with the plan published first. The grey bar is searching for the cited text, which is what a simple tool would do. These are structural facts in mature libraries with generated citations, not notes written by agents. About 2 to 4 warnings in 10 are for notes that are still true. Whether agents do better with Cogni is not measured; a pilot of 12 small-model agents showed no difference and was too small to conclude anything. <a href="https://github.com/KCMake/cogni/blob/main/docs/BENCHMARK.md">Method, tables and limits</a>.</p>
+  </div>
+</section>
+
+<style>
+.tabs { margin-top: 32px; display: flex; gap: 8px; flex-wrap: wrap; }
+.tabs button { font: 600 15px var(--display); background: transparent; border: 1.5px solid var(--ink); border-radius: 6px; padding: 7px 14px; cursor: pointer; color: var(--ink); }
+.tabs button[aria-selected="true"] { background: var(--ink); color: #fff; }
+.snip { margin: 14px 0 0; background: var(--panel); color: var(--panel-text); border-radius: 8px; padding: 18px 20px; font: 400 13.5px/1.7 var(--mono); overflow-x: auto; max-width: 50em; }
+.snip[hidden] { display: none; }
+.snip .c { color: #7f93a6; }
+.install-note { margin-top: 18px; color: var(--mute); max-width: 46em; font-size: 16px; }
+</style>
+<section class="block" id="install">
+  <div class="wrap">
+    <h2>Use it from a terminal, an agent, or CI</h2>
+    <div class="tabs" role="tablist" aria-label="Ways to use Cogni">
+      <button type="button" role="tab" id="t-cli" aria-selected="true" aria-controls="p-cli">Terminal</button>
+      <button type="button" role="tab" id="t-mcp" aria-selected="false" aria-controls="p-mcp">Claude Code</button>
+      <button type="button" role="tab" id="t-ci" aria-selected="false" aria-controls="p-ci">GitHub Actions</button>
+      <button type="button" role="tab" id="t-pre" aria-selected="false" aria-controls="p-pre">pre-commit</button>
+    </div>
+<pre class="snip" id="p-cli" role="tabpanel" aria-labelledby="t-cli"><span class="c"># save a note with the code that proves it</span>
+cogni add "Uploads are capped at 10 MB" -c "app/config.py::MAX_UPLOAD"
+<span class="c"># search; every result is checked against the code first</span>
+cogni recall upload limit
+<span class="c"># check everything; exit code 1 if any note is outdated</span>
+cogni check</pre>
+<pre class="snip" id="p-mcp" role="tabpanel" aria-labelledby="t-mcp" hidden><span class="c"># gives the agent four tools: recall, remember, update_memory, forget</span>
+claude mcp add --scope user cogni -- cogni mcp</pre>
+<pre class="snip" id="p-ci" role="tabpanel" aria-labelledby="t-ci" hidden><span class="c"># .github/workflows/cogni.yml: errors appear on the cited lines of a pull request</span>
+jobs:
+  cogni:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: KCMake/cogni@main   <span class="c"># pin a commit SHA once you have chosen one</span></pre>
+<pre class="snip" id="p-pre" role="tabpanel" aria-labelledby="t-pre" hidden><span class="c"># .pre-commit-config.yaml</span>
+repos:
+  - repo: https://github.com/KCMake/cogni
+    rev: main   <span class="c"># pin a commit SHA</span>
+    hooks:
+      - id: cogni-check</pre>
+    <p class="install-note">Notes live in your repository as plain JSON files, so they go through review like code. Cogni runs on your machine and makes no network calls. The code is on <a href="https://github.com/KCMake/cogni">GitHub</a>; the <a href="https://github.com/KCMake/cogni/blob/main/docs/QUICKSTART.md">quickstart</a> walks through a first session.</p>
+  </div>
+</section>
+
+<style>
+.limits { margin: 30px 0 0; padding: 0; list-style: none; display: grid; gap: 0; max-width: 46em; border-top: 1px solid var(--rule); }
+.limits li { padding: 14px 0; border-bottom: 1px solid var(--rule); font-size: 16.5px; }
+.limits strong { font-weight: 700; }
+</style>
+<section class="block" id="limits">
+  <div class="wrap">
+    <h2>What it does not do</h2>
+    <ul class="limits">
+      <li><strong>VERIFIED means the cited facts still exist.</strong> It does not mean the sentence is true. The cases where Cogni says VERIFIED but a note may be false are listed in the docs.</li>
+      <li><strong>Python and TypeScript only.</strong> YAML, JSON, TOML and INI files are checked by key path. Other files are matched as text.</li>
+      <li><strong>Not a new idea.</strong> Other tools also tie notes to code and flag stale ones. The related-work page names them and says how Cogni differs.</li>
+      <li><strong>Early.</strong> It is a research-grade tool with a public benchmark, built by one person, with no release on PyPI.</li>
+    </ul>
+  </div>
+</section>
+</main>
+
+<style>
+footer { padding: 40px 0 56px; border-top: 1.5px solid var(--ink); color: var(--mute); font-size: 15px; }
+footer .wrap { display: flex; justify-content: space-between; gap: 16px 32px; flex-wrap: wrap; }
+footer a { color: var(--ink); }
+</style>
+<footer>
+  <div class="wrap">
+    <p>Cogni is open source under the MIT licence. Built by <a href="https://kenneychen.me">Kenney Chen</a>.</p>
+    <p><a href="https://github.com/KCMake/cogni">GitHub</a> · <a href="https://github.com/KCMake/cogni/blob/main/docs/HOW_IT_WORKS.md">How it works</a> · <a href="https://github.com/KCMake/cogni/blob/main/docs/RELATED_WORK.md">Related work</a> · <a href="https://github.com/KCMake/cogni/blob/main/docs/BENCHMARK.md">Benchmark</a></p>
+  </div>
+</footer>
+
+<script>
+(function () {
+  var SAVED = [
+    "DEFAULT_TIMEOUT = 30", "", "", "class Client:", "    retries = 3", "",
+    "    def get(self, url, timeout=DEFAULT_TIMEOUT):", "        return send(url, timeout)"
+  ];
+  var EDITED = [
+    '"""HTTP client."""', "", "DEFAULT_TIMEOUT = 5  # was far too generous", "", "",
+    "class Client:", "    # How often to try again.", "    retries: int = 3", "",
+    "    def get(self, url: str, timeout=DEFAULT_TIMEOUT):", '        """Fetch a URL."""',
+    "        return send(url, timeout)"
+  ];
+  var STATES = {
+    saved: {
+      lines: SAVED, cited: [5, 7], changed: [],
+      notes: [
+        { text: "Client retries 3 times", cite: "client.py:5", ok: true, label: "VERIFIED" },
+        { text: "Client.get times out after 30 seconds", cite: "client.py:7", ok: true, label: "VERIFIED" }
+      ]
+    },
+    edited: {
+      lines: EDITED, cited: [8, 10], changed: [3],
+      notes: [
+        { text: "Client retries 3 times", cite: "client.py:8", ok: true, label: "VERIFIED" },
+        {
+          text: "Client.get times out after 30 seconds", cite: "client.py:10", ok: false, label: "OUTDATED",
+          diff: [["minus", "no longer found:  DEFAULT_TIMEOUT = 30"], ["plus", "it is now:         DEFAULT_TIMEOUT = 5"]]
+        }
+      ]
+    }
+  };
+  var code = document.getElementById("code"), notes = document.getElementById("notes");
+  var bSaved = document.getElementById("b-saved"), bEdited = document.getElementById("b-edited");
+
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+
+  function show(name) {
+    var s = STATES[name];
+    code.textContent = "";
+    s.lines.forEach(function (line, i) {
+      var n = i + 1, row = el("span", "ln" + (s.cited.indexOf(n) >= 0 ? " cited" : "") + (s.changed.indexOf(n) >= 0 ? " chg" : ""));
+      row.appendChild(el("span", "n", String(n)));
+      row.appendChild(document.createTextNode(line));
+      code.appendChild(row);
+    });
+    notes.textContent = "";
+    s.notes.forEach(function (note) {
+      var box = el("div", "note"), row = el("div", "row");
+      row.appendChild(el("span", "text", note.text));
+      row.appendChild(el("span", "stamp " + (note.ok ? "ok" : "bad"), note.label));
+      box.appendChild(row);
+      box.appendChild(el("span", "cite", "cites " + note.cite));
+      if (note.diff) {
+        var d = el("div", "diff");
+        note.diff.forEach(function (pair, i) {
+          if (i) d.appendChild(document.createTextNode("\n"));
+          d.appendChild(el("span", pair[0], pair[1]));
+        });
+        box.appendChild(d);
+      }
+      notes.appendChild(box);
+    });
+    bSaved.setAttribute("aria-pressed", String(name === "saved"));
+    bEdited.setAttribute("aria-pressed", String(name === "edited"));
+  }
+  bSaved.addEventListener("click", function () { show("saved"); });
+  bEdited.addEventListener("click", function () { show("edited"); });
+  show("saved");
+
+  // results
+  var RES = {
+    py: [
+      ["Set 1", 99.5, 1.7, false], ["Set 2", 96.4, 1.6, false], ["Set 3", 99.1, 1.2, false],
+      ["Set 3, text search", 82.0, 2.6, true]
+    ],
+    ts: [
+      ["Set 1", 98.8, 2.9, false], ["Set 2", 99.6, 1.5, false], ["Set 3", 98.1, 2.5, false],
+      ["Set 3, text search", 91.1, 9.0, true]
+    ]
+  };
+  Object.keys(RES).forEach(function (key) {
+    var host = document.getElementById(key);
+    RES[key].forEach(function (r) {
+      var bar = el("div", "bar" + (r[3] ? " search" : ""));
+      bar.appendChild(el("span", "", r[0]));
+      var track = el("span", "track"), fill = el("span", "fill");
+      fill.style.width = r[1] + "%";
+      track.appendChild(fill);
+      bar.appendChild(track);
+      bar.appendChild(el("span", "val", r[1].toFixed(1) + "%"));
+      bar.appendChild(el("span", "fa", "false alarms " + r[2].toFixed(1) + "%"));
+      host.appendChild(bar);
+    });
+  });
+
+  // tabs
+  var ids = ["cli", "mcp", "ci", "pre"];
+  function pick(id) {
+    ids.forEach(function (x) {
+      var on = x === id;
+      document.getElementById("t-" + x).setAttribute("aria-selected", String(on));
+      document.getElementById("p-" + x).hidden = !on;
+    });
+  }
+  ids.forEach(function (id) { document.getElementById("t-" + id).addEventListener("click", function () { pick(id); }); });
+
+  // copy
+  var copy = document.getElementById("copy");
+  copy.addEventListener("click", function () {
+    var text = document.getElementById("cmd").textContent;
+    try {
+      navigator.clipboard.writeText(text).then(function () { copy.textContent = "Copied"; setTimeout(function () { copy.textContent = "Copy"; }, 1600); }, function () { copy.textContent = "Select and copy"; });
+    } catch (e) { copy.textContent = "Select and copy"; }
+  });
+})();
+</script>
+</body>
+</html>
