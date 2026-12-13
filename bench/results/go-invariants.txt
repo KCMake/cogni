@@ -1,0 +1,18 @@
+# python bench/go_invariants.py reformat /home/claude/go-dev/mux /home/claude/go-dev/chi /home/claude/go-dev/cobra
+2124 citations in 80 of 80 files (the rest could not be laid out again); not verified after a new layout: none
+
+# python bench/go_invariants.py reformat $GOROOT/src/net $GOROOT/src/go (Go standard library; not a development project)
+9616 citations in 346 of 346 files (the rest could not be laid out again); not verified after a new layout: none
+
+# python bench/go_invariants.py mutate mux chi cobra
+  == to !=: 169 of 169 no longer verified
+  nil to false: 240 of 240 no longer verified
+  string to int: 279 of 279 no longer verified
+  != to ==: 176 of 176 no longer verified
+  string: 209 of 209 no longer verified
+  bool to string: 82 of 82 no longer verified
+  number+1: 445 of 445 no longer verified
+  < to <=: 34 of 34 no longer verified
+  && to ||: 61 of 61 no longer verified
+  > to >=: 44 of 44 no longer verified
+1739 of 1739 mutated citations are no longer verified

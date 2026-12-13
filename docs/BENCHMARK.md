@@ -58,7 +58,7 @@ A method tuned on the data it is scored on looks better than it is.
 
 | Set | Projects | Role |
 |---|---|---|
-| Development | click, requests, jinja; hono, zod, tRPC | designing and debugging |
+| Development | click, requests, jinja; hono, zod, tRPC; Go: cobra, mux, chi | designing and debugging |
 | Version 1 tests | flask, httpx, rich, urllib3, starlette, attrs, marshmallow; werkzeug, tqdm, uvicorn, kombu, loguru, poetry-core; TanStack Query, Vue core, Nest, Redux Toolkit, Vite | since inspected, so no longer unseen |
 | **Version 2 test (set 1)** | aiohttp, pydantic, scrapy, celery, black; TypeORM, Drizzle, RxJS, MobX, Socket.IO | named in a commit before being cloned ([plan](../bench/PREREGISTRATION-v2.md); a local commit, so it records the order of work but is not independent proof) |
 | **Version 3 test (set 2)** | pytest, Sphinx, FastAPI, Django REST framework, Pillow; vitest, zustand, TanStack Table, Svelte, Nuxt | the same, for the current detector ([plan](../bench/PREREGISTRATION-v3.md)) |
@@ -263,6 +263,64 @@ Things to read before trusting the numbers:
 - The answer key and its limits are as described under "How far to trust the answer key".
   Mature, popular libraries only; generated citations; no agent in the loop.
 
+## Go on the development projects (not a result)
+
+Go support (`src/cogni/golang.py`, optional `cogni-memory[go]`) has been replayed only on three Go
+libraries that appear in no earlier set and no pre-registration: spf13/cobra, gorilla/mux and
+go-chi/chi (development projects). Everything the detector does for Go was tuned on them, so
+these numbers are **development numbers, not results**, and say nothing about unseen Go code.
+A pre-registered unseen Go set has not been run.
+
+The answer key is written in Go (`bench/go_truth/main.go`: go/parser, go/ast, go/scanner and
+nothing else) and shares no code and no parser with Cogni, which reads Go with tree-sitter.
+`bench/stalebench_go.py` replays git history exactly like the Python and TypeScript replays
+(8 start points in the second half of history, jumps of 25, 100 and 400 first-parent commits,
+25 claims per kind, three citation widths, seed 0). Test files, `vendor`, `testdata`, examples
+and generated files are left out. The claim kinds are listed at the top of
+`bench/stalebench_go.py`: constants and `var`s with literal values (iota groups and typed
+constants), struct fields (name, type, tag), interface methods, receivers, parameters
+(variadic too), results, `if cond { exit }` guards, the same guard when the condition reads a
+named constant (same package or an imported package of the same repository), `panic`,
+`os.Exit` and `log.Fatal` calls, `return` statements, `case` clauses and the first call of a
+statement.
+
+Exact citations, 9,102 checks of which 530 are outdated (5,364 distinct claims; the rows are
+not independent, because the same claim is checked at several jumps):
+
+| Method | Outdated caught | True wrongly flagged |
+|---|---|---|
+| **Cogni** | 530 of 530 (100%) | 121 of 8,572 (1.4%) |
+| search for the cited text | 85.8% | 1.3% |
+| the same, following moved files | 85.5% | 1.0% |
+
+By project, true memories wrongly flagged: mux 47 of 1,734 (2.7%), chi 42 of 3,510 (1.2%),
+cobra 32 of 3,328 (1.0%). Three extra lines each side of the cited code: 100% caught, 6.0%
+false alarms. The whole function or type: 100% caught, 13.3% false alarms. Per claim kind
+(full tables in `bench/results/go-dev.md`): `calls` 5.8% false alarms (the claim is only the
+callee, the citation is the whole statement), `guard-const` 12.3% (13 outdated of 94; the
+claim holds the nearest condition, Cogni also watches the enclosing ones), every other kind
+at most 3.0%. The raw rows are `bench/results/go-dev.rows.jsonl.gz`.
+
+Read these with their limits. The detector was changed after the first replay on these same
+projects; the first run caught 98.5% and wrongly flagged 1.5%. Two of the changes came from
+it, and both concern what Go lets one write in two ways: a `var` that becomes a `const` with
+the same value is not a change (the reverse is), and `interface{}` and `any` are one type. A
+third, an embedded `*Base` that was read as `Base`, was a bug found by a test. The 100% is
+partly built in (limit 2 below): a claim is about code the citation covers, so a changed
+citation nearly always means a changed claim. Only 395 of the 5,364 distinct claims ever
+become outdated. Three libraries is a small and similar sample (all are mature and use the
+standard library heavily).
+
+Two further checks use no answer key (`python bench/go_invariants.py reformat|mutate DIR...`,
+output in `bench/results/go-invariants.txt`). Every file is written again three ways
+(go/printer raw format; every token on one line; a new line after every token Go allows one
+after; comments dropped): 2,124 random citations in 80 files of the development projects and
+9,616 in 346 files of the Go standard library (`net` and `go`, not a development project) were
+all still verified. One token of a cited line is changed (a number, `==`, `<`, `&&`, a string,
+`nil`, a type): 1,739 of 1,739 citations in the development projects were no longer verified.
+Cogni's own check of the same file is the only judge in both, so they show that layout does
+not matter and that a one-token change is seen, not that the facts are the right ones.
+
 ## Version 1 and version 2
 
 An adversarial review of version 1 wrote small programs where it said VERIFIED for
@@ -400,6 +458,15 @@ python bench/report.py bench/results/unseen-py-v2.rows.jsonl.gz
 git clone https://github.com/aio-libs/aiohttp.git   # and the others, at those commits
 python bench/stalebench.py aiohttp pydantic scrapy celery black --out results.json
 python bench/report.py results.rows.jsonl      # add --chart to redraw the figure
+```
+
+For Go (needs the Go toolchain on PATH and `pip install 'cogni-memory[go]'`; this is the
+development replay, not an unseen set):
+
+```bash
+git clone https://github.com/spf13/cobra && git clone https://github.com/gorilla/mux \
+    && git clone https://github.com/go-chi/chi
+python bench/stalebench_go.py mux chi cobra --out results-go.json
 ```
 
 For TypeScript (needs Node and `npm install --no-save typescript@5`):

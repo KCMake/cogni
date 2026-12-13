@@ -32,6 +32,7 @@ DECLARED = "const "
 
 PYTHON = (".py", ".pyi")
 TYPESCRIPT = (".ts", ".tsx", ".mts", ".cts")
+GO = (".go",)  # parsed only when the optional `cogni-memory[go]` grammar is installed
 
 
 def parse_file(path: str, source: str) -> Parsed | None:
@@ -42,6 +43,10 @@ def parse_file(path: str, source: str) -> Parsed | None:
         from . import typescript  # loaded only when a TypeScript file is involved
 
         return typescript.parse(source, path.endswith(".tsx"))
+    if path.endswith(GO):
+        from . import golang  # None when the Go grammar is not installed
+
+        return golang.parse(source)
     return None
 
 
@@ -113,6 +118,10 @@ def cannot_parse(path: str, source: str, remembered: str = "") -> str:
             f"{path} cannot be parsed (a syntax error, or syntax that Cogni's TypeScript "
             "grammar does not know), so Cogni cannot check the cited code"
         )
+    if path.endswith(GO):
+        from . import golang
+
+        return golang.cannot_parse(path)
     now = python_label()
     problem = syntax_problem(source)
     where = f" ({problem})" if problem else ""
@@ -701,6 +710,10 @@ def _typescript_target(tree, from_path: str, specifier: str) -> str | None:
 
 def find_constant(tree, path: str, parsed: Parsed, name: str, scope: str = MODULE, hops=3):
     """Where a constant read from `scope` is defined: (path, fact key), or None."""
+    if path.endswith(GO):
+        from . import golang
+
+        return golang.find_constant(tree, path, parsed, name, scope, hops)
     if "." in name:
         return _find_attribute(tree, path, parsed, name, scope, hops)
     if name in parsed.constants:
@@ -793,10 +806,16 @@ def _find_attribute(tree, path: str, parsed: Parsed, name: str, scope: str, hops
     return None if other is None else find_constant(tree, inside, other, attr, hops=hops - 1)
 
 
+# Go facts about a declaration: package, import, receiver, type parameters, result, a named
+# type, an embedded type. None of these is a key that Python or TypeScript writes.
+GO_DECLARATIONS = ("package ", "import ", "recv ", "tparams ", "result ", "typedef ", "embed ")
+
+
 def _defines(key: str) -> bool:
     """Facts about a definition itself, as opposed to statements that run."""
-    return key in ("def", "async def", "class", "interface", "enum") or key.startswith(
+    return key in ("def", "async def", "class", "interface", "enum", "struct") or key.startswith(
         ("param ", "posonly ", "kwonly ", "vararg ", "kwarg ", DECLARED, "@", "base ")
+        + GO_DECLARATIONS
     )
 
 

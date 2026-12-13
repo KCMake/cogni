@@ -10,3 +10,4 @@ PROGRESS.md
 node_modules/
 package.json
 package-lock.json
+bench/go_truth/.go_truth
