@@ -37,6 +37,7 @@ from .evidence import (
     param_name,
     parse_file,
 )
+from .renames import renamed_anchor
 from .worktree import WorkTree, find_secret
 
 UNCITED = "uncited"
@@ -616,7 +617,9 @@ class Store:
 
     def _reanchor(self, memory: Memory, tree: WorkTree) -> list[Anchor]:
         anchors = []
-        for old, verdict in zip(memory.anchors, self.verify(memory, tree).verdicts):
+        for cited, verdict in zip(memory.anchors, self.verify(memory, tree).verdicts):
+            # After a rename the facts are compared under the names the code has now.
+            old = renamed_anchor(cited, verdict.renames) if verdict.trusted else cited
             changed = CogniError(
                 f"the code cited at {old.path}:{old.start} has changed, "
                 "so give new citations (for example file.py::name)"

@@ -13,6 +13,7 @@ import os
 from pathlib import Path
 
 from .detectors import CHANGED, MISSING, UNPARSED
+from .renames import tidy
 from .render import one_line, visible
 from .store import Checked
 
@@ -122,6 +123,9 @@ def github(
             elif verdict.cautions:
                 level, kind = "warning", "memory with a caution"
                 reasons = list(verdict.cautions[:4])
+            elif verdict.renames:
+                level, kind = "warning", "memory about renamed code"
+                reasons = [f"the cited code was renamed: {tidy(verdict.renames)}"]
             if not level:
                 continue
             lines_at = verdict.lines if verdict.trusted and verdict.lines else None

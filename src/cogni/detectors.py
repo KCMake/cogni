@@ -13,9 +13,10 @@ from __future__ import annotations
 import ast
 from collections import Counter
 from collections.abc import Callable, Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Protocol
 
+from . import renames as follow
 from .evidence import (
     CAUTION_LEVEL,
     DETECTOR_LEVEL,
@@ -64,6 +65,11 @@ class Verdict:
     lost: tuple[tuple[str, str], ...] = ()  # facts that can no longer be found
     cautions: tuple[str, ...] = ()  # trusted, but something worth a second look
     note: str = ""  # for UNPARSED: which file could not be read, and what to do
+    # Set when the cited code was found under another name or in a file git moved: what was
+    # renamed (`("scope", "Client.send", "Client.dispatch")`) and how it was found. A verdict
+    # with `how` set is MOVED when every cited fact holds there, CHANGED when one does not.
+    renames: tuple[follow.Rename, ...] = ()
+    how: str = ""
 
     @property
     def trusted(self) -> bool:
@@ -376,13 +382,16 @@ def check(
     follow_moves: bool = True,
     use_deps: bool = True,
     use_guards: bool = True,
+    follow_renames: bool = True,
 ) -> Verdict:
     """The Cogni detector: are the cited facts, and what they rely on, intact?"""
     if anchor.detector > DETECTOR_LEVEL:  # keys this Cogni cannot read would look like changes
         return Verdict(UNPARSED, anchor.path, None, note=NEWER_COGNI.format(anchor.detector))
-    verdict = _check_facts(anchor, tree, follow_moves)
+    verdict = _check_facts(anchor, tree, follow_moves, follow_renames)
     if verdict.status in (MISSING, UNPARSED):
         return verdict
+    if verdict.renames:  # from here on the facts are filed under the names the code has now
+        anchor = follow.renamed_anchor(anchor, verdict.renames)
     # Collect every reason, so the reader is told everything that changed.
     extra: tuple = ()
     unreadable = ""
@@ -392,7 +401,14 @@ def check(
         lost_deps, unreadable = _lost_deps(anchor, tree, verdict.path)
         extra += lost_deps
     if extra:
-        return Verdict(CHANGED, verdict.path, verdict.lines, verdict.lost + extra)
+        return Verdict(
+            CHANGED,
+            verdict.path,
+            verdict.lines,
+            verdict.lost + extra,
+            renames=verdict.renames,
+            how=verdict.how,
+        )
     if unreadable:  # a real change would have been reported above; this is only "unknown"
         return Verdict(UNPARSED, verdict.path, verdict.lines, note=unreadable)
     if use_guards and verdict.trusted and (anchor.exits or anchor.layout):
@@ -405,7 +421,9 @@ NEWER_COGNI = "written by a newer Cogni (detector level {}); upgrade to check it
 TOO_LARGE = "file is larger than 1 MB; cannot check"
 
 
-def _check_facts(anchor: Anchor, tree: Tree, follow_moves: bool) -> Verdict:
+def _check_facts(
+    anchor: Anchor, tree: Tree, follow_moves: bool, follow_renames: bool = True
+) -> Verdict:
     source = tree.read(anchor.path)
     too_large = getattr(tree, "too_large", None)
     if source is None and too_large is not None and too_large(anchor.path):
@@ -455,6 +473,13 @@ def _check_facts(anchor: Anchor, tree: Tree, follow_moves: bool) -> Verdict:
         note = cannot_parse(anchor.path, source, anchor.python) + LINE_NUMBERS
         return Verdict(UNPARSED, anchor.path, None, note=note)
     gone = here is None or any(s != MODULE and s not in here.scopes for s in scopes)
+    if follow_moves and follow_renames and source is None:
+        for path in follow.moved_by_git(tree, anchor.path):  # git knows where the file went
+            text = tree.read(path)
+            if text is not None:
+                moved_lost, where = _facts_in(path, text, anchor)
+                if not moved_lost:
+                    return Verdict(MOVED, path, where, how=follow.HOW_FILE)
     if follow_moves and (source is None or (gone and MODULE not in scopes)):
         # Cheap text filter before parsing every file in the repository.
         names = [s.rsplit(".", 1)[-1] for s in scopes if s]
@@ -475,9 +500,46 @@ def _check_facts(anchor: Anchor, tree: Tree, follow_moves: bool) -> Verdict:
         if len(homes) == 1 and _resembles(homes[0][0], tree.read(homes[0][0]) or "", anchor):
             return Verdict(MOVED, homes[0][0], homes[0][1])
 
+    if follow_moves and follow_renames:
+        followed = _follow_rename(anchor, tree, source, span)
+        if followed is not None:
+            return followed
+
     if source is None or (gone and span is None):
         return Verdict(MISSING, anchor.path, None, lost)
     return Verdict(CHANGED, anchor.path, span, lost)
+
+
+def _verdict_of(found: follow.Followed) -> Verdict:
+    status = CHANGED if found.lost else MOVED
+    return Verdict(
+        status, found.path, found.lines, found.lost, renames=found.renames, how=found.how
+    )
+
+
+def _follow_rename(
+    anchor: Anchor, tree: Tree, source: str | None, span: tuple[int, int] | None
+) -> Verdict | None:
+    """The cited code under another name, or in a file that git moved, or imported back."""
+    here = None if source is None else _parsed(anchor.path, source, anchor)
+    if here is not None:
+        found = follow.follow_scope(anchor, anchor.path, here) or follow.follow_name(
+            anchor, anchor.path, here
+        )
+        if found is None and span is None and anchor.path.endswith(PYTHON_OR_TS):
+            found = follow.follow_import(anchor, tree, anchor.path, here)
+        return None if found is None else _verdict_of(found)
+    if source is not None:
+        return None
+    for path in follow.moved_by_git(tree, anchor.path):  # the file is gone: did git move it?
+        text = tree.read(path)
+        parsed = None if text is None else _parsed(path, text, anchor)
+        if parsed is None:
+            continue
+        found = follow.follow_scope(anchor, path, parsed)
+        if found is not None:
+            return _verdict_of(replace(found, how=f"{follow.HOW_FILE}+{found.how}"))
+    return None
 
 
 # --- Baselines. Each returns True when it would flag the memory as stale. ---
@@ -560,6 +622,12 @@ def cogni_no_guards(anchor: Anchor, tree: Tree) -> bool:
     return not check(anchor, tree, use_guards=False).trusted
 
 
+def cogni_no_renames(anchor: Anchor, tree: Tree) -> bool:
+    """Control: as `cogni`, but a renamed symbol or constant is not followed (the answer
+    before renames were followed); a constant imported back and a file git moved are not either."""
+    return not check(anchor, tree, follow_renames=False).trusted
+
+
 def cogni_no_moves(anchor: Anchor, tree: Tree) -> bool:
     """Control: syntax-tree facts only, without following moved code."""
     return not check(anchor, tree, follow_moves=False).trusted
@@ -575,6 +643,7 @@ DETECTORS: dict[str, Callable[[Anchor, Tree], bool]] = {
     "symbol-hash": symbol_hash_text,
     "symbol-ast-hash": symbol_hash_ast,
     "cogni-no-moves": cogni_no_moves,
+    "cogni-no-renames": cogni_no_renames,
     "cogni-no-deps": cogni_no_deps,
     "cogni-no-guards": cogni_no_guards,
     "cogni": cogni,

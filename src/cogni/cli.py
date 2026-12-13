@@ -221,6 +221,11 @@ def run_check(store: Store, output: str = "text", strict: bool = False) -> int:
                         "reasons": [anchor.describe(key) for _, key in v.lost]
                         + ([v.note] if v.note else []),
                         "cautions": list(v.cautions),
+                        **(
+                            {"renamed": [list(r) for r in v.renames], "found_by": v.how}
+                            if v.how
+                            else {}
+                        ),
                     }
                     for anchor, v in zip(r.memory.anchors, r.verdicts)
                 ],

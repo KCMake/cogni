@@ -222,6 +222,7 @@ def test_every_detector_is_registered_by_name():
         "symbol-hash",
         "symbol-ast-hash",
         "cogni-no-moves",
+        "cogni-no-renames",
         "cogni-no-deps",
         "cogni-no-guards",
         "cogni",

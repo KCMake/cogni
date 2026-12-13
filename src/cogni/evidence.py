@@ -24,6 +24,7 @@ CAUTION_LEVEL = 1  # raised when anchors record something new that cautions use
 # Raised when fact keys change. Anchors written before the change (level 0) are matched with
 # the old keys, so a memory made by an earlier Cogni does not turn into a false alarm.
 DETECTOR_LEVEL = 5
+SHAPE_LIMIT = 300  # most hashes an anchor keeps of the code around what it cites
 MODULE = ""  # scope name for code that is not inside any function or class
 
 # Facts about how something is declared (TypeScript `const`), not about its contents. They
@@ -844,6 +845,7 @@ def _check_types(data: dict) -> None:
         "symbol_hash",  # the names an early version gave these two; still accepted
         "ast_hash",
         "shape",
+        "sshape",
         "python",
         "tkind",
         "tcontext",
@@ -891,6 +893,10 @@ class Anchor:
     caution_level: int = 0  # 0: written before `layout` and the "~" exits existed
     detector: int = 0  # DETECTOR_LEVEL that wrote the keys in `facts` and `guards`; 0 before 4
     shape: str = ""  # hashes of the enclosing code, used to recognise a move
+    # Hashes of what is inside `symbol` itself, with names taken relative to it, so that the
+    # symbol can be recognised under another name. Empty in anchors written before renames
+    # were followed; those are still followed when the syntax tree is exactly the same.
+    sshape: str = ""
     readable: dict[str, str] = field(default_factory=dict)  # for messages only
     python: str = ""  # "3.14": the Python that read this file when it was cited
     # Files that are neither Python nor TypeScript (see textfacts.py). Anchors written
@@ -1016,6 +1022,19 @@ def shape_of(parsed: Parsed, symbol: str) -> set[str]:
     }
 
 
+def symbol_shape(parsed: Parsed, symbol: str) -> set[str]:
+    """A fingerprint of one function or class that does not depend on what it is called.
+
+    Every fact inside it is hashed with its scope written relative to `symbol`, so the same
+    code under another name has the same fingerprint (`shape_of` includes the names)."""
+    prefix = f"{symbol}."
+    return {
+        digest(f"{u.scope[len(symbol) :]}|{u.key}")[:8]
+        for u in parsed.units
+        if not u.key.startswith(DECLARED) and (u.scope == symbol or u.scope.startswith(prefix))
+    }
+
+
 PARAM_KINDS = ("param", "posonly", "kwonly", "vararg", "kwarg")
 PARAM_LABEL = {"posonly": "positional-only param", "kwonly": "keyword-only param"}
 
@@ -1088,7 +1107,8 @@ def capture(
     anchor.detector = min(level, DETECTOR_LEVEL)
     anchor.layout = _layout_of(parsed, {u.scope for u in cited})
     if anchor.symbol:
-        anchor.shape = " ".join(sorted(shape_of(parsed, anchor.symbol.split(".")[0]))[:300])
+        anchor.shape = " ".join(sorted(shape_of(parsed, anchor.symbol.split(".")[0]))[:SHAPE_LIMIT])
+        anchor.sshape = " ".join(sorted(symbol_shape(parsed, anchor.symbol))[:SHAPE_LIMIT])
     readable = dict(parsed.readable)
     # Constants read by the cited code, or by the conditions it runs under.
     conditions = {(u.scope, g.removeprefix("else of ")) for u in cited for g in u.guards}

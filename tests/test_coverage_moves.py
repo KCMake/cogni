@@ -110,7 +110,9 @@ def test_deleted_file_with_no_copy_is_missing():
 
 def test_renaming_the_function_in_place_is_not_a_move():
     after = moved_to(**{"client.py": CLIENT.replace("def get", "def fetch")})
-    assert judge(BEFORE, after, "client.py", "return send").status == MISSING
+    # it is followed as a rename (tests/test_renames.py), and only when asked to
+    assert judge(BEFORE, after, "client.py", "return send", follow_renames=False).status == MISSING
+    assert judge(BEFORE, after, "client.py", "return send").how == "rename"
 
 
 def test_module_constant_moved_to_one_other_file():

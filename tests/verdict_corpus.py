@@ -10,6 +10,10 @@ status, location and lost facts for each pair.
 One row was edited by hand for detector version 4: `ts:func:7:const LIMIT = 5` now reports
 line 4 as the place of the facts that are still found (the new `const LIMIT` fact), where
 it reported none. Its status and lost facts are unchanged.
+
+Six rows were edited for rename following: `py:func:30:*` and `ts:loop:21:*` rename the whole
+cited function without changing its body, which used to be `missing` and is now `moved` (the
+new name is in `Verdict.renames`). No other row changed.
 """
 
 import json

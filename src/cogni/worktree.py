@@ -20,6 +20,7 @@ from pathlib import Path
 from .evidence import GO, TYPESCRIPT
 
 MAX_BYTES = 1_000_000
+RENAME_HISTORY = 1000  # commits searched for a file that was renamed
 MAX_FILES = 20_000  # stop walking if pointed at something enormous
 SKIP_DIRS = {
     ".git",
@@ -162,6 +163,7 @@ class WorkTree:
         self._held = 0  # characters of text in `_reads`
         self._frozen = 0
         self._holding: dict[tuple[tuple[str, ...], str], tuple[str, ...]] = {}
+        self._moves: dict[str, str] | None = None  # git's renames, read once per snapshot
         self._lock = threading.RLock()
 
     def relative(self, path: str) -> str:
@@ -188,6 +190,7 @@ class WorkTree:
             if not self._frozen:
                 self._reads.clear()
                 self._files.clear()
+                self._moves = None
                 self._held = 0
             self._frozen += 1
         try:
@@ -269,6 +272,60 @@ class WorkTree:
                 pool = [p for p in pool if p in allowed]
         texts = ((p, self.read(p)) for p in pool)
         return [(p, t) for p, t in texts if t is not None]
+
+    def renamed_files(self, path: str) -> list[str]:
+        """Where git says `path` went, when it was renamed or moved and the new file exists.
+
+        Looks at uncommitted changes and at the last RENAME_HISTORY commits. Empty when this is
+        not a git repository, git is missing or slow, or the file was not renamed."""
+        with self._lock:
+            if self._moves is None:
+                self._moves = self._git_renames()
+            moves = self._moves
+        seen, here = {path}, path
+        while here in moves and moves[here] not in seen:
+            here = moves[here]
+            seen.add(here)
+        if here == path or self.read(here) is None:
+            return []
+        return [here]
+
+    def _git_renames(self) -> dict[str, str]:
+        base = ["git", "-c", "core.fsmonitor=false", "-C", str(self.root)]
+        moves: dict[str, str] = {}
+        runs = (  # (arguments, newest first?)
+            (["diff", "-M", "--name-status", "HEAD", "--"], True),
+            (
+                [
+                    "log",
+                    "-M",
+                    "--diff-filter=R",
+                    "--name-status",
+                    "--format=",
+                    f"-n{RENAME_HISTORY}",
+                ],
+                True,
+            ),
+        )
+        for args, _ in runs:
+            try:
+                out = subprocess.run(
+                    [*base, "-c", "core.quotepath=false", *args],
+                    check=True,
+                    capture_output=True,
+                    timeout=20,
+                    stdin=subprocess.DEVNULL,
+                ).stdout.decode("utf-8", "replace")
+            except (OSError, subprocess.SubprocessError):
+                continue
+            for line in out.splitlines():
+                parts = line.split("\t")
+                if len(parts) == 3 and parts[0].startswith("R"):
+                    try:  # a name that cannot be cited (outside the repository, a secret)
+                        moves.setdefault(self.relative(parts[1]), self.relative(parts[2]))
+                    except UnsafePath:
+                        continue
+        return moves
 
     def too_large(self, path: str) -> bool:
         try:

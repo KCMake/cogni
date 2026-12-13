@@ -9,6 +9,7 @@ import unicodedata
 from . import textfacts
 from .detectors import MOVED, UNPARSED, VERIFIED
 from .evidence import param_name, parse_file, split_lines
+from .renames import renamed_anchor, tidy
 from .store import UNCITED, WIDE_CITATION, Checked, Memory
 from .worktree import WorkTree
 
@@ -116,20 +117,26 @@ def comparison(before: str, now: str, symbol: str) -> list[str]:
 
 
 CAUTION = "VERIFIED WITH A CAUTION: the cited code is unchanged, what surrounds it is not."
+RENAMED = "VERIFIED (the code was renamed: the note may still use the old name)"
 
 
 def checked(item: Checked, tree: WorkTree) -> str:
     memory = item.memory
     label = LABELS[item.status]
+    if item.status == MOVED and any(v.renames for v in item.verdicts):
+        label = RENAMED
     if item.status in (VERIFIED, MOVED) and any(v.cautions for v in item.verdicts):
         label = CAUTION
     out = [f"[{memory.id}] {label}", inert(memory.text)]
-    for anchor, verdict in zip(memory.anchors, item.verdicts):
+    for cited, verdict in zip(memory.anchors, item.verdicts):
+        anchor = renamed_anchor(cited, verdict.renames)  # the facts under today's names
         lines = verdict.lines or (anchor.start, anchor.end)
         where = f"{one_line(verdict.path)}:{lines[0]}"
         where += f"-{lines[1]}" if lines[1] != lines[0] else ""
         if verdict.trusted:
-            note = f" (was in {one_line(anchor.path)})" if verdict.status == MOVED else ""
+            note = f" (was in {one_line(anchor.path)})" if verdict.path != anchor.path else ""
+            if verdict.renames:
+                note += f" (renamed: {one_line(tidy(verdict.renames))})"
             weak = textfacts.limits_note(anchor)
             note += f" ({weak})" if weak else ""
             out.append(f"  evidence: {where}{note}")
@@ -137,6 +144,11 @@ def checked(item: Checked, tree: WorkTree) -> str:
                 out.append(inert(one_line(caution, 120), "    "))
             continue
         out.append(f"  evidence: {one_line(anchor.path)}:{anchor.start} {verdict.status}")
+        if verdict.renames:
+            out.append(
+                f"    the code was renamed ({one_line(tidy(verdict.renames))}) "
+                f"and is now in {one_line(verdict.path)}:{lines[0]}, but not everything cited holds"
+            )
         if verdict.status == UNPARSED:  # not a change to the code: do not show a diff
             out.append(inert(one_line(verdict.note, 400), "    "))
             out += ["    when it was written:", clip(anchor.text)]
