@@ -13,6 +13,18 @@ method; they are not package versions.
 
 ### Added
 
+- **Claude Code integration.** `cogni hook SessionStart|PostToolUse|UserPromptSubmit` (new
+  `cogni.hooks`) reads a hook's JSON from standard input and prints one `additionalContext`
+  object: a count of VERIFIED, OUTDATED and MISSING notes at session start, and after an
+  Edit, Write or MultiEdit the OUTDATED notes that cite the edited file (only those are
+  re-checked). Facts only, capped below 10,000 characters, always exit code 0, no network,
+  nothing written; `COGNI_HOOK_DISABLE=1` silences it. The plugin `integrations/claude-code/`
+  (`plugin.json`, `hooks/hooks.json`, a `cogni` skill, a `/cogni:cogni-check` command, `.mcp.json`
+  running `cogni mcp`) and `.claude-plugin/marketplace.json` (marketplace `kcmake-cogni`) pass
+  `claude plugin validate` (2.1.346). Tested against the documented hook protocol with
+  simulated standard input (`tests/test_hooks.py`); **not run inside a Claude Code session with
+  a model**, and the `MultiEdit` input and GitHub marketplace install are unverified. Whether
+  it helps an agent is not measured. See docs/INTEGRATIONS.md, section "Claude Code".
 - **Third unseen test set.** Ten more projects (five Python, five TypeScript), named in
   `bench/PREREGISTRATION-v4-set3.md` and pushed before any was cloned, run once with version 4
   and version 3. Results in `docs/BENCHMARK.md` and `bench/results/set3.md`: all seven

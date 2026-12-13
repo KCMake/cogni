@@ -1,0 +1,14 @@
+{
+  "name": "kcmake-cogni",
+  "description": "Cogni: code memory for AI coding agents that knows when it is out of date",
+  "owner": {
+    "name": "Kenney Chen"
+  },
+  "plugins": [
+    {
+      "name": "cogni",
+      "source": "./integrations/claude-code",
+      "description": "Notes about this repository, each checked against the code it cites. Hooks, a skill, a /cogni:cogni-check command and an MCP server. Needs the cogni command on PATH."
+    }
+  ]
+}
