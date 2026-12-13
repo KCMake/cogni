@@ -24,9 +24,11 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 
+from . import golang
 from .detectors import CHANGED, MISSING, MOVED, UNPARSED, VERIFIED, Verdict, check, find_lines
 from .evidence import (
     DETECTOR_LEVEL,
+    GO,
     JAVASCRIPT,
     PYTHON,
     TYPESCRIPT,
@@ -153,6 +155,8 @@ def parse_citation(tree: WorkTree, citation: str, warnings: list[str] | None = N
     if warnings is not None and (note := _text_note(anchor, citation)):
         warnings.append(note)
     unreadable = path.endswith(PYTHON + TYPESCRIPT) and parse_file(path, source) is None
+    if path.endswith(GO) and anchor.tkind != "text" and parse_file(path, source) is None:
+        unreadable = True  # the grammar is installed, but it cannot read this file
     if warnings is not None and unreadable:
         warnings.append(
             f"Warning: {cannot_parse(path, source)}. Until it parses, citations into it are "
@@ -163,8 +167,15 @@ def parse_citation(tree: WorkTree, citation: str, warnings: list[str] | None = N
 
 
 def _text_note(anchor: Anchor, citation: str) -> str:
-    """For JavaScript that could not be parsed, and so is only searched as text, say what
-    that cannot see."""
+    """For Go without its grammar and for JavaScript that could not be parsed, which are only
+    searched as text, say what that cannot see."""
+    if anchor.path.endswith(GO) and anchor.tkind == "text" and not golang.available():
+        return (
+            f"Note: {anchor.path} is Go and the Go grammar is not installed ({golang.INSTALL}): "
+            f"{citation} is checked as text only. The cited lines and the line before them are "
+            "compared, so a changed condition around them, a renamed variable they use, or a "
+            "moved function will not be noticed."
+        )
     if not anchor.path.lower().endswith(JAVASCRIPT) or not anchor.tkind:
         return ""
     return (

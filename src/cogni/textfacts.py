@@ -27,7 +27,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
-from .evidence import JAVASCRIPT, PYTHON, TYPESCRIPT, digest, split_lines
+from .evidence import GO, JAVASCRIPT, PYTHON, TYPESCRIPT, digest, split_lines
 
 if sys.version_info >= (3, 11):
     import tomllib
@@ -894,6 +894,10 @@ def limits_note(anchor) -> str:
     """For files checked with a weak method, say so. Empty for the stronger ones."""
     if anchor.path.endswith(PYTHON + TYPESCRIPT) or anchor.tkind in STRUCTURED:
         return ""
+    if anchor.path.endswith(GO):
+        if anchor.tkind != "text":  # written with the grammar: facts, not text
+            return ""
+        return "checked as text only: Go is not parsed here (pip install 'cogni-memory[go]')"
     if anchor.path.lower().endswith(JAVASCRIPT):
         if not anchor.tkind:  # parsed: its facts are checked like TypeScript's
             return ""

@@ -1,0 +1,12 @@
+{
+  "name": "cogni",
+  "version": "0.1.0",
+  "description": "Code memory that checks itself: notes about this repository, each verified against the code it cites. Hooks report outdated notes; a skill and an MCP server let Claude recall, remember and correct them.",
+  "author": {
+    "name": "Kenney Chen"
+  },
+  "homepage": "https://github.com/KCMake/cogni",
+  "repository": "https://github.com/KCMake/cogni",
+  "license": "MIT",
+  "keywords": ["memory", "code-memory", "stale-notes", "mcp", "hooks"]
+}

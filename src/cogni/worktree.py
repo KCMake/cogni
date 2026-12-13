@@ -17,7 +17,7 @@ import time
 from collections.abc import Iterator, Sequence
 from pathlib import Path
 
-from .evidence import JAVASCRIPT, TYPESCRIPT
+from .evidence import GO, JAVASCRIPT, TYPESCRIPT
 
 MAX_BYTES = 1_000_000
 MAX_FILES = 20_000  # stop walking if pointed at something enormous
@@ -110,6 +110,8 @@ def find_secret(text: str) -> str | None:
 
 
 def _suffixes(like: str) -> tuple[str, ...]:
+    if like.endswith(GO):
+        return GO
     if like.endswith(TYPESCRIPT):
         return TYPESCRIPT
     return JAVASCRIPT if like.endswith(JAVASCRIPT) else (".py",)

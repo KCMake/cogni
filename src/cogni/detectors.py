@@ -19,6 +19,7 @@ from typing import Protocol
 from .evidence import (
     CAUTION_LEVEL,
     DETECTOR_LEVEL,
+    GO,
     JAVASCRIPT,
     MODULE,
     PYTHON,
@@ -180,7 +181,7 @@ def _lost_deps(anchor: Anchor, tree: Tree, home: str) -> tuple[tuple, str]:
             if found_in is not None and found_in.constants.get(name) == key:
                 homes.append((other_path, None))
         if len(_prefer_same_name(path, homes)) != 1:
-            if source is not None and where.endswith(PYTHON):
+            if source is not None and where.endswith(PYTHON + GO):
                 # Citing line numbers helps only when the cited file is the unreadable one.
                 advice = LINE_NUMBERS if where == home else ""
                 unreadable = unreadable or cannot_parse(where, source, anchor.python) + advice
@@ -446,6 +447,12 @@ def _check_facts(anchor: Anchor, tree: Tree, follow_moves: bool) -> Verdict:
             if span is not None:
                 return Verdict(VERIFIED, anchor.path, span)
             return Verdict(CHANGED, anchor.path, None, lost)
+        if anchor.path.endswith(GO):
+            # Without the grammar, or with a syntax error, nothing is known about the cited
+            # code: not a change, and not a reason to trust it.
+            return Verdict(
+                UNPARSED, anchor.path, None, note=cannot_parse(anchor.path, source) + LINE_NUMBERS
+            )
         # A Python file that this Python cannot read says nothing about the cited code:
         # it may have been broken by an edit, or use syntax newer than this Python.
         note = cannot_parse(anchor.path, source, anchor.python) + LINE_NUMBERS
