@@ -112,8 +112,8 @@ def resolve(tree, from_path: str, specifier: str) -> str | None:
 
 
 class Truth(sb.Truth):
-    def __init__(self, compiler: Compiler, tree: CommitTree, renames=None):
-        super().__init__(tree, renames)
+    def __init__(self, compiler: Compiler, tree: CommitTree, renames=None, old=None):
+        super().__init__(tree, renames, old)
         self.compiler = compiler
 
     def model(self, path: str) -> dict | None:
@@ -142,6 +142,92 @@ class Truth(sb.Truth):
             specifier, original = model["imports"][name]
             target = resolve(self.tree, path, specifier)
             return target and self.constant(target, original, hops - 1)
+        return None
+
+    def pure_rename(self, claim: dict) -> dict | None:
+        """The rename-aware key (see `stalebench.Truth.pure_rename`), from the compiler's facts.
+
+        A scope is a pure rename of another when its name was not in the old file and every
+        fact the compiler lists for it (parameters, defaults, raises, calls, constants,
+        methods, bases) is the same, over the same number of lines."""
+        if self.old is None:
+            return None
+        where = claim["path"] if self.tree.read(claim["path"]) is not None else None
+        where = where or self.renames.get(claim["path"])
+        old_model = self.compiler(claim["path"], self.old.read(claim["path"]) or "")
+        new_model = self.model(where) if where else None
+        if old_model is None or new_model is None or where is None:
+            return None
+        before, now = old_model["scopes"], new_model["scopes"]
+        parts = claim["qual"].split(".") if claim["qual"] else []
+        for i in range(1, len(parts) + 1):
+            prefix = ".".join(parts[:i])
+            if prefix in now:
+                continue
+            if len(before.get(prefix, ())) != 1:
+                return None
+            old = before[prefix][0]
+            height = old["span"][1] - old["span"][0]
+            found = [
+                q
+                for q, entries in now.items()
+                if q
+                and q not in before
+                and len(entries) == 1
+                and entries[0]["facts"] == old["facts"]
+                and entries[0]["span"][1] - entries[0]["span"][0] == height
+            ]
+            if len(found) != 1 or not old["facts"]:
+                return None
+            return dict(claim, qual=found[0] + claim["qual"][len(prefix) :], path=where)
+        if claim["kind"] == "constant" and len(before.get(claim["qual"], ())) == 1:
+            name, value = claim["fact"]
+            then = {tuple(f) for f in before[claim["qual"]][0]["facts"].get("constant", [])}
+            have = {
+                tuple(f)
+                for f in now.get(claim["qual"], [{"facts": {}}])[0]["facts"].get("constant", [])
+            }
+            options = [n for n, v in have if v == value and (n, v) not in then]
+            if (name, value) not in have and len(options) == 1:
+                return dict(claim, fact=[options[0], value], path=where)
+        return None
+
+    def similar_rename(self, claim: dict) -> dict | None:
+        """Looser than `pure_rename`: the one new scope whose compiler facts overlap the old
+        scope's by at least SIMILAR (Jaccard), clearly ahead of the next one."""
+        if self.old is None:
+            return None
+        where = claim["path"] if self.tree.read(claim["path"]) is not None else None
+        where = where or self.renames.get(claim["path"])
+        old_model = self.compiler(claim["path"], self.old.read(claim["path"]) or "")
+        new_model = self.model(where) if where else None
+        if old_model is None or new_model is None or where is None:
+            return None
+        before, now = old_model["scopes"], new_model["scopes"]
+
+        def facts(entry):
+            return {(kind, tuple(f)) for kind, items in entry["facts"].items() for f in items}
+
+        parts = claim["qual"].split(".") if claim["qual"] else []
+        for i in range(1, len(parts) + 1):
+            prefix = ".".join(parts[:i])
+            if prefix in now:
+                continue
+            if len(before.get(prefix, ())) != 1:
+                return None
+            want = facts(before[prefix][0])
+            if len(want) < 2:
+                return None
+            scored = sorted(
+                (len(want & got) / len(want | got), q)
+                for q, entries in now.items()
+                if q and q not in before and len(entries) == 1 and (got := facts(entries[0]))
+            )[::-1]
+            if not scored or scored[0][0] < self.SIMILAR:
+                return None
+            if len(scored) > 1 and scored[1][0] > scored[0][0] - self.CLEAR:
+                return None
+            return dict(claim, qual=scored[0][1] + claim["qual"][len(prefix) :], path=where)
         return None
 
     def holds_at(self, claim: dict, path: str) -> bool | None:
@@ -215,9 +301,9 @@ def run_repo(path: Path, bases: int, horizons: list[int], per_kind: int, seed: i
             if start + horizon >= len(history):
                 continue
             new = CommitTree(repo, history[start + horizon])
-            truth = Truth(
-                compiler, new, sb.renames_between(repo, history[start], history[start + horizon])
-            )
+            moves = sb.renames_between(repo, history[start], history[start + horizon])
+            new.moves = moves
+            truth = Truth(compiler, new, moves, old)
             for i, claim in enumerate(claims):
                 true_moved, true_strict = truth(claim)
                 for style in sb.CITATION_STYLES:
@@ -232,6 +318,7 @@ def run_repo(path: Path, bases: int, horizons: list[int], per_kind: int, seed: i
                             "true": true_moved,
                             "true_strict": true_strict,
                             "flag": {n: d(anchor, new) for n, d in sb.DETECTORS.items()},
+                            "cogni": sb.rename_columns(truth, claim, anchor, new),
                         }
                     )
     return rows

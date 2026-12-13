@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import ast
+import difflib
 import json
 import random
 import subprocess
@@ -27,7 +28,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
-from cogni.detectors import DETECTORS  # noqa: E402
+from cogni.detectors import DETECTORS, check  # noqa: E402
 from cogni.evidence import capture  # noqa: E402
 
 CITATION_STYLES = ("exact", "padded", "whole-symbol")
@@ -89,6 +90,13 @@ class CommitTree:
                 continue
             self.files[path] = sha
         self._library = [p for p in sorted(self.files) if is_library(p)]
+        # Files that git moved between the old and this commit (`git diff -M`), given to the
+        # detector the way a working tree gets them from `git log -M`. Set by `run_repo`.
+        self.moves: dict[str, str] = {}
+
+    def renamed_files(self, path: str) -> list[str]:
+        there = self.moves.get(path)
+        return [there] if there and self.read(there) is not None else []
 
     def read(self, path: str) -> str | None:
         sha = self.files.get(path)
@@ -397,9 +405,15 @@ def sample(claims: list[dict], per_kind: int, rng: random.Random) -> list[dict]:
 class Truth:
     """Is a claim still true in a later snapshot?"""
 
-    def __init__(self, tree: CommitTree, renames: dict[str, str] | None = None):
+    def __init__(
+        self,
+        tree: CommitTree,
+        renames: dict[str, str] | None = None,
+        old: CommitTree | None = None,
+    ):
         self.tree = tree
         self.renames = renames or {}  # git's own rename detection
+        self.old = old  # the snapshot the claims were made at; needed for the rename key
         self._index: dict[str, list[str]] | None = None
 
     def index(self) -> dict[str, list[str]]:
@@ -454,6 +468,148 @@ class Truth:
         moved = len(homes) == 1 and bool(self.holds_at(claim, homes[0]))
         return moved, False
 
+    # The rename-aware key. `__call__` above is strict: a claim about `get` is false once
+    # `get` has another name. This asks the other question, with code that does not import
+    # Cogni: did the cited symbol (or its class) only get a new name?
+
+    def pure_rename(self, claim: dict) -> dict | None:
+        """Where the claim's subject went when only its name changed, else None.
+
+        A pure rename here is exact: the new definition has the same syntax tree as the old
+        one, name aside, and its name was not in the old file. A constant is renamed when it
+        is the only new constant of the scope with the same value and the old name is gone.
+        Returns a claim about the new name, or None when there is no unique such place."""
+        if self.old is None:
+            return None
+        old_root = module(self.old.read(claim["path"]) or "")
+        where = claim["path"] if self.tree.read(claim["path"]) is not None else None
+        where = where or self.renames.get(claim["path"])
+        new_root = module(self.tree.read(where) or "") if where else None
+        if old_root is None or new_root is None or where is None:
+            return None
+        parts = claim["qual"].split(".") if claim["qual"] else []
+        for i in range(1, len(parts) + 1):
+            prefix = ".".join(parts[:i])
+            if lookup(new_root, prefix):
+                continue
+            old_nodes = lookup(old_root, prefix)
+            if len(old_nodes) != 1:
+                return None
+            want = normalised_dump(old_nodes[0])
+            known = {q for q, _ in walk_scopes(old_root)}
+            found = [
+                q
+                for q, n in walk_scopes(new_root)
+                if q and q not in known and normalised_dump(n) == want
+            ]
+            if len(found) != 1:
+                return None
+            return dict(claim, qual=found[0] + claim["qual"][len(prefix) :], path=where)
+        if claim["kind"] == "constant":
+            old_nodes = lookup(old_root, claim["qual"]) if claim["qual"] else [old_root]
+            new_nodes = lookup(new_root, claim["qual"]) if claim["qual"] else [new_root]
+            if len(old_nodes) == 1 and len(new_nodes) == 1:
+                name, value = claim["fact"]
+                before = dict(facts_of(old_nodes[0], "constant"))
+                now = dict(facts_of(new_nodes[0], "constant"))
+                options = [n for n, v in now.items() if v == value and n not in before]
+                if name not in now and len(options) == 1:
+                    return dict(claim, fact=(options[0], value), path=where)
+        return None
+
+    SIMILAR = 0.8  # share of lines two definitions must have in common to be called one symbol
+    CLEAR = 0.1  # how far ahead of the next best candidate it must be
+
+    def similar_rename(self, claim: dict) -> dict | None:
+        """Looser than `pure_rename`: the one new definition that reads (line by line) like the
+        old one, with the old name gone. Written and fixed before looking at what Cogni does."""
+        if self.old is None:
+            return None
+        old_root = module(self.old.read(claim["path"]) or "")
+        where = claim["path"] if self.tree.read(claim["path"]) is not None else None
+        where = where or self.renames.get(claim["path"])
+        new_root = module(self.tree.read(where) or "") if where else None
+        if old_root is None or new_root is None or where is None:
+            return None
+        parts = claim["qual"].split(".") if claim["qual"] else []
+        for i in range(1, len(parts) + 1):
+            prefix = ".".join(parts[:i])
+            if lookup(new_root, prefix):
+                continue
+            old_nodes = lookup(old_root, prefix)
+            if len(old_nodes) != 1 or not isinstance(old_nodes[0], DEFS):
+                return None
+            known = {q for q, _ in walk_scopes(old_root)}
+            want = definition_lines(old_nodes[0])
+            scored = sorted(
+                (
+                    (difflib.SequenceMatcher(None, want, definition_lines(n)).ratio(), q)
+                    for q, n in walk_scopes(new_root)
+                    if q and q not in known and isinstance(n, DEFS)
+                ),
+                reverse=True,
+            )
+            if not scored or scored[0][0] < self.SIMILAR:
+                return None
+            if len(scored) > 1 and scored[1][0] > scored[0][0] - self.CLEAR:
+                return None
+            return dict(claim, qual=scored[0][1] + claim["qual"][len(prefix) :], path=where)
+        return None
+
+
+def definition_lines(node) -> list[str]:
+    """The source lines of a definition, its own name blanked, formatting normalised."""
+    copy = ast.parse(ast.unparse(node)).body[0]
+    copy.name = "_"
+    return ast.unparse(copy).splitlines()
+
+
+def normalised_dump(node) -> str:
+    """The syntax tree of a definition with its own name left out."""
+    if not isinstance(node, DEFS):
+        return ""
+    copy = ast.parse(ast.unparse(node)).body[0]  # a private copy, so that the name can be blanked
+    for child in ast.walk(copy):
+        if isinstance(child, ast.Constant):
+            child.kind = None
+    copy.name = ""
+    return ast.dump(copy)
+
+
+def after_renames(claim: dict, renames: list) -> dict:
+    """The same claim, about the names Cogni says the code has now."""
+    qual, fact = claim["qual"], list(claim["fact"])
+    for kind, old, new in renames:
+        if kind == "scope" and (qual == old or qual.startswith(old + ".")):
+            qual = new + qual[len(old) :]
+        elif kind == "name" and claim["kind"] == "constant" and fact and fact[0] == old:
+            fact[0] = new
+    return dict(claim, qual=qual, fact=tuple(fact))
+
+
+def rename_columns(truth, claim: dict, anchor, new_tree) -> dict:
+    """What Cogni said, whether it followed a rename or a move, and what the key says about it."""
+    verdict = check(anchor, new_tree)
+    out = {"status": verdict.status, "how": verdict.how, "path": verdict.path}
+    if verdict.how:
+        out["renames"] = [list(r) for r in verdict.renames]
+        out["claim"] = {"path": claim["path"], "qual": claim["qual"], "fact": list(claim["fact"])}
+        about = after_renames(claim, out["renames"])
+        # Does the claim hold of the place Cogni pointed at? (judged by the answer key's code)
+        out["holds_there"] = bool(truth.holds_at(about, verdict.path))
+    pure = truth.pure_rename(claim)
+    if pure is not None:
+        out["pure_rename"] = {"holds": bool(truth.holds_at(pure, pure["path"]))}
+    similar = truth.similar_rename(claim)
+    if similar is not None:
+        out["similar_rename"] = {"holds": bool(truth.holds_at(similar, similar["path"]))}
+        if verdict.how:  # does the key see the same place?
+            about = after_renames(claim, out.get("renames", []))
+            out["similar_rename"]["same_place"] = (
+                about["qual"] == similar["qual"] and verdict.path == similar["path"]
+            )
+    return out
+
 
 # --------------------------------------------------------------- the run -----
 
@@ -492,7 +648,9 @@ def run_repo(path: Path, bases: int, horizons: list[int], per_kind: int, seed: i
             if start + horizon >= len(history):
                 continue
             new = CommitTree(repo, history[start + horizon])
-            truth = Truth(new, renames_between(repo, history[start], history[start + horizon]))
+            moves = renames_between(repo, history[start], history[start + horizon])
+            new.moves = moves
+            truth = Truth(new, moves, old)
             for i, claim in enumerate(claims):
                 true_moved, true_strict = truth(claim)
                 for style in CITATION_STYLES:
@@ -507,6 +665,7 @@ def run_repo(path: Path, bases: int, horizons: list[int], per_kind: int, seed: i
                             "true": true_moved,
                             "true_strict": true_strict,
                             "flag": {n: d(anchor, new) for n, d in DETECTORS.items()},
+                            "cogni": rename_columns(truth, claim, anchor, new),
                         }
                     )
     return rows
