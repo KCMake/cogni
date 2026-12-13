@@ -169,6 +169,17 @@ def parser() -> argparse.ArgumentParser:
         "`claude mcp add --scope user cogni -- cogni mcp`. It offers the tools recall, "
         "remember, update_memory and forget.",
     )
+    from . import init_cmd
+
+    init = commands.add_parser(
+        "init",
+        parents=[where],
+        help="wire the MCP server and instructions into Claude Code, Cursor, VS Code, ...",
+        description="Add the Cogni MCP server and a short instruction block to an agent's "
+        "project files. Prints what would change; nothing is written without --write. "
+        "Existing settings are kept. See docs/INTEGRATIONS.md.",
+    )
+    init_cmd.add_arguments(init)
     return top
 
 
@@ -250,6 +261,10 @@ def main(argv: list[str] | None = None) -> int:
 
         return hook_main(given[1:])
     args = parser().parse_args(argv)
+    if args.command == "init":
+        from . import init_cmd
+
+        return init_cmd.run(args)
     if args.command == "demo":
         from .demo import run
 
