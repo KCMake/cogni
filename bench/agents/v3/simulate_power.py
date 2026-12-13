@@ -55,6 +55,7 @@ RHOS = (0.0, 0.2, 0.4)
 PLAIN_WRONG = (0.30, 0.50, 0.70)  # plain wrong rate on stale-target questions
 COGNI_WRONG = (0.10, 0.15, 0.25)  # cogni wrong rate on stale-target questions
 FALSE_ALARM_DROP = (0.0, 0.05, 0.10)  # cogni true-target accuracy below plain
+FILEHASH_DROP = (0.0, 0.05, 0.10, 0.20)  # filehash true-target accuracy below cogni (H4)
 LIFT_GRID = tuple(round(0.05 * i, 2) for i in range(0, 13))  # 0 .. 0.60
 
 
@@ -186,6 +187,9 @@ def simulate(
     }  # [rule, mcnemar-only]
     h3 = {pl: 0 for pl in plain_levels}
     ni = {d: [0, 0] for d in FALSE_ALARM_DROP}
+    h4 = {d: 0 for d in FILEHASH_DROP}
+    r4 = random.Random(f"powerh4:{tag}")  # own stream: H1-H3 results do not depend on H4
+    g4 = r4.gauss
     joint = {(pl, ca, d): 0 for pl in plain_levels for ca in named_cogni for d in FALSE_ALARM_DROP}
 
     thr_oracle = _thr(oracle)
@@ -215,6 +219,18 @@ def simulate(
             base = a_u * u_s[s_i] + a_v * vt[q]
             zt_plain.append(base + a_w * w_plain[s_i] + a_e * gauss(0, 1))
             zt_cogni.append(base + a_w * w_cogni[s_i] + a_e * gauss(0, 1))
+
+        # H4: cogni (as plain on true-target) vs filehash with accuracy lowered by `drop`
+        w_file = [g4(0, 1) for _ in range(sessions)]
+        zt_file = [
+            a_u * u_s[q // q_true] + a_v * vt[q] + a_w * w_file[q // q_true] + a_e * g4(0, 1)
+            for q in range(nq_t)
+        ]
+        for d in FILEHASH_DROP:
+            ok4, _, _ = _decide_superiority(
+                zt_plain, zt_file, thr_pt, _thr(plain_true - d), sessions, q_true
+            )
+            h4[d] += ok4
 
         ni_ok = {}
         for d in FALSE_ALARM_DROP:
@@ -252,6 +268,7 @@ def simulate(
             for pl, m in h1.items()
         },
         "h3": {f"{pl:.2f}": v / nsim for pl, v in h3.items()},
+        "h4": {f"{d:.2f}": v / nsim for d, v in h4.items()},
         "h2": {f"{d:.2f}": [v[0] / nsim, v[1] / nsim] for d, v in ni.items()},
         "joint": {f"{pl:.2f}|{ca:.2f}|{d:.2f}": v / nsim for (pl, ca, d), v in joint.items()},
     }
@@ -317,6 +334,7 @@ def run_all(
             "cogni_wrong_stale": COGNI_WRONG,
             "plain_true_accuracy": plain_true,
             "false_alarm_drop": FALSE_ALARM_DROP,
+            "filehash_drop": FILEHASH_DROP,
             "oracle_accuracy": oracle,
             "shared_question_difficulty": shared,
             "run_share_of_rho": run_share,
@@ -422,6 +440,19 @@ def to_markdown(res: dict[str, Any]) -> str:
             pl = f"{1 - pw:.2f}"
             cells = [_pc(_find(res, s, rho)["h3"][pl]) for s in sess]
             L.append(f"| {_pc(pw)} | {rho} | " + " | ".join(cells) + " |")
+    L.append("")
+    L.append(
+        "**H4 power**: cogni (true-target accuracy as plain's) versus filehash whose "
+        "true-target accuracy is 0, 5, 10 or 20 points lower. The 0-point row is the "
+        "false-claim rate."
+    )
+    L.append("")
+    L.append("| rho | filehash lower by | " + " | ".join(f"{s} sessions" for s in sess) + " |")
+    L.append("|---|---|" + "---|" * len(sess))
+    for rho in rhos:
+        for d in FILEHASH_DROP:
+            cells = [_pc(_find(res, s, rho)["h4"][f"{d:.2f}"]) for s in sess]
+            L.append(f"| {rho} | {int(100 * d)} pts | " + " | ".join(cells) + " |")
     L.append("")
     L.append(
         "**Joint power** (H1 and H2 and H3 all met, the pre-registered success "

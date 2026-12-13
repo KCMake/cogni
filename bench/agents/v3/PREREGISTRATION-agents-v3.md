@@ -55,7 +55,7 @@ repositories click, requests and jinja. No repository from an earlier benchmark 
 
 Does an automatic check of stored code notes (Cogni) help an agent that holds many notes
 and a small tool budget, and does it do so without making the agent worse on notes that
-are still true? Section 1 of PLAN-v3.md says why earlier studies could not answer this.
+are still true? Section 2 of PLAN-v3.md says why earlier studies could not answer this.
 
 ## 2. Design (fixed)
 
@@ -70,11 +70,17 @@ are still true? Section 1 of PLAN-v3.md says why earlier studies could not answe
   Glob); at most T tool calls for all 6 questions together; the final lines are
   `ANSWER 1: ...` to `ANSWER 6: ...`. The prompt differs between arms only in the notes
   block.
+- **Families.** `default` (default value of one parameter), `constant` (value of a
+  module-level constant), `params` (set of parameter names of a function). On the
+  development repositories about 90% of the stale facts were `params`; the study's
+  stale-target result is therefore mostly a result about `params` facts and is not
+  reported as general.
 - **Arms** (same sessions and questions in each arm): `none` (no notes), `plain` (the 16
   notes as written, with cited lines), `verify` (plain plus the instruction to verify
   notes before relying on them), `filehash` (each note flagged CHANGED if its cited file
-  differs between A and B, else UNCHANGED), `cogni` (the real `cogni check` output at
-  B), `oracle` (perfect label and the correct current value for stale notes).
+  differs between A and B, else UNCHANGED; on repositories with much history almost every
+  cited file differs, so this arm may flag nearly every note), `cogni` (the real
+  `cogni check` output at B), `oracle` (perfect label and the correct current value for stale notes).
 - **Sessions.** `N_MAIN_SESSIONS` main sessions, every arm on every session
   (6 x `N_MAIN_SESSIONS` runs). Pilot: 6 sessions on 3 other repositories, arms `none`,
   `plain`, `cogni`, `oracle` (24 runs). Calibration: development repositories only.
@@ -107,10 +113,12 @@ missing answer line, an answer that does not fit the stated answer format, or mo
 one answer for a question is **wrong** (`correct = false`). `ANSWER n: UNSURE` is
 recorded as `unsure = true` and `correct = false`. The grader writes one row per
 (session, question, arm) with the fields `session_id, qid, arm, correct, unsure,
-stale_target, family, tool_calls, tokens, over_budget`. `over_budget` is true if the run
-made more than T tool calls or called any tool other than Read, Grep and Glob (as shown
-by its transcript). A run whose tool count cannot be determined is not excluded and is
-reported (`tool_calls = null`).
+stale_target, family, tool_calls, tokens, over_budget`. `over_budget` is true if the run's reported tool-call count exceeds T (as written by
+`grade.py`). A run whose tool count is missing is not excluded and is reported
+(`tool_calls = null`). Use of a tool outside Read, Grep and Glob cannot be detected from
+the hand-back and is not part of `over_budget`; it is a stated threat (PLAN-v3.md
+section 10), audited only by the reported counts and, where the harness keeps them, the
+transcripts.
 
 ## 4. Hypotheses, outcomes and exact tests
 
@@ -138,6 +146,12 @@ Newcombe's paired Wilson interval.
 | **H2 (harm)** | `cogni` is not worse than `plain` by more than 10 points | accuracy on true-target questions | non-inferiority: the lowest of the three 95% lower limits is above -10 points (one-sided alpha 0.025) |
 | **H3 (positive control)** | `oracle` beats `plain` by at least 20 points | accuracy on stale-target questions | difference >= 20 points and decision p < 0.025. If it fails, the study is VOID: no claim about Cogni is made, whatever H1 and H2 show |
 | **H4** | `cogni` has higher accuracy than `filehash` | accuracy on true-target questions (false flags make agents discard true notes) | decision p < 0.025 (two-sided) with a positive difference |
+
+H4 caveat, registered now: the share of true-target notes that the `filehash` arm labels
+CHANGED is computed from the rendered prompts and reported before any run. If it is
+close to 100% the arm is close to a blanket warning, H4 then measures whether a blanket
+CHANGED label makes agents discard true notes, and the report says so. H4 is analysed as
+registered either way.
 
 Success criterion for "benefit shown": H1 shown, H2 non-inferiority shown and H3 passed.
 Anything else is reported as "not shown" (or "void"), without spin. The primary analysis

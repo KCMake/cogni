@@ -86,6 +86,23 @@ Within-session correlation rho = 0.4
 | 70% | 0.2 | 100% | 100% | 100% | 100% |
 | 70% | 0.4 | 100% | 100% | 100% | 100% |
 
+**H4 power**: cogni (true-target accuracy as plain's) versus filehash whose true-target accuracy is 0, 5, 10 or 20 points lower. The 0-point row is the false-claim rate.
+
+| rho | filehash lower by | 16 sessions | 24 sessions | 36 sessions | 48 sessions |
+|---|---|---|---|---|---|
+| 0.0 | 0 pts | 0% | 0% | 0% | 0% |
+| 0.0 | 5 pts | 2% | 4% | 7% | 12% |
+| 0.0 | 10 pts | 9% | 18% | 35% | 50% |
+| 0.0 | 20 pts | 41% | 73% | 92% | 99% |
+| 0.2 | 0 pts | 0% | 0% | 1% | 1% |
+| 0.2 | 5 pts | 2% | 4% | 8% | 12% |
+| 0.2 | 10 pts | 7% | 17% | 30% | 45% |
+| 0.2 | 20 pts | 38% | 63% | 86% | 96% |
+| 0.4 | 0 pts | 0% | 0% | 1% | 1% |
+| 0.4 | 5 pts | 1% | 4% | 6% | 10% |
+| 0.4 | 10 pts | 6% | 15% | 26% | 37% |
+| 0.4 | 20 pts | 28% | 54% | 79% | 91% |
+
 **Joint power** (H1 and H2 and H3 all met, the pre-registered success criterion), rho = 0.2, cogni true-target accuracy equal to plain's (0 points lost) or 5 points lower:
 
 | Plain wrong -> cogni wrong | Drop | 16 sessions | 24 sessions | 36 sessions | 48 sessions |

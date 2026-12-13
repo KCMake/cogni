@@ -361,6 +361,7 @@ def test_power_simulation_is_deterministic_and_sensible():
     assert h1["0.50"][0] <= 0.1  # no lift, almost never "shown"
     assert a["h3"]["0.50"] >= 0.9  # oracle vs a 50% plain is easy to see
     assert a["h2"]["0.10"][0] <= a["h2"]["0.00"][0]
+    assert a["h4"]["0.20"] >= a["h4"]["0.00"]  # a bigger filehash loss is easier to see
     md = sp.to_markdown(
         {
             "assumptions": {
