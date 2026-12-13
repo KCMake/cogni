@@ -13,6 +13,11 @@ method; they are not package versions.
 
 ### Added
 
+- **Third unseen test set.** Ten more projects (five Python, five TypeScript), named in
+  `bench/PREREGISTRATION-v4-set3.md` and pushed before any was cloned, run once with version 4
+  and version 3. Results in `docs/BENCHMARK.md` and `bench/results/set3.md`: all seven
+  pre-registered hypotheses met; Python 99.1% caught / 1.2% false alarms, TypeScript 98.1% /
+  2.5%; versions 3 and 4 differ on 2 of 42,390 checks at exact width.
 - **CI and verifier integrations.** `cogni check --format text|json|github` (`--json` still
   works); `github` prints workflow annotations on the cited file and line, with the text
   escaped so a memory cannot inject another annotation. A pre-commit hook

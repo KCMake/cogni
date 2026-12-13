@@ -62,6 +62,7 @@ A method tuned on the data it is scored on looks better than it is.
 | Version 1 tests | flask, httpx, rich, urllib3, starlette, attrs, marshmallow; werkzeug, tqdm, uvicorn, kombu, loguru, poetry-core; TanStack Query, Vue core, Nest, Redux Toolkit, Vite | since inspected, so no longer unseen |
 | **Version 2 test (set 1)** | aiohttp, pydantic, scrapy, celery, black; TypeORM, Drizzle, RxJS, MobX, Socket.IO | named in a commit before being cloned ([plan](../bench/PREREGISTRATION-v2.md); a local commit, so it records the order of work but is not independent proof) |
 | **Version 3 test (set 2)** | pytest, Sphinx, FastAPI, Django REST framework, Pillow; vitest, zustand, TanStack Table, Svelte, Nuxt | the same, for the current detector ([plan](../bench/PREREGISTRATION-v3.md)) |
+| **Version 4 test (set 3)** | litestar, Prefect, dask, SQLAlchemy, poetry; Apollo Client, React Router, typescript-eslint, MikroORM, React Hook Form | named and the plan pushed to the public repository before any was cloned ([plan](../bench/PREREGISTRATION-v4-set3.md)); run once |
 
 ## Results: version 2 on unseen projects
 
@@ -212,6 +213,55 @@ and removed. Against version 3 it added 2 flagged memories at exact citations (3
 symbol 25.73% to 25.83%), all of them memories the answer key calls still true and none
 that it calls outdated. Within the 0.3-point limit set beforehand, but with nothing caught
 on these projects, so it was dropped.
+
+## Version 4 on a third set of unseen projects (set 3)
+
+Version 4 was frozen at the commit named in [`bench/PREREGISTRATION-v4.md`](../bench/PREREGISTRATION-v4.md),
+the ten projects and the hypotheses were written in
+[`bench/PREREGISTRATION-v4-set3.md`](../bench/PREREGISTRATION-v4-set3.md) and pushed to the
+public repository, and only then was each project cloned (full history, head set to the newest
+first-parent commit dated on or before 2026-12-12 23:59 UTC) and run once with version 4 and
+once with version 3 (commit 2e40551), one project at a time. Nothing was changed after the
+results were seen. Full tables, per-kind and per-project results and the list of checks where
+the versions differ: `bench/results/set3.md`; per-project output and logs: `bench/results/set3/`;
+rows (gzipped): `bench/results/set3-*.rows.jsonl.gz`. Script: `bench/set3_report.py`.
+
+Exact citations, pooled, with 95% intervals (resampling project and starting commit):
+
+| | Checks (outdated) | Caught | False alarms | Precision | Text search: caught / false alarms |
+|---|---|---|---|---|---|
+| Python, v4 | 21,943 (767) | 99.1% [97.9, 99.9] | 1.2% [0.9, 1.5] | 75% | 82.0% / 2.6% |
+| TypeScript, v4 | 20,447 (1,431) | 98.1% [96.4, 99.4] | 2.5% [1.8, 3.4] | 74% | 91.1% / 9.0% |
+
+Version 3 gave the same pooled numbers (Python 99.1% / 1.2%, TypeScript 98.1% / 2.5%).
+Padded citations (three extra lines each side): Python 99.2% / 4.6%, TypeScript 98.5% / 7.8%.
+Whole-symbol citations: Python 99.1% / 14.7%, TypeScript 99.0% / 18.3%.
+
+**All of H1 to H7 were met** (point estimates): H1 Python caught at least 95%, H2 Python false
+alarms at most 3.0%, H3 TypeScript caught at least 96%, H4 TypeScript false alarms at most 4.0%,
+H5 more caught and fewer false alarms than searching for the cited text in each language, H6 v4 not worse
+than v3, H7 few verdicts move.
+
+**Version 3 and version 4 differ on 2 of 21,943 Python checks and 0 of 20,447 TypeScript
+checks at exact width.** Both Python cases are in poetry, kind `default`, memories the
+answer key calls still true that version 4 flags and version 3 does not: two new false alarms,
+and no catch gained. Over the three widths 5 of 127,170 rows differ in total (listed in
+`bench/results/set3.md`; the 3 TypeScript ones are padded or whole-symbol, two flag a
+still-true memory that version 3 did not, one the reverse). So on real history version 4 is,
+as on the development projects, neither a gain nor a cost worth measuring. Its changes are
+there because they are correct, and the tests show it.
+
+Things to read before trusting the numbers:
+- Each project is one project. Per project at exact width: caught ranges from 89.3% (Prefect)
+  to 100%, false alarms from 0.3% to 3.8%. Prefect has only 28 outdated memories, so its
+  catch rate rests on 3 misses. React Router caught 94.8%. No project fell below the
+  pre-registered outlier lines (caught under 85%, false alarms over 6%, under 100 checks).
+- By kind (exploratory), TypeScript `constant` caught 93.4% and `method` 95.2%; Python `method`
+  96.1%. TypeScript `calls` has 7.9% false alarms.
+- The three sets of ten give a spread of 3 points in Python caught (96.4%, 99.5%, 99.1%) on
+  different projects. Set 3 is not evidence that the earlier numbers were low.
+- The answer key and its limits are as described under "How far to trust the answer key".
+  Mature, popular libraries only; generated citations; no agent in the loop.
 
 ## Version 1 and version 2
 

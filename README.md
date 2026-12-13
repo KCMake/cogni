@@ -14,9 +14,9 @@ bytes. Cogni records small facts from the syntax tree (a default value, a parame
 condition, a constant that is read) and later asks whether those facts still hold, so
 comments, formatting and moved lines do not raise alarms.
 
-**Measured.** On 20 open-source projects named before the method was run on them (a record
+**Measured.** On 30 open-source projects (three sets of ten) named before the method was run on them (a record
 of the order of work, not independent proof), with citations of exactly the lines that prove each fact, Cogni flagged 96.4% to 99.6% of
-the memories that the answer key marks outdated and wrongly flagged 1.5% to 2.9% of
+the memories that the answer key marks outdated and wrongly flagged 1.2% to 2.9% of
 the ones still true ([method, tables and limits](docs/BENCHMARK.md)).
 
 **The key limit.** VERIFIED means the cited facts still exist, not that the sentence is
@@ -161,9 +161,9 @@ repository includes one: **StaleBench**. It takes facts from old commits of
 open-source projects, jumps forward 25 to 400 commits, works out which facts are
 still true, and asks each method which memories it would flag.
 
-Two sets of five projects per language were each named in a local commit before they were
+Three sets of five projects per language were each named before they were
 downloaded, with the method frozen first (a record of the order of work, not independent
-proof). Citing exactly the lines that prove each
+proof; the third set's plan was pushed to the public repository before cloning). Citing exactly the lines that prove each
 fact:
 
 | Test set | Checks (outdated) | Method | Outdated caught | True wrongly flagged | Warnings that were right |
@@ -174,12 +174,18 @@ fact:
 | Python, set 2 (pytest, sphinx, fastapi, DRF, Pillow) | 21,900 (558) | **Cogni** | **96.4%** | **1.6%** | **61%** |
 | | | search for the cited text | 83.3% | 5.4% | 29% |
 | | | the same, following moved files | 79.2% | 3.8% | 35% |
+| Python, set 3 (litestar, Prefect, dask, SQLAlchemy, poetry), version 4 | 21,943 (767) | **Cogni** | **99.1%** | **1.2%** | **75%** |
+| | | search for the cited text | 82.0% | 2.6% | 53% |
+| | | the same, following moved files | 79.4% | 2.3% | 55% |
 | TypeScript, set 1 (TypeORM, Drizzle, RxJS, MobX, Socket.IO) | 17,684 (1,228) | **Cogni** | **98.8%** | **2.9%** | **72%** |
 | | | search for the cited text | 86.7% | 12.5% | 34% |
 | | | the same, following moved files | 83.6% | 6.5% | 49% |
 | TypeScript, set 2 (vitest, zustand, TanStack Table, Svelte, Nuxt) | 14,765 (1,044) | **Cogni** | **99.6%** | **1.5%** | **83%** |
 | | | search for the cited text | 89.5% | 4.5% | 60% |
 | | | the same, following moved files | 84.2% | 3.4% | 65% |
+| TypeScript, set 3 (Apollo Client, React Router, typescript-eslint, MikroORM, React Hook Form), version 4 | 20,447 (1,431) | **Cogni** | **98.1%** | **2.5%** | **74%** |
+| | | search for the cited text | 91.1% | 9.0% | 43% |
+| | | the same, following moved files | 85.7% | 4.4% | 59% |
 
 ![False alarm rate by method, Python test set 1](https://raw.githubusercontent.com/KCMake/cogni/main/docs/false-alarms.svg)
 

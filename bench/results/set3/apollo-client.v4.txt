@@ -1,0 +1,86 @@
+apollo-client: 13728 rows in 68s
+
+### exact citations (4576 checks, 500 outdated)
+
+| Detector | Outdated memories caught | False alarms on true memories | Precision | F1 |
+|---|---|---|---|---|
+| never-check | 0.0% | 0.0% | n/a | 0.00 |
+| file-deleted | 67.4% | 9.7% | 46.0% | 0.55 |
+| file-hash | 100.0% | 46.8% | 20.8% | 0.34 |
+| line-range | 100.0% | 37.7% | 24.5% | 0.39 |
+| line-search | 96.2% | 13.0% | 47.6% | 0.64 |
+| line-search+moves | 90.6% | 4.1% | 72.9% | 0.81 |
+| symbol-hash | 100.0% | 27.4% | 30.9% | 0.47 |
+| symbol-ast-hash | 100.0% | 20.5% | 37.4% | 0.54 |
+| cogni-no-moves | 100.0% | 10.1% | 54.8% | 0.71 |
+| cogni-no-deps | 99.6% | 1.3% | 90.4% | 0.95 |
+| cogni-no-guards | 99.6% | 1.2% | 91.0% | 0.95 |
+| cogni | 99.6% | 1.3% | 90.4% | 0.95 |
+
+### padded citations (4576 checks, 500 outdated)
+
+| Detector | Outdated memories caught | False alarms on true memories | Precision | F1 |
+|---|---|---|---|---|
+| never-check | 0.0% | 0.0% | n/a | 0.00 |
+| file-deleted | 67.4% | 9.7% | 46.0% | 0.55 |
+| file-hash | 100.0% | 46.8% | 20.8% | 0.34 |
+| line-range | 100.0% | 39.1% | 23.9% | 0.39 |
+| line-search | 99.0% | 20.9% | 36.7% | 0.54 |
+| line-search+moves | 98.6% | 14.7% | 45.2% | 0.62 |
+| symbol-hash | 100.0% | 39.8% | 23.6% | 0.38 |
+| symbol-ast-hash | 100.0% | 34.9% | 26.0% | 0.41 |
+| cogni-no-moves | 100.0% | 14.5% | 45.9% | 0.63 |
+| cogni-no-deps | 100.0% | 7.4% | 62.4% | 0.77 |
+| cogni-no-guards | 100.0% | 7.3% | 62.7% | 0.77 |
+| cogni | 100.0% | 7.4% | 62.4% | 0.77 |
+
+### whole-symbol citations (4576 checks, 500 outdated)
+
+| Detector | Outdated memories caught | False alarms on true memories | Precision | F1 |
+|---|---|---|---|---|
+| never-check | 0.0% | 0.0% | n/a | 0.00 |
+| file-deleted | 67.4% | 9.7% | 46.0% | 0.55 |
+| file-hash | 100.0% | 46.8% | 20.8% | 0.34 |
+| line-range | 100.0% | 41.0% | 23.0% | 0.37 |
+| line-search | 100.0% | 29.7% | 29.3% | 0.45 |
+| line-search+moves | 99.8% | 25.2% | 32.7% | 0.49 |
+| symbol-hash | 100.0% | 30.6% | 28.6% | 0.45 |
+| symbol-ast-hash | 100.0% | 24.0% | 33.9% | 0.51 |
+| cogni-no-moves | 100.0% | 21.7% | 36.1% | 0.53 |
+| cogni-no-deps | 100.0% | 16.4% | 42.7% | 0.60 |
+| cogni-no-guards | 100.0% | 16.3% | 43.0% | 0.60 |
+| cogni | 100.0% | 16.4% | 42.7% | 0.60 |
+
+### indirect-default claims only (1 checks, 0 outdated)
+
+| Detector | Outdated memories caught | False alarms on true memories | Precision | F1 |
+|---|---|---|---|---|
+| never-check | nan% | 0.0% | n/a | 0.00 |
+| file-deleted | nan% | 0.0% | n/a | 0.00 |
+| file-hash | nan% | 0.0% | n/a | 0.00 |
+| line-range | nan% | 0.0% | n/a | 0.00 |
+| line-search | nan% | 0.0% | n/a | 0.00 |
+| line-search+moves | nan% | 0.0% | n/a | 0.00 |
+| symbol-hash | nan% | 0.0% | n/a | 0.00 |
+| symbol-ast-hash | nan% | 0.0% | n/a | 0.00 |
+| cogni-no-moves | nan% | 0.0% | n/a | 0.00 |
+| cogni-no-deps | nan% | 0.0% | n/a | 0.00 |
+| cogni-no-guards | nan% | 0.0% | n/a | 0.00 |
+| cogni | nan% | 0.0% | n/a | 0.00 |
+
+### raises-when claims only (298 checks, 58 outdated)
+
+| Detector | Outdated memories caught | False alarms on true memories | Precision | F1 |
+|---|---|---|---|---|
+| never-check | 0.0% | 0.0% | n/a | 0.00 |
+| file-deleted | 67.2% | 2.5% | 86.7% | 0.76 |
+| file-hash | 100.0% | 28.3% | 46.0% | 0.63 |
+| line-range | 100.0% | 20.0% | 54.7% | 0.71 |
+| line-search | 98.3% | 5.4% | 81.4% | 0.89 |
+| line-search+moves | 98.3% | 3.8% | 86.4% | 0.92 |
+| symbol-hash | 100.0% | 19.2% | 55.8% | 0.72 |
+| symbol-ast-hash | 100.0% | 12.9% | 65.2% | 0.79 |
+| cogni-no-moves | 100.0% | 2.9% | 89.2% | 0.94 |
+| cogni-no-deps | 100.0% | 1.2% | 95.1% | 0.97 |
+| cogni-no-guards | 100.0% | 0.8% | 96.7% | 0.98 |
+| cogni | 100.0% | 1.2% | 95.1% | 0.97 |
