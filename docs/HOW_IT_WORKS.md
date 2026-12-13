@@ -243,8 +243,9 @@ step that is not sure answers nothing, which leaves the ordinary answer.
 4. **The cited facts are read against the match.** All there: MOVED, with `renames` set and
    the output saying `renamed: Client.send -> Client.dispatch`, and `confirm` re-anchors under the new
    name. Some different: the memory is OUTDATED with the changed fact named and the rename
-   mentioned. The guard, loop and exit checks run on the renamed scope, so a changed condition
-   after a rename is still caught.
+   mentioned. The guard, loop, exit and whole-parameter-list checks run on the renamed scope, so a changed
+   condition or parameter list after a rename is still caught (a rename plus a changed parameter
+   list is OUTDATED, never MOVED-clean, when the citation shows the whole list).
 5. **A renamed member** of a class or object (`scheme = 'https'` to `url_scheme = 'https'`): the
    value is the same, the old name is gone, the new name shares a word with it, and it is not in
    the old fingerprint of that class or object. Module-level constants are not followed (nothing
@@ -260,7 +261,7 @@ matter on real history has been measured only on the development projects
 ([BENCHMARK](BENCHMARK.md#rename-following-on-the-development-projects-not-a-result)). The same
 rules work for Go because they use only scopes and facts, but that was not tested.
 
-Fact keys did not change, so `DETECTOR_LEVEL` stays 5. Anchors written before this have no
+Rename following changed no fact key, so it did not raise `DETECTOR_LEVEL` (now 6, from JavaScript). Anchors written before this have no
 `sshape`; they are still followed when the syntax tree is exactly the same, and for fuzzy
 matches only for top-level symbols.
 

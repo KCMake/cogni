@@ -22,9 +22,9 @@ method; they are not package versions.
   back, and a file that git moved (`WorkTree.renamed_files`, from `git log -M` and `git diff -M`).
   Not followed: moves into another class, renames to a private name, memories citing only a
   `def` line, parameter renames, ambiguous or already existing names. Anchors gain an optional
-  `sshape` field; `DETECTOR_LEVEL` stays 5 and older anchors keep working (exact renames only,
+  `sshape` field; `DETECTOR_LEVEL` is not raised by it and older anchors keep working (exact renames only,
   or top-level fuzzy). `cogni-no-renames` is the benchmark control. On the development projects
-  the catch rate under the strict StaleBench key falls from 100.0% to 97.9% (Python, exact width)
+  the catch rate under the strict StaleBench key falls from 100.0% to 97.4% (Python, exact width)
   and from 99.2% to 98.7% (TypeScript) because followed renames now count as misses, and false
   alarms fall from 2.51% to 2.13% in TypeScript (git-moved files); see `docs/BENCHMARK.md`. Not
   measured on any unseen set.

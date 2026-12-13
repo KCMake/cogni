@@ -11,7 +11,7 @@ Produced with `python bench/stalebench.py click requests jinja` (and `stalebench
 `python bench/rename_report.py ROWS --base ROWS_OF_THE_UNMODIFIED_DETECTOR`. The rows are
 `rename-dev-py.rows.jsonl.gz` and `rename-dev-ts.rows.jsonl.gz`. `cogni-no-renames` is the
 detector with rename following switched off; it matched the unmodified detector's `cogni` flag on
-every one of the 36,975 Python and 39,342 TypeScript rows ("rows where cogni-no-renames
+every one of the 41,400 Python and 39,342 TypeScript rows ("rows where cogni-no-renames
 differs: 0").
 
 The strict key (the one StaleBench always used) calls a claim about `get` false once `get` has
@@ -19,94 +19,97 @@ another name, so every followed rename counts as a missed outdated memory under 
 keys were written for this change, in code that does not import Cogni, and are described in
 `bench/rename_report.py`.
 
+Re-run after merging the whole-parameter-list check and JavaScript (detector level 6); `cogni-no-renames` was compared with the merged wave1 detector without rename following.
+
 ## Python
 
 
-### exact citations: 12325 checks
+### exact citations: 13800 checks
 
 strict key
 
 | Detector | Outdated caught [95% CI] | False alarms [95% CI] |
 |---|---|---|
-| before (cogni-no-renames) | 100.00% [100.00%, 100.00%] (1149/1149) | 3.44% [2.52%, 4.49%] (385/11176) |
-| after (cogni) | 97.91% [95.04%, 99.65%] (1125/1149) | 3.44% [2.52%, 4.49%] (385/11176) |
+| before (cogni-no-renames) | 100.00% [100.00%, 100.00%] (1302/1302) | 3.44% [2.52%, 4.42%] (430/12498) |
+| after (cogni) | 97.39% [94.30%, 99.38%] (1268/1302) | 3.41% [2.51%, 4.39%] (426/12498) |
 
 rename-aware key (pure rename)
 
 | Detector | Outdated caught [95% CI] | False alarms [95% CI] |
 |---|---|---|
-| before (cogni-no-renames) | 100.00% [100.00%, 100.00%] (1147/1147) | 3.46% [2.54%, 4.51%] (387/11178) |
-| after (cogni) | 97.91% [95.04%, 99.65%] (1123/1147) | 3.46% [2.54%, 4.51%] (387/11178) |
+| before (cogni-no-renames) | 100.00% [100.00%, 100.00%] (1296/1296) | 3.49% [2.58%, 4.46%] (436/12504) |
+| after (cogni) | 97.45% [94.36%, 99.47%] (1263/1296) | 3.45% [2.57%, 4.42%] (431/12504) |
 
 rename-aware key (pure or line-similar rename)
 
 | Detector | Outdated caught [95% CI] | False alarms [95% CI] |
 |---|---|---|
-| before (cogni-no-renames) | 100.00% [100.00%, 100.00%] (1109/1109) | 3.79% [2.76%, 4.93%] (425/11216) |
-| after (cogni) | 97.93% [94.75%, 99.71%] (1086/1109) | 3.78% [2.76%, 4.91%] (424/11216) |
+| before (cogni-no-renames) | 100.00% [100.00%, 100.00%] (1252/1252) | 3.83% [2.81%, 4.97%] (480/12548) |
+| after (cogni) | 97.36% [93.83%, 99.46%] (1219/1252) | 3.79% [2.78%, 4.92%] (475/12548) |
 
 
-### padded citations: 12325 checks
+### padded citations: 13800 checks
 
 strict key
 
 | Detector | Outdated caught [95% CI] | False alarms [95% CI] |
 |---|---|---|
-| before (cogni-no-renames) | 100.00% [100.00%, 100.00%] (1149/1149) | 10.96% [8.81%, 13.33%] (1225/11176) |
-| after (cogni) | 99.39% [97.93%, 100.00%] (1142/1149) | 10.96% [8.81%, 13.33%] (1225/11176) |
+| before (cogni-no-renames) | 99.23% [98.30%, 99.85%] (1292/1302) | 11.47% [9.06%, 13.97%] (1433/12498) |
+| after (cogni) | 98.62% [97.14%, 99.61%] (1284/1302) | 11.44% [9.06%, 13.95%] (1430/12498) |
 
 rename-aware key (pure rename)
 
 | Detector | Outdated caught [95% CI] | False alarms [95% CI] |
 |---|---|---|
-| before (cogni-no-renames) | 100.00% [100.00%, 100.00%] (1147/1147) | 10.98% [8.83%, 13.35%] (1227/11178) |
-| after (cogni) | 99.39% [97.92%, 100.00%] (1140/1147) | 10.98% [8.83%, 13.35%] (1227/11178) |
+| before (cogni-no-renames) | 99.23% [98.29%, 99.85%] (1286/1296) | 11.51% [9.10%, 14.00%] (1439/12504) |
+| after (cogni) | 98.69% [97.12%, 99.69%] (1279/1296) | 11.48% [9.10%, 13.96%] (1435/12504) |
 
 rename-aware key (pure or line-similar rename)
 
 | Detector | Outdated caught [95% CI] | False alarms [95% CI] |
 |---|---|---|
-| before (cogni-no-renames) | 100.00% [100.00%, 100.00%] (1109/1109) | 11.28% [9.11%, 13.69%] (1265/11216) |
-| after (cogni) | 99.46% [97.87%, 100.00%] (1103/1109) | 11.27% [9.11%, 13.66%] (1264/11216) |
+| before (cogni-no-renames) | 99.20% [98.13%, 99.85%] (1242/1252) | 11.82% [9.33%, 14.45%] (1483/12548) |
+| after (cogni) | 98.64% [96.86%, 99.69%] (1235/1252) | 11.79% [9.33%, 14.42%] (1479/12548) |
 
 
-### whole-symbol citations: 12325 checks
+### whole-symbol citations: 13800 checks
 
 strict key
 
 | Detector | Outdated caught [95% CI] | False alarms [95% CI] |
 |---|---|---|
-| before (cogni-no-renames) | 100.00% [100.00%, 100.00%] (1149/1149) | 25.73% [22.09%, 29.91%] (2876/11176) |
-| after (cogni) | 99.56% [98.52%, 100.00%] (1144/1149) | 25.71% [22.03%, 29.88%] (2873/11176) |
+| before (cogni-no-renames) | 99.85% [99.58%, 100.00%] (1300/1302) | 25.41% [21.86%, 29.52%] (3176/12498) |
+| after (cogni) | 99.39% [98.59%, 99.86%] (1294/1302) | 25.40% [21.86%, 29.51%] (3175/12498) |
 
 rename-aware key (pure rename)
 
 | Detector | Outdated caught [95% CI] | False alarms [95% CI] |
 |---|---|---|
-| before (cogni-no-renames) | 100.00% [100.00%, 100.00%] (1147/1147) | 25.75% [22.10%, 29.91%] (2878/11178) |
-| after (cogni) | 99.56% [98.51%, 100.00%] (1142/1147) | 25.72% [22.04%, 29.89%] (2875/11178) |
+| before (cogni-no-renames) | 99.85% [99.57%, 100.00%] (1294/1296) | 25.45% [21.87%, 29.56%] (3182/12504) |
+| after (cogni) | 99.46% [98.64%, 99.94%] (1289/1296) | 25.43% [21.86%, 29.54%] (3180/12504) |
 
 rename-aware key (pure or line-similar rename)
 
 | Detector | Outdated caught [95% CI] | False alarms [95% CI] |
 |---|---|---|
-| before (cogni-no-renames) | 100.00% [100.00%, 100.00%] (1109/1109) | 26.00% [22.24%, 30.12%] (2916/11216) |
-| after (cogni) | 99.55% [98.40%, 100.00%] (1104/1109) | 25.97% [22.22%, 30.10%] (2913/11216) |
+| before (cogni-no-renames) | 99.84% [99.54%, 100.00%] (1250/1252) | 25.71% [22.06%, 29.85%] (3226/12548) |
+| after (cogni) | 99.44% [98.54%, 99.94%] (1245/1252) | 25.69% [22.04%, 29.83%] (3224/12548) |
 
-click: caught 100.00% -> 94.59%, false alarms 4.92% -> 4.92% (strict, exact)
-jinja: caught 100.00% -> 98.62%, false alarms 3.09% -> 3.09% (strict, exact)
-requests: caught 100.00% -> 100.00%, false alarms 2.49% -> 2.49% (strict, exact)
+click: caught 100.00% -> 92.69%, false alarms 4.91% -> 4.86% (strict, exact)
+jinja: caught 100.00% -> 99.24%, false alarms 3.15% -> 3.13% (strict, exact)
+requests: caught 100.00% -> 99.84%, false alarms 2.41% -> 2.39% (strict, exact)
 
 All citation styles together:
-OUTDATED turned into trusted: 39   trusted turned into OUTDATED: 0
-  by how it was found: {'rename': 36, 'git+rename': 3}
-  MOVED by rename (OUTDATED before): 39
-    claim kinds: {'calls': 6, 'default': 8, 'method': 3, 'param': 10, 'raises-when': 1, 'constant': 4, 'raises': 5, 'base': 2}
-    the key (strict) calls them still true: 3 | rename-aware key calls them still true: 3 | a pure rename was found by the key: 0
-    an independent line-similar rename exists: 2 | and it is the place Cogni named: 2
-    the claim holds at the place Cogni pointed to (key's own check): {True: 39}
+OUTDATED turned into trusted: 56   trusted turned into OUTDATED: 0
+  by how it was found: {'rename': 50, 'git': 2, 'git+rename': 4}
+  MOVED by rename (OUTDATED before): 54
+    claim kinds: {'default': 10, 'method': 10, 'param': 5, 'signature': 4, 'calls': 12, 'base': 2, 'constant': 5, 'raises': 3, 'raises-when': 3}
+    the key (strict) calls them still true: 6 | rename-aware key calls them still true: 9 | a pure rename was found by the key: 3
+    an independent line-similar rename exists: 0 | and it is the place Cogni named: 0
+    the claim holds at the place Cogni pointed to (key's own check): {True: 54}
     followed although the claim does not hold there: 0
-OUTDATED with the rename named in the answer: 46
+  imported back / git-moved file: 2 | strict key says still true: 2
+OUTDATED with the rename named in the answer: 52
 rows where cogni-no-renames differs from the unmodified detector: 0
 flag differences in the baselines (file-hash, line-search, ...): 0
 

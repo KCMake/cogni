@@ -271,34 +271,35 @@ It was designed and its thresholds were chosen on the development projects (clic
 jinja; hono, zod, tRPC) and has not been run on any unseen project. The tables and rows are in
 `bench/results/rename-dev.md`; `python bench/rename_report.py ROWS` rebuilds them. Every row was
 checked with the detector as it was (`cogni-no-renames`, identical to the unmodified detector on
-all 36,975 Python and 39,342 TypeScript rows) and as it is now.
+all 41,400 Python and 39,342 TypeScript rows (the Python run includes the `signature` claims added with the whole-parameter-list check)) and as it is now.
 
 Exact citations, strict key (a claim about `get` is false once `get` has another name):
 
 | | Python caught | Python false alarms | TypeScript caught | TypeScript false alarms |
 |---|---|---|---|---|
-| before | 100.0% (1149/1149) | 3.44% (385/11,176) | 99.16% (826/833) | 2.51% (308/12,281) |
-| after | 97.91% (1125/1149) | 3.44% (385/11,176) | 98.68% (822/833) | 2.13% (262/12,281) |
+| before | 100.0% (1302/1302) | 3.44% (430/12,498) | 99.16% (826/833) | 2.51% (308/12,281) |
+| after | 97.39% (1268/1302) | 3.41% (426/12,498) | 98.68% (822/833) | 2.13% (262/12,281) |
 
 - **The catch rate fell, by construction.** Under the strict key a followed rename is a missed
-  outdated memory: 24 of 1,149 Python and 4 of 833 TypeScript rows at exact width. The two
+  outdated memory: 34 of 1,302 Python and 4 of 833 TypeScript rows at exact width. The two
   rename-aware keys written for this change (an identical syntax tree under another name; a
   definition that reads line by line like the old one, or for TypeScript has the same compiler
-  facts) agree on only a few of them. In Python they confirm 2 of the 39 followed rows over all
-  citation widths (3 of the 39 are called still true by the strict key itself); in TypeScript 23
+  facts) agree on only a few of them. In Python the line-similar key confirms none of the 54 rows followed by
+  rename over all citation widths, and the pure-rename key 3 (6 of the 54 are called still true by
+  the strict key itself); in TypeScript 23
   of 46. So most followed Python rows are **not independently confirmed as renames**. They are
-  mostly click folding `BaseCommand` into `Command` and `MultiCommand` into `Group` (a class
-  folded into an existing class is followed when most of its facts are there), plus a few
-  method and constant renames. The key's own check says the claim still holds at the place Cogni
-  named in all 39 Python and all 46 TypeScript rows, but that is weak evidence that the place
+  mostly click folding `BaseCommand` into `Command` (13) and `MultiCommand` into `Group` (23) (a
+  class folded into an existing class is followed when most of its facts are there), plus a few
+  method, nested-function and member renames (`input` to `bytes_input`, `slots` to `__slots__`). The key's own check says the claim still holds at the place Cogni
+  named in all 54 Python and all 46 TypeScript rows, but that is weak evidence that the place
   is the right one.
-- **OUTDATED turned into trusted, over all citation widths:** Python 39 rows (36 `rename`, 3
-  `git+rename`), TypeScript 46 by rename and 82 because git knew a file had moved (those 82 are
+- **OUTDATED turned into trusted, over all citation widths:** Python 56 rows (50 `rename`, 4
+  `git+rename`, 2 `git` where git's list picked the right file), TypeScript 46 by rename and 82 because git knew a file had moved (those 82 are
   rows the strict key calls still true; they are the TypeScript false-alarm drop above, and
   they come from handing git's own rename list to the detector, as `WorkTree` does from
   `git log -M`, not from following a rename). No row went the other way.
 - A followed rename that keeps the memory OUTDATED because the cited fact changed is also
-  named in the answer: 46 Python and 16 TypeScript rows over all widths (all of them stale by
+  named in the answer: 52 Python and 16 TypeScript rows over all widths (all of them stale by
   the strict key too, so catching them is unchanged).
 - A constant imported back was followed in no row, and nothing was measured for it beyond the
   unit tests.
@@ -307,6 +308,13 @@ Exact citations, strict key (a claim about `get` is false once `get` has another
   makes "LoopContext defines loop" untrue) and renames to a private name (`OptionParser` to
   `_OptionParser`, `Hono.handleError` to `#handleError`), and it matched a memory that cites
   only a `def` line. Those are now not followed. That is tuning on the development projects.
+- **With the whole-parameter-list check.** A renamed function whose parameter list changed is not
+  reported MOVED when the citation shows the whole list: the signature check runs on the new
+  name and the memory is OUTDATED with `params` named (`tests/test_renames.py`). On the
+  `signature` claim kind (exact width, Python) the catch before and after is 143/143 and
+  139/143 under the strict key; the four rows are renames where the parameter list is the same,
+  which the key calls stale because the old name is gone. False alarms on that kind: 3 of 1,332
+  before and after.
 
 ## JavaScript on the development projects (not a result)
 
