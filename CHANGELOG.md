@@ -5,8 +5,7 @@ All notable changes are listed here. The format follows
 [Semantic Versioning](https://semver.org/) once it has a stable release.
 
 The version in `pyproject.toml` has been 0.1.0 for the whole history and nothing has been
-published. The git history records a single day (2026-12-11) for every commit, so the
-entries below are grouped by milestone, in the order the commits were made, not by date.
+published. The entries below are grouped by milestone, not by date.
 "Detector v1, v2, v3" are the benchmark's names for successive versions of the checking
 method; they are not package versions.
 
@@ -32,11 +31,14 @@ method; they are not package versions.
   benchmark cannot show a benefit: in the sampled history none of the Python changes
   occurred, and the one TypeScript `const` to `let` case was already flagged for another
   reason.
-  Anchors now record `detector: 4`. Memories written by earlier versions have no such
-  field and are read with the old keys, so they load and check as before (tested with
-  memories written by the version 3 code). A memory written by this version needs this
-  version to check it.
-- **Detector v4, three correctness fixes** (`tests/test_v5.py`; anchors record `detector: 5`).
+  Anchors record the detector level that wrote them (`detector`, currently 5: level 4 is
+  this change, level 5 the three fixes below). Memories written at an earlier level (no
+  field, or 4) are read with the keys of that level, so they load and check as before
+  (tested with memories written by the version 3 code and by level 4); `confirm` and
+  `update` renew them to the current level. A memory written by a newer level than the
+  installed Cogni knows is reported UNCHECKED ("written by a newer Cogni (detector level
+  N); upgrade to check it") instead of OUTDATED, and `confirm` and `update` refuse it.
+- **Detector v4, three correctness fixes** (`tests/test_v5.py`; detector level 5).
   A Python `raise` that a surrounding `try ... except` or `with suppress(...)` may swallow
   was recorded only as `caught by X`, so changing `raise ValueError('a')` to
   `raise ValueError('b')` there stayed VERIFIED; the fact now includes the raise itself, and
@@ -146,6 +148,22 @@ method; they are not package versions.
 
 ### Fixed
 
+- Python before 3.11 crashes (a segmentation fault) in `ast.parse` on a file that is one
+  very long chain of operators, attributes or calls (about 150,000 terms on CPython 3.10).
+  On those versions a source over 200,000 characters is not parsed: it is reported
+  UNCHECKED, with a note to use Python 3.11 or newer, and `cogni add` cites it as text.
+- `confirm` and `update` without new citations failed ("the code cited ... has changed")
+  on old memories whose code still verified (keyword-only parameters, `async with`, a
+  `raise` inside `try`/`except`): the stored facts were compared with the current wording.
+- `cogni check --format github` writes `file=` relative to `$GITHUB_WORKSPACE` (the
+  repository root), not the current folder, so annotations land on the right file when the
+  Action's `working-directory` is a subfolder.
+- A UTF-8 byte order mark at the start of a YAML, JSON, TOML or INI file became part of
+  the first key; it is ignored (memories recorded with that key still verify).
+- `cogni import` silently skipped a bullet whose `[cite: ...]` did not parse (for example
+  one followed by words). It now warns on stderr, counts it as malformed, and `--check`
+  exits 1; one final `.` or `;` after the bracket is accepted.
+- The Action reads its `strict` input case-insensitively (`true`, `1`, `yes`).
 - Review follow-ups: moving between `with_metaclass(Y)`, `@six.add_metaclass(Y)` and
   `metaclass=Y` no longer raises a class-options caution, and a first class option is
   reported as "added". The swallowed-error caution no longer says the failure is silent. A

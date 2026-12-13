@@ -19,14 +19,17 @@ and some do it without an AI model. Cogni does not claim the idea.
   moved code do not trigger it. Changing a constant that the cited line reads does.
 - It is deterministic and uses no AI model.
 - It comes with a benchmark, [StaleBench](BENCHMARK.md), run on 20 projects named
-  before the method was run on them, which reports how many outdated notes are caught
+  before the method was run on them (a record of the order of work, not independent proof),
+  which reports how many outdated notes are caught
   and how many still-true notes are wrongly flagged, for Cogni and for simple hash and
   text-search baselines.
 
 **What Cogni does not have:**
 
-- Evidence that agents do better with it. A [small pilot](../bench/agents/RESULTS.md)
-  found no measurable benefit. Some of the works below report agent results of some kind
+- Evidence that agents do better with it. A [pilot](../bench/agents/RESULTS.md) of 12
+  small-model agents showed no measurable difference and was too small to conclude anything; a
+  larger study was judged not feasible as designed
+  ([STAGE0-RESULTS.md](../bench/agents/STAGE0-RESULTS.md)). Some of the works below report agent results of some kind
   (small, and from their own authors).
 - Wide language support. It parses Python and TypeScript only.
 - A measured comparison with the tools below. StaleBench compares Cogni with minimal
