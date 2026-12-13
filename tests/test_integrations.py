@@ -1,7 +1,10 @@
 """The CI files are data, so test what can be tested without GitHub: that they parse and say
 what docs/INTEGRATIONS.md says. (Schema validation and a real run are manual steps.)"""
 
+import os
 import re
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -40,6 +43,26 @@ def test_action_inputs_and_steps():
         # inputs reach the script as environment variables, never as text in the script
         assert "inputs." not in step["run"] and "github." not in step["run"]
     assert "cogni" in steps[-1]["run"] and "--format" in steps[-1]["run"]
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="runs the action's bash script")
+@pytest.mark.parametrize(
+    ("value", "strict"),
+    [("true", True), ("True", True), ("TRUE", True), ("1", True), ("yes", True), ("Yes", True)]
+    + [("false", False), ("False", False), ("0", False), ("no", False), ("", False)],
+)
+def test_the_strict_input_is_read_case_insensitively(tmp_path, value, strict):
+    script = load("action.yml")["runs"]["steps"][-1]["run"]
+    fake = tmp_path / "bin" / "cogni"
+    fake.parent.mkdir()
+    fake.write_text('#!/bin/sh\necho "$@"\n')
+    fake.chmod(0o755)
+    env = {**os.environ, "PATH": f"{fake.parent}{os.pathsep}{os.environ['PATH']}"}
+    env |= {"COGNI_FORMAT": "github", "COGNI_STRICT": value}
+    done = subprocess.run(
+        ["bash", "-c", script], env=env, capture_output=True, text=True, check=True
+    )
+    assert done.stdout.split() == ["check", "--format", "github"] + (["--strict"] if strict else [])
 
 
 def test_documented_yaml_parses_and_names_this_action():

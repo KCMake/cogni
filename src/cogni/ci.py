@@ -9,6 +9,7 @@ therefore one physical line: the text is escaped the way GitHub's own toolkit do
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 from .detectors import CHANGED, MISSING, UNPARSED
@@ -56,13 +57,31 @@ def _text(text: str, limit: int = MAX_MESSAGE) -> str:
     return flat if len(flat) <= limit else flat[:limit] + " ..."
 
 
-def _where(root: Path, path: str, cwd: Path) -> str:
-    """The path GitHub should use: relative to the folder the job runs in."""
+def _where(root: Path, path: str, base: Path, fallback: Path) -> str:
+    """The path GitHub should use: relative to the repository root (`base`, the workspace).
+
+    GitHub reads `file=` from the root of the repository. Outside a workspace, or for a file
+    outside it, the path is relative to the folder the job runs in (`fallback`), and failing
+    that to the project root."""
     path = one_line(path, 400)
-    try:
-        return (root / path).relative_to(cwd).as_posix()
-    except ValueError:
-        return path  # root is not under the current folder: say it relative to the root
+    full = root / path
+    for start in (base, fallback):
+        try:
+            return full.relative_to(start).as_posix()
+        except ValueError:
+            continue
+    return path  # not under either: say it relative to the project root
+
+
+def _workspace(cwd: Path) -> Path:
+    """$GITHUB_WORKSPACE (symbolic links resolved) when GitHub Actions set it, else the cwd."""
+    given = os.environ.get("GITHUB_WORKSPACE", "").strip()
+    if given:
+        try:
+            return Path(given).resolve()
+        except (OSError, RuntimeError):
+            pass
+    return cwd
 
 
 def github(
@@ -73,13 +92,17 @@ def github(
     cwd: Path | None = None,
 ) -> list[str]:
     """Annotations for outdated memories (errors), memories that cannot be checked
-    (warnings, errors with `strict`), cautions (warnings) and unreadable memory files."""
+    (warnings, errors with `strict`), cautions (warnings) and unreadable memory files.
+
+    File names are relative to $GITHUB_WORKSPACE (the repository root) when it is set, and
+    to the current folder otherwise."""
     cwd = (cwd or Path.cwd()).resolve()
+    base = _workspace(cwd)
     lines = [
         annotation(
             "error",
             "cannot read this memory file (a merge conflict?)",
-            _where(root, f".cogni/memories/{name}", cwd),
+            _where(root, f".cogni/memories/{name}", base, cwd),
             title="Cogni damaged memory",
         )
         for name in damaged
@@ -110,7 +133,7 @@ def github(
                 annotation(
                     level,
                     "\n".join(body),
-                    _where(root, path, cwd),
+                    _where(root, path, base, cwd),
                     first,
                     last,
                     title=f"Cogni {kind}",

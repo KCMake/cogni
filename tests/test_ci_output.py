@@ -156,11 +156,68 @@ def test_unparsed_is_a_warning_and_an_error_with_strict(repo, capsys):
     assert code == 1 and [lv for lv, _, _ in annotations_in(out.out)] == ["error"]
 
 
-def test_paths_are_relative_to_the_folder_the_job_runs_in(repo, capsys, monkeypatch):
+def test_paths_are_relative_to_the_folder_the_job_runs_in_without_a_workspace(
+    repo, capsys, monkeypatch
+):
+    monkeypatch.delenv("GITHUB_WORKSPACE", raising=False)
     Store().remember("take waits", ["pool.py::take(wait)"])
     (repo / "pool.py").write_text(CODE.replace("wait=True", "wait=False"))
     (repo / "sub").mkdir()
     monkeypatch.chdir(repo / "sub")  # --root is the project, the job is in a subfolder
+    code, out = run(capsys, "--format", "github")
+    assert code == 1
+    assert annotations_in(out.out)[0][1]["file"] == "pool.py"
+
+
+def test_paths_are_relative_to_the_repository_root_when_the_job_runs_in_a_subfolder(
+    tmp_path, capsys, monkeypatch
+):
+    """GitHub reads `file=` from the repository root, whatever `working-directory` is."""
+    project = tmp_path / "work" / "services" / "api"
+    project.mkdir(parents=True)
+    (tmp_path / "work" / ".git").mkdir()
+    (project / "pyproject.toml").write_text("")
+    (project / "pool.py").write_text(CODE)
+    monkeypatch.setenv("COGNI_ROOT", str(project))
+    monkeypatch.setenv("GITHUB_WORKSPACE", str(tmp_path / "work"))
+    monkeypatch.chdir(project)  # the Action's working-directory
+    store = Store()
+    store.remember("take waits", ["pool.py::take(wait)"])
+    (project / "pool.py").write_text(CODE.replace("wait=True", "wait=False"))
+    (store.folder / "bad.json").write_text("{")
+    code, out = run(capsys, "--format", "github")
+    assert code == 1
+    files = {props["file"] for _, props, _ in annotations_in(out.out)}
+    assert files == {"services/api/pool.py", "services/api/.cogni/memories/bad.json"}
+
+
+def test_a_workspace_that_is_a_symbolic_link_is_resolved(tmp_path, capsys, monkeypatch):
+    real = tmp_path / "real"
+    (real / ".git").mkdir(parents=True)
+    (real / "app").mkdir()
+    (real / "app" / "pool.py").write_text(CODE)
+    link = tmp_path / "link"
+    try:
+        link.symlink_to(real, target_is_directory=True)
+    except OSError:
+        pytest.skip("cannot make symbolic links here")
+    monkeypatch.setenv("COGNI_ROOT", str(real / "app"))
+    monkeypatch.setenv("GITHUB_WORKSPACE", str(link))
+    monkeypatch.chdir(real / "app")
+    Store().remember("take waits", ["pool.py::take(wait)"])
+    (real / "app" / "pool.py").write_text(CODE.replace("wait=True", "wait=False"))
+    code, out = run(capsys, "--format", "github")
+    assert code == 1
+    assert annotations_in(out.out)[0][1]["file"] == "app/pool.py"
+
+
+def test_a_file_outside_the_workspace_falls_back_to_the_current_folder(
+    repo, tmp_path_factory, capsys, monkeypatch
+):
+    elsewhere = tmp_path_factory.mktemp("elsewhere")
+    monkeypatch.setenv("GITHUB_WORKSPACE", str(elsewhere))
+    Store().remember("take waits", ["pool.py::take(wait)"])
+    (repo / "pool.py").write_text(CODE.replace("wait=True", "wait=False"))
     code, out = run(capsys, "--format", "github")
     assert code == 1
     assert annotations_in(out.out)[0][1]["file"] == "pool.py"

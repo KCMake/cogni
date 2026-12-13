@@ -20,7 +20,10 @@ live in `.cogni/` and must be committed: a CI job can only check what is in the 
 | `--format github` | [workflow commands](https://docs.github.com/en/actions/reference/workflow-commands-for-github-actions), then the one-line count |
 
 In a GitHub Actions log, the `github` format puts a message on the file and line the memory
-cites, in the pull request's "Files changed" tab and in the run summary:
+cites, in the pull request's "Files changed" tab and in the run summary. GitHub reads `file=`
+from the root of the repository, so Cogni writes it relative to `$GITHUB_WORKSPACE` (which
+Actions sets), even when the job runs in a subfolder through `working-directory`. Without
+that variable, or for a file outside it, the path is relative to the folder Cogni runs in:
 
 ```
 ::error file=app/config.py,line=1,title=Cogni outdated memory::Memory 4bd6971a: Uploads are capped at 10 MB%0Athe cited code changed%0AMAX_UPLOAD = 10
@@ -33,6 +36,9 @@ cites, in the pull request's "Files changed" tab and in the run summary:
 | A cited file cannot be parsed | `warning`; `error` with `--strict` |
 | Verified, but the code around it changed (a caution) | `warning` |
 | A memory file is damaged (a merge conflict?) | `error`, on that file |
+
+GitHub limits how many annotations it shows per step (about 10 errors and 10 warnings); the
+step's log holds every line, and `cogni check` without `--format github` prints the full report.
 
 Memory text and cited paths come from `.cogni/`, which arrives with a cloned repository, so
 they are treated as hostile. Every annotation is exactly one line: `%`, carriage returns and
@@ -71,9 +77,13 @@ Inputs, all optional:
 | Input | Default | Meaning |
 |---|---|---|
 | `python-version` | `3.12` | Python used to run Cogni (3.10 or newer) |
-| `strict` | `true` | pass `--strict`: a cited file that cannot be parsed also fails the job |
+| `strict` | `true` | `true`, `1` or `yes` (any capitals) pass `--strict`: a cited file that cannot be parsed also fails the job; anything else does not |
 | `format` | `github` | `github`, `text` or `json` |
 | `working-directory` | `.` | where the project is, if not at the top of the checkout |
+
+The action runs `actions/setup-python`, which makes `python-version` the default Python for the
+rest of the job, and installs Cogni into it. If later steps need another Python, run the
+Action in its own job (or set `python-version` to the one they use).
 
 The action installs Cogni from its own checkout, so the version that runs is the one named
 after `@` in `uses:`. Without the action, the same job is:

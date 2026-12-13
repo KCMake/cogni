@@ -7,11 +7,15 @@ branding:
 
 inputs:
   python-version:
-    description: Python version used to run Cogni (3.10 or newer).
+    description: >-
+      Python version used to run Cogni (3.10 or newer). actions/setup-python makes it the
+      default Python for the rest of the job, and Cogni is installed into it.
     required: false
     default: "3.12"
   strict:
-    description: Also fail when a cited file cannot be parsed (cogni check --strict).
+    description: >-
+      Also fail when a cited file cannot be parsed (cogni check --strict). true, 1 or yes,
+      in any capitals, turn it on; anything else turns it off.
     required: false
     default: "true"
   format:
@@ -47,7 +51,7 @@ runs:
         COGNI_STRICT: ${{ inputs.strict }}
       run: |
         args=(check --format "$COGNI_FORMAT")
-        if [ "$COGNI_STRICT" = "true" ]; then
-          args+=(--strict)
-        fi
+        case "$(printf '%s' "$COGNI_STRICT" | tr '[:upper:]' '[:lower:]')" in
+          true | 1 | yes) args+=(--strict) ;;
+        esac
         cogni "${args[@]}"
