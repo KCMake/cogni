@@ -420,7 +420,9 @@ Says VERIFIED although the claim may be false:
   This is reported as a caution, not as outdated
 - statements reordered; a value reassigned or overridden, including by a local
   with the same name as a constant
-- a statement or a required parameter added inside cited code
+- a statement added inside cited code, or a parameter added beside cited ones when the
+  citation does not show the whole parameter list (Python; since the whole-list check, which
+  the numbers in this file predate)
 - TypeScript `export`, `private` or `static` changed
 - a decorator added when only a parameter was cited
 - a type annotation changed outside a TypeScript interface or type alias

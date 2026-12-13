@@ -103,6 +103,22 @@ outdated. Anchors saved before these records existed (`caution_level` 0) are not
 on the new ones. These are cautions, not detection, and whether they help an agent has not
 been measured.
 
+## The whole parameter list
+
+A fact only says that something is still there, so a parameter added beside the cited ones
+used to go unnoticed. When a Python citation shows every parameter line of a def (the first
+parameter other than `self`/`cls` through the last one, or its default) and stays inside the
+header (first decorator to the line before the body), `anchor.signatures` also holds the
+list as one key: positional parameters in order with their kind, keyword-only ones as a set,
+the names of `*args` and `**kwargs`; defaults, type hints and layout are not in it. A
+different key is reported as a lost fact, `parameters (a, b)` against `parameters (a, b, c)`.
+The key is stored in its own field, not in `facts`, so an older Cogni ignores it instead of
+reading a fact it does not know as a change, and an anchor without it is checked as before:
+the detector level is not changed. Not covered: a citation of part of a multi-line signature
+or of the body as well, a one-parameter citation (`f(name)`), a def with no parameter besides
+`self`/`cls`, and any language other than Python. The cost: a note about one parameter that
+cites a one-line `def` also watches its neighbours.
+
 ## What counts as a different fact (detector version 4)
 
 A fact's key is its identity, so anything the key leaves out cannot make a memory

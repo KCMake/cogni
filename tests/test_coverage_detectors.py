@@ -224,6 +224,7 @@ def test_every_detector_is_registered_by_name():
         "cogni-no-moves",
         "cogni-no-deps",
         "cogni-no-guards",
+        "cogni-no-signatures",
         "cogni",
     }
 
