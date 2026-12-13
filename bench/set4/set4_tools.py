@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Small helpers of `run.sh` (kept in Python so that they can be tested).
 
-    gh api repos/OWNER/NAME | tools.py prefilter --lang ts [--cap 2026-12-12]
+    gh api repos/OWNER/NAME | set4_tools.py prefilter --lang ts [--cap 2026-12-12]
         reads GitHub's repository JSON on stdin, prints one line, exits 0 when every hard filter
         that public metadata can decide holds and 3 when one fails (the line says which)
-    tools.py next-reserve LANG --repos repos.txt --work DIR
+    set4_tools.py next-reserve LANG --repos repos.txt --work DIR
         prints the first reserve of LANG that may replace a drawn project, or nothing
 
 The filters are the ones in bench/PREREGISTRATION-v6-set4.md (licence, stars, activity, size,

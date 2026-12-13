@@ -1,4 +1,4 @@
-"""Set 4 tooling: the seeded draw (bench/set4/choose_repos.py) and the pre-registration tables."""
+"""Set 4 tooling: the seeded draw (bench/set4/draw_set4.py) and the pre-registration tables."""
 
 import hashlib
 import random
@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parent.parent
 SET4 = ROOT / "bench" / "set4"
 sys.path.insert(0, str(SET4))
 
-import choose_repos as cr  # noqa: E402
+import draw_set4 as cr  # noqa: E402
 
 DOC = ROOT / "bench" / "PREREGISTRATION-v6-set4.md"
 
@@ -317,14 +317,14 @@ def test_every_drawn_project_has_a_row_in_the_pin_table():
     assert rows == want
 
 
-# --------------------------------------------------------- tools.py (prefilter) ---
+# ------------------------------------------------ set4_tools.py (prefilter) ---
 
 import datetime as dt  # noqa: E402
 import json  # noqa: E402
 import os  # noqa: E402
 import subprocess  # noqa: E402
 
-import tools  # noqa: E402
+import set4_tools as tools  # noqa: E402
 
 CAP = dt.date(2026, 12, 12)
 
@@ -374,7 +374,7 @@ def test_prefilter_edges_pass():
 
 
 def test_prefilter_cli_exit_codes(tmp_path):
-    script = SET4 / "tools.py"
+    script = SET4 / "set4_tools.py"
 
     def run(payload: str, lang="py"):
         return subprocess.run(

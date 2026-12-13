@@ -16,8 +16,8 @@ or by bare name (so a renamed owner does not slip through), when a name is liste
 a language has fewer candidates than the minimum.
 
 Usage:
-    python bench/set4/choose_repos.py --seed SEED [--doc PATH] [--json OUT] [--repos-file OUT]
-    python bench/set4/choose_repos.py --check            # validate the tables, draw nothing
+    python bench/set4/draw_set4.py --seed SEED [--doc PATH] [--json OUT] [--repos-file OUT]
+    python bench/set4/draw_set4.py --check            # validate the tables, draw nothing
 """
 
 from __future__ import annotations

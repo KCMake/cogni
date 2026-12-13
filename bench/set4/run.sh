@@ -27,7 +27,7 @@ MIN_COMMITS=${MIN_COMMITS:-300}
 export NODE_PATH=${NODE_PATH:-/tmp/tsc/node_modules}
 export PATH="$PATH:/usr/local/go/bin"
 REPOS=${REPOS:-$ROOT/bench/set4/repos.txt}
-TOOLS=$ROOT/bench/set4/tools.py
+TOOLS=$ROOT/bench/set4/set4_tools.py
 mkdir -p "$WORK/results" "$WORK/repos"
 LOG=$WORK/log.txt
 say() { echo "$(date -u +%FT%TZ) $*" | tee -a "$LOG"; }

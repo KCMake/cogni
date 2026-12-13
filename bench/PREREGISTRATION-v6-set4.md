@@ -6,11 +6,11 @@ This file pre-registers the test of detector version 6 on twenty projects that n
 test, tuning or inspection has used: five in each of Python, TypeScript, JavaScript and Go. The
 projects are drawn by a seeded script from a list that is written below before the draw.
 
-**Detector under test: level 6.** Frozen at commit `<<FREEZE>>` (the commit that contains the four
+**Detector under test: version 6** (`DETECTOR_LEVEL` 6 in `src/cogni/evidence.py`). Frozen at commit `<<FREEZE>>` (the commit that contains the four
 changes below, the benchmark harness, `bench/set4/` and `bench/set4_report.py`; this document is
 committed after it, as for set 3).
 
-**What changed since set 3** (set 3 measured detector level 4 at `0ebc07c`; `src/` is identical at
+**What changed since set 3** (set 3 measured version 4, `DETECTOR_LEVEL` 5, frozen at `0ebc07c`; `src/` is identical at
 `44e2135`, its pre-registration, and at `6355d7f`, its results):
 
 1. **The whole parameter list (Python).** A citation that shows every parameter of a `def` and
@@ -40,8 +40,8 @@ detector.
 
 ## How the projects were chosen
 
-The criteria were written first, then the candidate list, then the seed, then the script was
-run once. The code of the candidates was not cloned, read or run, and no metadata of any candidate
+The criteria and the draw script were written first, then the candidate list and the seed, and the
+script was run once, on the list as committed. The code of the candidates was not cloned, read or run, and no metadata of any candidate
 was looked up while writing the list: the names, the language and the one-line descriptions come
 from general knowledge and may be out of date. The public metadata of the drawn projects is read
 afterwards, to apply the hard filters, as below.
@@ -65,13 +65,15 @@ set 3, cannot be applied without looking at the code, which is not allowed befor
 that are known to be mostly generated were left off the list; nothing else is judged. A project with
 thin evidence after the run is reported as such (see "What counts as failure").
 
-Selection ranges: libraries, frameworks and command-line tools, mid-size. There are no coverage
+Selection aim: libraries, frameworks and command-line tools, mid-size. There are no coverage
 targets (heavy generics, monorepo, async and so on, as in set 3): the draw decides, so the mix may be
 lopsided. That is a deliberate choice, made so that no one picks.
 
 **Replacement rule.** A drawn project that fails a hard filter, or whose name does not resolve, or
 that cannot be cloned, is replaced by the first unused reserve of the same language in the draw order
-(table below), and the replacement and the reason are written in the results. A project is replaced
+(table below), and the replacement and the reason are written in the results. The metadata filters
+are applied by `bench/set4/run.sh` through `bench/set4/set4_tools.py prefilter`, and `run.sh --reserve LANG`
+starts a reserve only after a recorded filter failure of that language, once per failure. A project is replaced
 for no other reason: not for a crash, a timeout, few checks, or anything about its code or results.
 
 ## Excluded projects
@@ -80,7 +82,7 @@ Every repository listed in `docs/BENCHMARK.md` and in `bench/PREREGISTRATION-v2.
 and `-v4-set3.md` is here, with the repositories opened in earlier audits on the same machine that
 are not in any of them. The Stage 0 census of `bench/agents/STAGE0-RESULTS.md` counted facts in
 35 repositories and ran no detector benchmark on them, so those that are not in a set are allowed.
-The script (`bench/set4/choose_repos.py`) matches by full name and by bare name, ignoring case, so a
+The script (`bench/set4/draw_set4.py`) matches by full name and by bare name, ignoring case, so a
 renamed owner does not slip through; `*/orca` is a bare name (the owner was not recorded).
 
 <!-- excluded:start -->
@@ -310,7 +312,7 @@ Go (24 candidates)
 
 ## The draw
 
-Script: `bench/set4/choose_repos.py` (tests: `tests/test_set4.py`). Every candidate gets the key
+Script: `bench/set4/draw_set4.py` (tests: `tests/test_set4.py`). Every candidate gets the key
 `sha256("<seed>:set4:<lang>:<owner/name in lower case>")`; the candidates of a language are sorted
 by that key, ascending; the first five are drawn, the others are the reserves in that order. The
 list of candidates and the table of excluded projects are read from this document (the two marked
@@ -320,7 +322,7 @@ tables), so nothing else enters the draw.
 changed after the script ran). Command:
 
 ```
-python bench/set4/choose_repos.py --seed 20261213 --json bench/set4/draw.json --repos-file bench/set4/repos.txt
+python bench/set4/draw_set4.py --seed 20261213 --json bench/set4/draw.json --repos-file bench/set4/repos.txt
 ```
 
 **Result of the draw** (the script was run once, in the commit after the one that holds the tables;
@@ -483,7 +485,10 @@ precision; each project; the controls beside the full detector; the text-search 
 misses at exact width (by repository, kind and the cited file, recovered by
 `bench/set4/explain_rows.py`); the audit of the answer key below. The raw rows are kept (gzipped).
 Intervals are those of `bench/report.py`: 95%, 2,000 resamples of repository and starting-commit
-groups, seed 0. Script: `bench/set4_report.py`, tested on the development rows before the run.
+groups, seed 0. Script: `bench/set4_report.py` (tests: `tests/test_set4_report.py`), also run on development rows before
+the run: on Python's it reproduces the `signature` figures of `bench/agents/v3/DRYRUN-MISSES.md`, on the
+rename-following rows of the development projects the figures of `bench/results/rename-dev.md`, and on
+`js-dev` and `go-dev` those of `docs/BENCHMARK.md`.
 
 **Definitions.** *Exact width* is the citation that covers exactly the cited code. *Strict key* is
 the key StaleBench has always used (`true` in the rows): a claim about `get` is false once `get` has
@@ -585,7 +590,8 @@ language, the headline numbers of that language are reported with the first and 
 
 Everything else in the report (padded and whole-symbol widths, per-kind tables, precision, cautions,
 per-project tables, rename-aware keys, the old kinds against all kinds) is exploratory and is
-labelled so. Fifteen hypotheses are judged without any correction for multiple comparisons.
+labelled so. There are fifteen numbered hypotheses, H5 to H8 are judged once for Python and once for TypeScript,
+and none is corrected for multiple comparisons.
 
 ## What counts as failure
 
