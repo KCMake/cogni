@@ -244,9 +244,9 @@ def _already_there(anchor: Anchor, index: Index, candidate: str) -> str:
     if not old or candidate.split(".")[0] != anchor.symbol.split(".")[0]:
         return "outside"  # not covered by the fingerprint: nothing is known either way
     for unit in index.by_scope.get(candidate, ()):
-        if unit.key in HEADERS or unit.key.startswith("def "):
-            if digest(f"{candidate}|{unit.key}")[:8] in old:
-                return "yes"
+        header = unit.key in HEADERS or unit.key.startswith("def ")
+        if header and digest(f"{candidate}|{unit.key}")[:8] in old:
+            return "yes"
     mine = index.named(candidate, candidate)
     if mine and len(mine & old) / len(mine) >= EXISTED:
         return "yes"
