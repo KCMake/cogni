@@ -380,7 +380,9 @@ tests but not yet by real history. Most of the Python increase was Jinja replaci
 Reading a sample from the development projects, the changes looked real, such as a new
 argument check; that sample is not committed.
 
-It can say OUTDATED for something still true after a rename, an unrelated edit to
+It can say OUTDATED for something still true after a rename it does not follow (it follows
+a rename within the same class or file when exactly one place matches; see
+[HOW_IT_WORKS](docs/HOW_IT_WORKS.md#renamed-and-moved-code)), an unrelated edit to
 a cited object or import list, or a refactor that keeps the behaviour.
 
 Python, TypeScript (`.ts`, `.tsx`, `.mts`, `.cts`) and, with the grammar, Go files are parsed. Other files are

@@ -79,7 +79,8 @@ go/ast (`bench/go_truth/`); see [BENCHMARK.md](BENCHMARK.md#go-on-the-developmen
      `self.X` (also through base classes) and TypeScript re-exports, but not every
      path (the
      [known gaps](BENCHMARK.md#known-wrong-answers-in-the-detector))
-   - a fingerprint of the enclosing class, to recognise it if it moves
+   - a fingerprint of the enclosing class, to recognise it if it moves, and one of the cited
+     symbol with names taken relative to it (`sshape`), to recognise it under another name
 4. The anchor is saved as JSON in `.cogni/memories/<id>.json`.
 5. Later, `recall("retries")` finds the memory by keyword, re-parses the current
    code and labels it VERIFIED, OUTDATED or UNCHECKED.
@@ -153,6 +154,53 @@ key calls outdated on the development projects and flagged 23 memories that are 
 true. Base-class order stays a caution, because in the replay and in the recent
 history of the Python development projects it never changed.
 
+## Renamed and moved code
+
+When the cited facts are no longer in the cited scope, Cogni asks, in this order, whether the
+code went somewhere else. Each step can only turn OUTDATED into MOVED, never the reverse, and a
+step that is not sure answers nothing, which leaves the ordinary answer.
+
+1. **The file git moved.** If the cited file is gone and the working tree's git history
+   (`git log -M` over the last 1,000 commits, and uncommitted `git diff -M`) says where it
+   went, the facts are looked for there first, before guessing by name.
+2. **The same facts in one other file** (existing): the whole function or class is gone from the
+   file, exactly one other file has all the cited facts, and it looks like the original.
+3. **A renamed symbol** (`renames.py`). Say the memory cites something in `Client.send`, which
+   no longer exists. In the same file (or the file git moved to) Cogni looks for a scope whose
+   fingerprint matches, taken relative to the symbol so that the name is left out. Two grades:
+   *exact* (the syntax tree of the cited symbol is identical, at least 3 facts) and *fuzzy* (at
+   least 75% of the old facts are present and at least 60% of the new ones were there; needs the
+   `sshape` that anchors save now, at least 6 facts; an older anchor gets fuzzy only for a
+   top-level function or class, through its older fingerprint). A candidate is accepted only if
+   it has the same parent, a name that the old fingerprint of the enclosing class does not
+   already hold, and is the only candidate; the name did not become private (`_x`, `#x`); and the
+   memory cites something besides the `def` line (a citation of nothing but the definition is
+   about the name). If a *class* was renamed and the memory cites a method in it, the new class
+   must also still resemble the old one (half of its fingerprint).
+4. **The cited facts are read against the match.** All there: MOVED, with `renames` set and
+   the output saying `renamed: Client.send -> Client.dispatch`, and `confirm` re-anchors under the new
+   name. Some different: the memory is OUTDATED with the changed fact named and the rename
+   mentioned. The guard, loop and exit checks run on the renamed scope, so a changed condition
+   after a rename is still caught.
+5. **A renamed member** of a class or object (`scheme = 'https'` to `url_scheme = 'https'`): the
+   value is the same, the old name is gone, the new name shares a word with it, and it is not in
+   the old fingerprint of that class or object. Module-level constants are not followed (nothing
+   says whether the new name was already there).
+6. **A constant moved to another module and imported back**: when every cited fact is a module
+   constant that the file now imports from one other module with the same value.
+
+Not followed: a rename to another class or into a file git did not move (two candidates in
+different files are never guessed between); a renamed parameter; a symbol that became private;
+two candidates with the same shape; a body that changed too much; deleted code whose identical
+copy was already elsewhere (that case is still reported as moved, as before). Which of these
+matter on real history has been measured only on the development projects
+([BENCHMARK](BENCHMARK.md#rename-following-on-the-development-projects-not-a-result)). The same
+rules work for Go because they use only scopes and facts, but that was not tested.
+
+Fact keys did not change, so `DETECTOR_LEVEL` stays 5. Anchors written before this have no
+`sshape`; they are still followed when the syntax tree is exactly the same, and for fuzzy
+matches only for top-level symbols.
+
 ## Where each piece lives
 
 | File | Job |
@@ -161,6 +209,7 @@ history of the Python development projects it never changed.
 | `typescript.py` | TypeScript code to the same facts |
 | `golang.py` | Go code to the same facts (optional grammar) |
 | `detectors.py` | are the facts still there? |
+| `renames.py` | the cited code under another name, or in a file git moved |
 | `store.py` | save, load and search memories |
 | `worktree.py` | read files safely: no secrets, nothing outside the repository |
 | `cache.py` | size-bounded cache for parsed files |

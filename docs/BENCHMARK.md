@@ -263,6 +263,51 @@ Things to read before trusting the numbers:
 - The answer key and its limits are as described under "How far to trust the answer key".
   Mature, popular libraries only; generated citations; no agent in the loop.
 
+## Rename following on the development projects (not a result)
+
+Cogni now follows a renamed function, class, method or class member, a module constant that moved
+to another module and is imported back, and a file that git moved (how: [HOW_IT_WORKS](HOW_IT_WORKS.md#renamed-and-moved-code)).
+It was designed and its thresholds were chosen on the development projects (click, requests,
+jinja; hono, zod, tRPC) and has not been run on any unseen project. The tables and rows are in
+`bench/results/rename-dev.md`; `python bench/rename_report.py ROWS` rebuilds them. Every row was
+checked with the detector as it was (`cogni-no-renames`, identical to the unmodified detector on
+all 36,975 Python and 39,342 TypeScript rows) and as it is now.
+
+Exact citations, strict key (a claim about `get` is false once `get` has another name):
+
+| | Python caught | Python false alarms | TypeScript caught | TypeScript false alarms |
+|---|---|---|---|---|
+| before | 100.0% (1149/1149) | 3.44% (385/11,176) | 99.16% (826/833) | 2.51% (308/12,281) |
+| after | 97.91% (1125/1149) | 3.44% (385/11,176) | 98.68% (822/833) | 2.13% (262/12,281) |
+
+- **The catch rate fell, by construction.** Under the strict key a followed rename is a missed
+  outdated memory: 24 of 1,149 Python and 4 of 833 TypeScript rows at exact width. The two
+  rename-aware keys written for this change (an identical syntax tree under another name; a
+  definition that reads line by line like the old one, or for TypeScript has the same compiler
+  facts) agree on only a few of them. In Python they confirm 2 of the 39 followed rows over all
+  citation widths (3 of the 39 are called still true by the strict key itself); in TypeScript 23
+  of 46. So most followed Python rows are **not independently confirmed as renames**. They are
+  mostly click folding `BaseCommand` into `Command` and `MultiCommand` into `Group` (a class
+  folded into an existing class is followed when most of its facts are there), plus a few
+  method and constant renames. The key's own check says the claim still holds at the place Cogni
+  named in all 39 Python and all 46 TypeScript rows, but that is weak evidence that the place
+  is the right one.
+- **OUTDATED turned into trusted, over all citation widths:** Python 39 rows (36 `rename`, 3
+  `git+rename`), TypeScript 46 by rename and 82 because git knew a file had moved (those 82 are
+  rows the strict key calls still true; they are the TypeScript false-alarm drop above, and
+  they come from handing git's own rename list to the detector, as `WorkTree` does from
+  `git log -M`, not from following a rename). No row went the other way.
+- A followed rename that keeps the memory OUTDATED because the cited fact changed is also
+  named in the answer: 46 Python and 16 TypeScript rows over all widths (all of them stale by
+  the strict key too, so catching them is unchanged).
+- A constant imported back was followed in no row, and nothing was measured for it beyond the
+  unit tests.
+- An earlier version of the rules followed 130 Python rows and was changed on these results: it
+  followed a method into another class (`LoopContext.loop` into `LoopContextBase.loop`, which
+  makes "LoopContext defines loop" untrue) and renames to a private name (`OptionParser` to
+  `_OptionParser`, `Hono.handleError` to `#handleError`), and it matched a memory that cites
+  only a `def` line. Those are now not followed. That is tuning on the development projects.
+
 ## Go on the development projects (not a result)
 
 Go support (`src/cogni/golang.py`, optional `cogni-memory[go]`) has been replayed only on three Go
@@ -434,14 +479,25 @@ Says VERIFIED although the claim may be false:
   `var` told apart, or `let` becoming `const`
 - an import redirected to a module outside the repository
 - a `raise` swallowed in a way other than `try/except` or `contextlib.suppress`
-- deleted code with an identical copy elsewhere, reported as moved
+- deleted code with an identical copy elsewhere, reported as moved (not changed by rename
+  following: the old copy cannot be told from the new one without history)
+- a rename or a fold into an existing class that is followed although the note was about the
+  old name (a note that says "`MultiCommand` is a class" is shown as VERIFIED (the code was
+  renamed) with `MultiCommand -> Group` named; the label says the note may use the old name)
+- a class folded into an existing class, reported as a rename
 
 Says OUTDATED although still true:
 
-- a renamed function that otherwise does the same
+- a renamed function that otherwise does the same, when it is not followed (see below). Followed
+  now: a rename inside the same file, or the file git moved, where one candidate has the same
+  shape. Not followed: a rename together with a move to another class or another file that git
+  did not move; a rename to a private name; a rename whose body also changed a lot; two equal
+  candidates; a memory that cites only the `def` line; a renamed parameter, module-level
+  constant or lowercase variable. Go uses the same rules but they were not tested there
 - unrelated additions to a cited object literal, store or import list
 - a constant moved to another module and imported back, when the constant itself
-  was cited
+  was cited: followed when every cited fact is a module constant that the file now imports,
+  unmeasured on real history
 - a dataclass field without a default whose type changed (with a default, a type
   change stays VERIFIED)
 

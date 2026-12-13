@@ -13,6 +13,21 @@ method; they are not package versions.
 
 ### Added
 
+- **Renamed and moved code is followed** (`src/cogni/renames.py`, `tests/test_renames.py`). A cited
+  function, class or method that was renamed, with its facts otherwise the same, is now MOVED
+  with the new name (`Verdict.renames`, `cogni check --json` fields `renamed` and `found_by`,
+  `renamed: A -> B` in the text output) instead of OUTDATED; if a cited fact changed it stays
+  OUTDATED and names the new place. Also followed: a class member or object property renamed
+  with the same value, a cited module constant that moved to another module and is imported
+  back, and a file that git moved (`WorkTree.renamed_files`, from `git log -M` and `git diff -M`).
+  Not followed: moves into another class, renames to a private name, memories citing only a
+  `def` line, parameter renames, ambiguous or already existing names. Anchors gain an optional
+  `sshape` field; `DETECTOR_LEVEL` stays 5 and older anchors keep working (exact renames only,
+  or top-level fuzzy). `cogni-no-renames` is the benchmark control. On the development projects
+  the catch rate under the strict StaleBench key falls from 100.0% to 97.9% (Python, exact width)
+  and from 99.2% to 98.7% (TypeScript) because followed renames now count as misses, and false
+  alarms fall from 2.51% to 2.13% in TypeScript (git-moved files); see `docs/BENCHMARK.md`. Not
+  measured on any unseen set.
 - **Claude Code integration.** `cogni hook SessionStart|PostToolUse|UserPromptSubmit` (new
   `cogni.hooks`) reads a hook's JSON from standard input and prints one `additionalContext`
   object: a count of VERIFIED, OUTDATED and MISSING notes at session start, and after an

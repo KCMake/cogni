@@ -106,7 +106,7 @@ OUTDATED turned into trusted: 39   trusted turned into OUTDATED: 0
     an independent line-similar rename exists: 2 | and it is the place Cogni named: 2
     the claim holds at the place Cogni pointed to (key's own check): {True: 39}
     followed although the claim does not hold there: 0
-OUTDATED with the rename named in the answer: 99
+OUTDATED with the rename named in the answer: 46
 rows where cogni-no-renames differs from the unmodified detector: 0
 flag differences in the baselines (file-hash, line-search, ...): 0
 
@@ -198,6 +198,6 @@ OUTDATED turned into trusted: 128   trusted turned into OUTDATED: 0
     the claim holds at the place Cogni pointed to (key's own check): {True: 46}
     followed although the claim does not hold there: 0
   imported back / git-moved file: 82 | strict key says still true: 82
-OUTDATED with the rename named in the answer: 66
+OUTDATED with the rename named in the answer: 16
 rows where cogni-no-renames differs from the unmodified detector: 0
 flag differences in the baselines (file-hash, line-search, ...): 0

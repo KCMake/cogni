@@ -144,7 +144,7 @@ def flips(rows: list[dict]) -> None:
 
 
 def changed_with_rename(rows: list[dict]) -> None:
-    both = [r for r in rows if r["cogni"]["status"] == "changed" and r["cogni"]["how"]]
+    both = [r for r in rows if r["cogni"]["status"] == "changed" and "rename" in r["cogni"]["how"]]
     print(f"OUTDATED with the rename named in the answer: {len(both)}")
 
 
