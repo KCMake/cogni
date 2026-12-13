@@ -39,6 +39,12 @@ def rename_true(row: dict) -> bool:
     return row["true"] or bool(pure and pure["holds"])
 
 
+def similar_true(row: dict) -> bool:
+    """Strict, or a pure rename, or the line-similar rename the key found holds the claim."""
+    near = row["cogni"].get("similar_rename")
+    return rename_true(row) or bool(near and near["holds"])
+
+
 def tally(rows: list[dict], detector: str, key) -> list[int]:
     c = [0, 0, 0, 0]  # caught, missed, false alarm, correctly quiet
     for r in rows:
@@ -80,7 +86,11 @@ def line(rows, detector, key, label):
 
 def summary(rows: list[dict], title: str) -> None:
     print(f"\n### {title}: {len(rows)} checks\n")
-    for name, key in (("strict key", lambda r: r["true"]), ("rename-aware key", rename_true)):
+    for name, key in (
+        ("strict key", lambda r: r["true"]),
+        ("rename-aware key (pure rename)", rename_true),
+        ("rename-aware key (pure or line-similar rename)", similar_true),
+    ):
         print(f"{name}\n")
         print("| Detector | Outdated caught [95% CI] | False alarms [95% CI] |")
         print("|---|---|---|")
@@ -109,6 +119,12 @@ def flips(rows: list[dict]) -> None:
         sum(rename_true(r) for r in renamed),
         "| a pure rename was found by the key:",
         sum(1 for r in renamed if r["cogni"].get("pure_rename")),
+    )
+    print(
+        "    an independent line-similar rename exists:",
+        sum(1 for r in renamed if r["cogni"].get("similar_rename")),
+        "| and it is the place Cogni named:",
+        sum(1 for r in renamed if r["cogni"].get("similar_rename", {}).get("same_place")),
     )
     held = Counter(r["cogni"].get("holds_there") for r in renamed)
     print("    the claim holds at the place Cogni pointed to (key's own check):", dict(held))

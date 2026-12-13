@@ -13,9 +13,11 @@ What is done, in order of how much has to hold:
    `exact` (the syntax tree of the cited symbol is identical, apart from its name) and `fuzzy`
    (most facts of the old symbol are in the new one, and not much else; needs the fingerprint
    that anchors written by this version keep).
-3. Accept the match only when it is the only one. Several equal copies, or a copy that
-   was already there when the memory was written (the old fingerprint of the surrounding class
-   knows), are not a rename.
+3. Accept the match only when it is the only one, with the same parent (a method stays in its
+   class; a class renamed as a whole is the exception that takes its methods along). Several
+   equal copies, a name that was already there when the memory was written (the old
+   fingerprint of the surrounding class knows), a symbol that became private, and a memory that
+   cites nothing but the definition line (it is about the name) are not followed.
 4. Re-read the cited facts against the match. All present: MOVED, with the new name. Some
    different: the memory stays OUTDATED, and the message says where the code went.
 
@@ -228,16 +230,27 @@ def _match(anchor: Anchor, index: Index, root: str, candidate: str) -> tuple[str
     return None
 
 
-def _already_there(anchor: Anchor, index: Index, candidate: str) -> bool:
-    """Was this scope in the file, with this content, when the memory was written?
+HEADERS = ("def", "async def", "class", "interface", "enum", "object")
 
-    The fingerprint of the enclosing top-level symbol lists what it held; if the candidate's
-    own facts (names included) are mostly in it, the candidate is not new."""
-    old = _old_shape(anchor)
-    if old is None or candidate.split(".")[0] != anchor.symbol.split(".")[0]:
-        return False
+
+def _already_there(anchor: Anchor, index: Index, candidate: str) -> str:
+    """Was this scope in the file when the memory was written? "yes", "no", "outside" or "unknown".
+
+    A rename gives code a name it did not have. The fingerprint of the enclosing top-level
+    symbol lists what that symbol held: if the candidate's own header (`def`, `class`), or most
+    of its facts with names, are in it, the candidate is old. A fingerprint cut at SHAPE_LIMIT
+    hashes can prove presence but not absence, and a candidate outside the symbol is not covered."""
+    old = set(anchor.shape.split())
+    if not old or candidate.split(".")[0] != anchor.symbol.split(".")[0]:
+        return "outside"  # not covered by the fingerprint: nothing is known either way
+    for unit in index.by_scope.get(candidate, ()):
+        if unit.key in HEADERS or unit.key.startswith("def "):
+            if digest(f"{candidate}|{unit.key}")[:8] in old:
+                return "yes"
     mine = index.named(candidate, candidate)
-    return bool(mine) and len(mine & old) / len(mine) >= EXISTED
+    if mine and len(mine & old) / len(mine) >= EXISTED:
+        return "yes"
+    return "no" if len(old) < SHAPE_LIMIT else "unknown"
 
 
 def rename_target(anchor: Anchor, here: Parsed, index: Index | None = None) -> str | None:
@@ -256,10 +269,13 @@ def rename_target(anchor: Anchor, here: Parsed, index: Index | None = None) -> s
         if candidate == root or candidate.startswith(root + "."):
             continue
         got = _match(anchor, index, root, candidate)
-        if got is None or _already_there(anchor, index, candidate):
+        if got is None:
             continue
-        if got[0] != "exact" and candidate.rpartition(".")[0] != parent:
-            continue  # into another class or function: only when nothing differs
+        if candidate.rpartition(".")[0] != parent:
+            continue  # into another class or function: a move, and "class X has m" is then false
+        before = _already_there(anchor, index, candidate)
+        if before == "yes" or (got[0] != "exact" and before == "unknown"):
+            continue  # old, or possibly old and only partly alike
         found.append((candidate, got[0]))
     if len(found) != 1:
         return None  # nothing, or several: not guessed
@@ -285,12 +301,43 @@ def _span(anchor: Anchor, parsed: Parsed) -> tuple[int, int] | None:
     return min(u.start for u in nearest), max(u.end for u in nearest)
 
 
+def _private(name: str) -> bool:
+    """`#x` (TypeScript), `_x` and `__x` (Python); not `__x__`."""
+    last = name.rpartition(".")[2]
+    return last.startswith("#") or (
+        last.startswith("_") and not (last.startswith("__") and last.endswith("__"))
+    )
+
+
+def _says_more_than_the_name(anchor: Anchor, root: str) -> bool:
+    """Does the citation hold any fact about the symbol besides that it exists?
+
+    A memory that cites only a `def` line (the header, `self`, nothing else) can only be about
+    the name, and a rename makes it untrue. Parameters, defaults, decorators, base classes and
+    statements are about what the symbol does, which a rename does not change."""
+    for scope, key in anchor.facts:
+        if scope != root and not scope.startswith(root + "."):
+            return True  # also cites something that is not the renamed symbol
+        if (
+            key not in HEADERS
+            and key not in ("param self", "param cls")
+            and not key.startswith(("def ", "order "))
+        ):
+            return True
+    return False
+
+
 def follow_scope(anchor: Anchor, path: str, parsed: Parsed) -> Followed | None:
     """The cited function, class or method under its new name in this file."""
+    roots = _roots(anchor, parsed)
+    if len(roots) != 1 or not _says_more_than_the_name(anchor, roots[0]):
+        return None
     target = rename_target(anchor, parsed)
     if target is None:
         return None
-    root = _roots(anchor, parsed)[0]
+    root = roots[0]
+    if _private(target) and not _private(root):
+        return None  # no longer public: what a caller may use has changed
     renames: tuple[Rename, ...] = (("scope", root, target),)
     moved = renamed_anchor(anchor, renames)
     lost = _lost_in(moved, parsed)
@@ -342,7 +389,10 @@ def follow_name(anchor: Anchor, path: str, parsed: Parsed) -> Followed | None:
         }
         if len(options) != 1:
             return None
-        renames.append(("name", name, options.pop()))
+        new = options.pop()
+        if _private(new) and not _private(name):
+            return None
+        renames.append(("name", name, new))
     if not renames or len({n for _, _, n in renames}) != len(renames):
         return None
     shifted = tuple(renames)

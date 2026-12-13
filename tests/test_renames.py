@@ -205,19 +205,13 @@ def test_a_renamed_class_citing_a_class_constant_is_followed():
     assert got.status == MOVED and got.renames[0][2] == "HttpClient"
 
 
-def test_a_method_moved_into_another_class_unchanged_is_followed_only_if_exact():
+def test_a_method_moved_into_another_class_is_not_followed():
     before = CLIENT + "\nclass Other:\n    def keep(self):\n        return 1\n"
-    moved = (
-        before.replace(
-            '    def get(self, url, timeout=30):\n        if not url:\n            raise ValueError("url required")\n        data = send(url, timeout)\n        log(data)\n        return data\n\n',
-            "",
-        )
-        + '    def pull(self, url, timeout=30):\n        if not url:\n            raise ValueError("url required")\n        data = send(url, timeout)\n        log(data)\n        return data\n'
-    )
+    method = CLIENT[CLIENT.index("    def get") : CLIENT.index("    def close")]
+    moved = before.replace(method, "") + method.replace("def get", "def pull").rstrip() + "\n"
+    assert "def pull" in moved and "def get" not in moved
     got = judge({"c.py": before}, {"c.py": moved}, "c.py", "raise ValueError")
-    assert got.status == MOVED and got.renames == (("scope", "Client.get", "Other.pull"),)
-    edited = moved.replace("log(data)", "audit(data)")
-    assert judge({"c.py": before}, {"c.py": edited}, "c.py", "raise ValueError").status == MISSING
+    assert got.status == MISSING and not got.renames
 
 
 # --- constants ---------------------------------------------------------------------------------
@@ -553,3 +547,66 @@ def test_ts_object_renamed_as_a_whole_is_followed():
     after = before.replace("const config", "const settings")
     got = judge({"a.ts": before}, {"a.ts": after}, "a.ts", "timeout: 30")
     assert got.status == MOVED and got.renames == (("scope", "config", "settings"),)
+
+
+# --- the new name must be new ---------------------------------------------------------------
+
+MERGE = """
+class Param:
+    def full(self, value, ctx):
+        value = self.convert(value, ctx)
+        if value is None:
+            value = self.default(ctx)
+        if value is None:
+            raise MissingError(self.name)
+        self.check(value)
+        return value
+
+    def convert(self, value, ctx):
+        return self.type(value, ctx)
+"""
+
+
+def test_a_method_folded_into_an_existing_one_is_not_a_rename():
+    # `full` is removed and `convert`, which was there before, now does all of it
+    after = """
+class Param:
+    def convert(self, value, ctx):
+        value = self.type(value, ctx)
+        if value is None:
+            value = self.default(ctx)
+        if value is None:
+            raise MissingError(self.name)
+        self.check(value)
+        return value
+"""
+    got = judge({"p.py": MERGE}, {"p.py": after}, "p.py", "raise MissingError")
+    assert got.status == MISSING and not got.renames
+
+
+def test_a_memory_that_cites_only_the_definition_line_is_about_the_name():
+    only = {
+        "c.py": "class A:\n    def keys(self):\n        a = 1\n        b = 2\n        c = 3\n        return a\n"
+    }
+    after = {"c.py": only["c.py"].replace("keys", "names")}
+    assert judge(only, after, "c.py", "def keys").status == MISSING
+    # with a parameter on that line, what is cited is about what the method takes
+    wide = {"c.py": only["c.py"].replace("keys(self)", "keys(self, deep=False)")}
+    after = {"c.py": wide["c.py"].replace("keys", "names")}
+    assert judge(wide, after, "c.py", "def keys").status == MOVED
+
+
+def test_a_rename_that_makes_the_symbol_private_is_not_followed():
+    for new in ("_fetch_many", "__fetch_many"):
+        after = renamed(FUNC, "fetch_all", new)
+        assert judge({"a.py": FUNC}, {"a.py": after}, "a.py", "timeout=30").status == MISSING
+    # the other way round, and a dunder, are fine
+    hidden = {"a.py": renamed(FUNC, "fetch_all", "_fetch_all")}
+    assert judge(hidden, {"a.py": FUNC}, "a.py", "timeout=30").status == MOVED
+    consts = renamed(CLIENT, "scheme = 'https'", "_url_scheme = 'https'")
+    assert judge({"c.py": CLIENT}, {"c.py": consts}, "c.py", "scheme = 'https'").status == CHANGED
+
+
+def test_a_typescript_method_made_private_is_not_followed():
+    after = ts("take(", "#take(")
+    assert judge({"a.ts": TS}, {"a.ts": after}, "a.ts", "wait = 100").status == MISSING
