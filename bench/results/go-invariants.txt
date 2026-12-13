@@ -1,4 +1,4 @@
-# python bench/go_invariants.py reformat /home/claude/go-dev/mux /home/claude/go-dev/chi /home/claude/go-dev/cobra
+# python bench/go_invariants.py reformat go-dev/mux go-dev/chi go-dev/cobra
 2124 citations in 80 of 80 files (the rest could not be laid out again); not verified after a new layout: none
 
 # python bench/go_invariants.py reformat $GOROOT/src/net $GOROOT/src/go (Go standard library; not a development project)

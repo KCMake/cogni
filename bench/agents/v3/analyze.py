@@ -1,7 +1,7 @@
 """Analysis of the agent study v3 (the "briefing study").
 
 Reads ``graded.jsonl`` (one row per question and arm, format in
-``/home/claude/campaign/PLAN.md`` and PLAN-v3.md) and prints a markdown report with a
+PLAN-v3.md) and prints a markdown report with a
 fixed verdict template for every hypothesis. Pure standard library, deterministic
 (every bootstrap uses a seed derived from ``--seed`` and the name of the comparison),
 and it calls no model.

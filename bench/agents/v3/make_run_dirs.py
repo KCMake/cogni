@@ -2,7 +2,7 @@
 """Build one workspace per (session, arm) run for the briefing study (v3).
 
     make_run_dirs.py --tasks DIR/tasks.private.json --prompts DIR/prompts_T08 \
-                     [--study-root /home/claude/study] [--arms none oracle ...] \
+                     [--study-root study] [--arms none oracle ...] \
                      [--sessions S001 S002 ...] [--append]
 
 For every (session, arm) it creates
@@ -47,7 +47,7 @@ import make_sessions as ms  # noqa: E402
 import render_arms as ra  # noqa: E402
 import study_common as sc  # noqa: E402
 
-DEFAULT_ROOT = Path("/home/claude/study")
+DEFAULT_ROOT = Path("study")
 
 
 def free_bytes(path: Path) -> int:

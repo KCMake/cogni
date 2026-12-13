@@ -31,9 +31,9 @@ python $V3/make_sessions.py census --repo PATH@SHA [...] --gap 150 400
 python $V3/render_arms.py --tasks OUT/G150/tasks.private.json \
        --oracle OUT/G150/oracle.private.json --out OUT/G150/prompts_T08 --budget 8
 
-# 3. run folders (default root /home/claude/study; use another root for a dry run)
+# 3. run folders (default root study; use another root for a dry run)
 python $V3/make_run_dirs.py --tasks OUT/G150/tasks.private.json --prompts OUT/G150/prompts_T08 \
-       --study-root /home/claude/study [--arms none oracle] [--sessions S001 S002] [--append]
+       --study-root study [--arms none oracle] [--sessions S001 S002] [--append]
 
 # 4. (run agents: not done here) each run writes STUDY/results/<run_id>.json
 # 5. grade, then calibrate
@@ -44,7 +44,7 @@ python $V3/calibrate.py graded.jsonl --out chosen_T.json     # exit 3 if no T qu
 
 Development repositories (`click`, `requests`, `jinja`) must be run with `--dev-only`, and
 `--dev-only` refuses any other repository: they can never be study repositories.
-The dry run in this folder's report used `--study-root /home/claude/study/dev`.
+The dry run in this folder's report used `--study-root study/dev`.
 
 ## What a session is
 

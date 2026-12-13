@@ -2,7 +2,7 @@
 
 Development repositories only (click, requests, jinja; the dry-run sessions are click and
 jinja, requests gave none). Nothing here comes from a study repository or any earlier benchmark set. The dry run
-is the one in `/home/claude/study/dev` (`G400`, `G150`), made with the tooling of this folder.
+is the one in `study/dev` (`G400`, `G150`), made with the tooling of this folder.
 
 ## What was missed
 
