@@ -13,6 +13,16 @@ method; they are not package versions.
 
 ### Added
 
+- **`cogni init <agent>`** (`src/cogni/init_cmd.py`): adds the MCP server and a short
+  instruction block (recall before relying on a note; remember with a citation; OUTDATED
+  means re-read the code, not that the note is false; forget when wrong) for `claude-code`,
+  `cursor`, `vscode`, `codex`, `gemini`, `windsurf` and `zed`. Dry run by default, `--write`
+  applies, idempotent, merges into existing JSON/TOML/Markdown without touching other
+  content (a file with comments or a syntax error is refused and the snippet printed),
+  `--remove` undoes it, `--all`, `--list`; files outside the project are printed unless
+  `--global`. Tested with `tests/test_init.py` (104 tests). Formats were checked against
+  documentation where it could be reached; Cursor and Windsurf are unverified and nothing was
+  run inside the products. See docs/INTEGRATIONS.md.
 - **Third unseen test set.** Ten more projects (five Python, five TypeScript), named in
   `bench/PREREGISTRATION-v4-set3.md` and pushed before any was cloned, run once with version 4
   and version 3. Results in `docs/BENCHMARK.md` and `bench/results/set3.md`: all seven

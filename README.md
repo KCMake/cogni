@@ -97,6 +97,11 @@ repository's memories in its `.cogni/` folder.
 The agent gets four tools: `recall`, `remember`, `update_memory` and `forget`. There is
 no separate confirm tool: to re-confirm a memory, the agent calls `update_memory` with
 the same text and a new citation.
+`cogni init claude-code` (or `cursor`, `vscode`, `codex`, `gemini`, `windsurf`, `zed`) does this
+and the instruction block below for you: it prints what it would change, and `--write` applies
+it without overwriting other settings. What is and is not verified for each tool:
+[docs/INTEGRATIONS.md](docs/INTEGRATIONS.md#cogni-init-set-up-an-agent).
+
 Agents may skip memory tools unless the project tells them to use them, so add this to your
 `CLAUDE.md` or `AGENTS.md`:
 
