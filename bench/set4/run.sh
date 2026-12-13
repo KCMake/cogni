@@ -8,7 +8,7 @@
 #                                                   project of that language failed a hard filter
 #   bench/set4/run.sh --preflight                   checks and the environment record, nothing else
 #
-# Environment: WORK (default /home/claude/set4), FREEZE (required: the freeze commit, a prefix is
+# Environment: WORK (default $HOME/set4), FREEZE (required: the freeze commit, a prefix is
 # enough), PYTHON (default python3), NODE_PATH (default /tmp/tsc/node_modules, where `typescript` is),
 # CAP (default "2026-12-12 23:59:59 +0000"), SINCE (default 2024-12-13), MIN_COMMITS (default 300),
 # REPOS (default bench/set4/repos.txt), REQUIRE_DETECTORS (the controls the harness must expose). FREEZE=TEST skips the commit checks, for the unit test only;
@@ -18,7 +18,7 @@
 # results/NAME.{json,rows.jsonl,txt} with NAME = OWNER__NAME, results/NAME.done once finished.
 set -u
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
-WORK=${WORK:-/home/claude/set4}
+WORK=${WORK:-$HOME/set4}
 PYTHON=${PYTHON:-python3}
 CAP=${CAP:-"2026-12-12 23:59:59 +0000"}
 CAP_DATE=${CAP%% *}
