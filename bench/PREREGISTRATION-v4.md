@@ -11,7 +11,7 @@ The detector is frozen at the commit named on the next line (anchors write `dete
 
 Freeze commit: <to be filled by the commit that follows this one>
 
-Its first version is commit 3b6e056; three correctness fixes made after that, before any
+Its first version is commit 88dd246; three correctness fixes made after that, before any
 unseen project was touched, are described under "Three correctness fixes" below and are part
 of version 4. The comparison is version 3, commit 8b26299. Version 4 changes only how facts are named
 and which are recorded; it adds no new kind of verdict, and the cautions are unchanged.
@@ -81,7 +81,7 @@ gave. `tests/data/v3_project` (15 memories, four of them about swallowed raises 
 was written by the version 3 code, and `tests/data/v4_project` (the same four) by the first
 commit of version 4; `tests/test_v5.py` loads and checks both.
 
-Dev numbers, the detector before these fixes (commit f3b47d5, rerun, scores identical to
+Dev numbers, the detector before these fixes (commit f8e5b59, rerun, scores identical to
 `dev-v4-{py,ts}.json`) against the detector after them. Tables per claim kind and width:
 `bench/results/dev-v4-before-after-fixes.md`; scores: `bench/results/dev-v4-final-{py,ts}.json`.
 

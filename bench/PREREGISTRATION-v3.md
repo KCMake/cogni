@@ -1,6 +1,5 @@
 # Detector v3: test plan, written before the test repositories were downloaded
 
-(Commit ids were rewritten when private notes were removed from the history; they are the ids in this repository.)
 
 v3 follows constants through base classes, `from m import *`, `import pkg.mod` with
 `pkg.mod.NAME`, tuple unpacking and TypeScript `export * from`, and treats a

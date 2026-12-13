@@ -1,6 +1,5 @@
 # Detector v2: test plan, written before the test repositories were downloaded
 
-(Commit ids were rewritten when private notes were removed from the history; they are the ids in this repository.)
 
 The detector is frozen at the commit that adds this file. It was designed and
 tuned on click, requests, jinja (Python) and hono, zod, trpc (TypeScript), plus

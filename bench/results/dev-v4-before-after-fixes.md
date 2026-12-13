@@ -2,7 +2,7 @@
 
 The three fixes (a `raise` that a handler may swallow, JSX comment children, the hash-field
 type check; detector level 5) were made after the first v4 commit and before the freeze.
-This compares the v4 detector before them (commit f3b47d5) with the detector after them,
+This compares the v4 detector before them (commit f8e5b59) with the detector after them,
 on the development projects only: Python click, requests, jinja; TypeScript hono, zod, trpc.
 Default settings of bench/stalebench.py and bench/stalebench_ts.py (8 starting commits,
 horizons 25, 100 and 400, up to 25 claims per kind, seed 0), run one at a time. The v4 run

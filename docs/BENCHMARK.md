@@ -199,7 +199,7 @@ version 3 and pass on version 4, and its controls (changes that must stay quiet)
 
 **Three correctness fixes before the freeze** (a `raise` that a handler may swallow, JSX
 comment children, the hash-field check; see `docs/HOW_IT_WORKS.md`) were replayed against
-version 4 as first written (commit f3b47d5). Python: 2 of 36,975 Cogni verdicts changed,
+version 4 as first written (commit f8e5b59). Python: 2 of 36,975 Cogni verdicts changed,
 both from flagged to not flagged on memories the answer key calls still true, so exact
 false alarms went from 3.46% to 3.44% and 1,149 of 1,149 outdated memories are still
 caught. TypeScript: no verdict changed in 39,342 rows. The benchmark never edits the
