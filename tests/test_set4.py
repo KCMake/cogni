@@ -272,3 +272,46 @@ def test_the_seed_in_the_document_is_the_one_the_draw_uses():
     text = DOC.read_text(encoding="utf-8")
     assert "**Seed: 20261213**" in text
     assert "--seed 20261213" in text
+
+
+def test_the_result_written_in_the_document_is_what_the_script_gives():
+    text = DOC.read_text(encoding="utf-8")
+    block = text.split("<!-- draw:start -->", 1)[1].split("<!-- draw:end -->", 1)[0]
+    assert cr.tables_sha256(text) in block
+    shown: dict[str, list[tuple[str, str]]] = {lang: [] for lang in cr.LANGS}
+    for line in block.splitlines():
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if len(cells) == 4 and cells[0] in cr.LANGS and cells[1].isdigit():
+            shown[cells[0]].append((cells[2], cells[3].strip("*")))
+    candidates, _ = real()
+    result = cr.draw(candidates, 20261213)
+    for lang in cr.LANGS:
+        entry = result["languages"][lang]
+        order = entry["drawn"] + entry["reserve"]
+        assert [n for n, _ in shown[lang]] == order
+        assert [r for _, r in shown[lang]][: cr.DRAWN[lang]] == ["drawn"] * cr.DRAWN[lang]
+    assert (SET4 / "repos.txt").read_text(encoding="utf-8") == cr.repos_file(result)
+
+
+def test_the_committed_draw_json_is_what_the_script_gives():
+    import json
+
+    candidates, _ = real()
+    text = DOC.read_text(encoding="utf-8")
+    result = cr.draw(candidates, 20261213)
+    result["tables_sha256"] = cr.tables_sha256(text)
+    assert json.loads((SET4 / "draw.json").read_text(encoding="utf-8")) == result
+
+
+def test_every_drawn_project_has_a_row_in_the_pin_table():
+    text = DOC.read_text(encoding="utf-8")
+    pins = text.split("| lang | repository | pinned commit", 1)[1]
+    rows = [
+        tuple(c.strip() for c in line.strip().strip("|").split("|")[:2])
+        for line in pins.splitlines()
+        if re.match(r"^\| (py|ts|js|go) \|", line)
+    ]
+    candidates, _ = real()
+    result = cr.draw(candidates, 20261213)
+    want = [(lang, n) for lang in cr.LANGS for n in result["languages"][lang]["drawn"]]
+    assert rows == want

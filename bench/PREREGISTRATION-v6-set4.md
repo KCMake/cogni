@@ -323,7 +323,112 @@ changed after the script ran). Command:
 python bench/set4/choose_repos.py --seed 20261213 --json bench/set4/draw.json --repos-file bench/set4/repos.txt
 ```
 
-**Result of the draw:** <<DRAW>>
+**Result of the draw** (the script was run once, in the commit after the one that holds the tables;
+the same lines are in `bench/set4/repos.txt` and the keys in `bench/set4/draw.json`). Drawn: five per
+language; reserves in the order in which they replace a drawn project that fails a hard filter.
+
+<!-- draw:start -->
+
+Tables hash (`tables_sha256`, the two tables above): `138c96d002a48ed661c9dec37ed14e94f0b57f9943b1e6db35c5a6e1858fbe09`
+
+| lang | rank | repository | role |
+|---|---|---|---|
+| py | 1 | huggingface/accelerate | **drawn** |
+| py | 2 | ipython/ipython | **drawn** |
+| py | 3 | explosion/spaCy | **drawn** |
+| py | 4 | pytorch/vision | **drawn** |
+| py | 5 | sympy/sympy | **drawn** |
+| py | 6 | pyca/cryptography | reserve 1 |
+| py | 7 | pypa/pipenv | reserve 2 |
+| py | 8 | dbt-labs/dbt-core | reserve 3 |
+| py | 9 | huggingface/peft | reserve 4 |
+| py | 10 | Lightning-AI/pytorch-lightning | reserve 5 |
+| py | 11 | huggingface/datasets | reserve 6 |
+| py | 12 | certbot/certbot | reserve 7 |
+| py | 13 | python/mypy | reserve 8 |
+| py | 14 | mlflow/mlflow | reserve 9 |
+| py | 15 | python-trio/trio | reserve 10 |
+| py | 16 | redis/redis-py | reserve 11 |
+| py | 17 | django/django | reserve 12 |
+| py | 18 | pypa/pip | reserve 13 |
+| py | 19 | networkx/networkx | reserve 14 |
+| py | 20 | keras-team/keras | reserve 15 |
+| py | 21 | scikit-image/scikit-image | reserve 16 |
+| py | 22 | pypa/virtualenv | reserve 17 |
+| py | 23 | pyg-team/pytorch_geometric | reserve 18 |
+| py | 24 | benoitc/gunicorn | reserve 19 |
+| ts | 1 | TanStack/router | **drawn** |
+| ts | 2 | nrwl/nx | **drawn** |
+| ts | 3 | facebook/lexical | **drawn** |
+| ts | 4 | TanStack/form | **drawn** |
+| ts | 5 | solidjs/solid | **drawn** |
+| ts | 6 | chakra-ui/chakra-ui | reserve 1 |
+| ts | 7 | langchain-ai/langchainjs | reserve 2 |
+| ts | 8 | medusajs/medusa | reserve 3 |
+| ts | 9 | ueberdosis/tiptap | reserve 4 |
+| ts | 10 | nitrojs/nitro | reserve 5 |
+| ts | 11 | vueuse/vueuse | reserve 6 |
+| ts | 12 | payloadcms/payload | reserve 7 |
+| ts | 13 | date-fns/date-fns | reserve 8 |
+| ts | 14 | storybookjs/storybook | reserve 9 |
+| ts | 15 | pmndrs/jotai | reserve 10 |
+| ts | 16 | graphql/graphql-js | reserve 11 |
+| ts | 17 | withastro/astro | reserve 12 |
+| ts | 18 | prisma/prisma | reserve 13 |
+| ts | 19 | Effect-TS/effect | reserve 14 |
+| ts | 20 | kysely-org/kysely | reserve 15 |
+| ts | 21 | radix-ui/primitives | reserve 16 |
+| ts | 22 | microsoft/playwright | reserve 17 |
+| ts | 23 | facebook/docusaurus | reserve 18 |
+| ts | 24 | mantinedev/mantine | reserve 19 |
+| ts | 25 | xyflow/xyflow | reserve 20 |
+| ts | 26 | puppeteer/puppeteer | reserve 21 |
+| js | 1 | parcel-bundler/parcel | **drawn** |
+| js | 2 | playcanvas/engine | **drawn** |
+| js | 3 | knex/knex | **drawn** |
+| js | 4 | serverless/serverless | **drawn** |
+| js | 5 | eslint/eslint | **drawn** |
+| js | 6 | sveltejs/kit | reserve 1 |
+| js | 7 | prettier/prettier | reserve 2 |
+| js | 8 | node-red/node-red | reserve 3 |
+| js | 9 | nodejs/undici | reserve 4 |
+| js | 10 | webpack/webpack | reserve 5 |
+| js | 11 | mochajs/mocha | reserve 6 |
+| js | 12 | preactjs/preact | reserve 7 |
+| js | 13 | Automattic/mongoose | reserve 8 |
+| js | 14 | pinojs/pino | reserve 9 |
+| js | 15 | videojs/video.js | reserve 10 |
+| js | 16 | mozilla/pdf.js | reserve 11 |
+| js | 17 | highlightjs/highlight.js | reserve 12 |
+| js | 18 | jsdom/jsdom | reserve 13 |
+| js | 19 | fastify/fastify | reserve 14 |
+| js | 20 | nock/nock | reserve 15 |
+| go | 1 | nats-io/nats-server | **drawn** |
+| go | 2 | gohugoio/hugo | **drawn** |
+| go | 3 | gin-gonic/gin | **drawn** |
+| go | 4 | ent/ent | **drawn** |
+| go | 5 | gofiber/fiber | **drawn** |
+| go | 6 | etcd-io/etcd | reserve 1 |
+| go | 7 | stretchr/testify | reserve 2 |
+| go | 8 | uber-go/zap | reserve 3 |
+| go | 9 | spf13/viper | reserve 4 |
+| go | 10 | jesseduffield/lazygit | reserve 5 |
+| go | 11 | redis/go-redis | reserve 6 |
+| go | 12 | jackc/pgx | reserve 7 |
+| go | 13 | prometheus/prometheus | reserve 8 |
+| go | 14 | cli/cli | reserve 9 |
+| go | 15 | grpc/grpc-go | reserve 10 |
+| go | 16 | go-delve/delve | reserve 11 |
+| go | 17 | rs/zerolog | reserve 12 |
+| go | 18 | traefik/traefik | reserve 13 |
+| go | 19 | charmbracelet/bubbletea | reserve 14 |
+| go | 20 | helm/helm | reserve 15 |
+| go | 21 | urfave/cli | reserve 16 |
+| go | 22 | go-gorm/gorm | reserve 17 |
+| go | 23 | caddyserver/caddy | reserve 18 |
+| go | 24 | labstack/echo | reserve 19 |
+
+<!-- draw:end -->
 
 ## How each project is run
 
@@ -349,7 +454,26 @@ gh api repos/OWNER/NAME --jq '{language, license: .license.spdx_id, stars: .star
 
 | lang | repository | pinned commit | first-parent commits in 2 years | stars | size KB | licence |
 |---|---|---|---|---|---|---|
-| | <<the twenty drawn projects, filled by the lead at clone time>> | `<<SHA>>` | | | | |
+| py | huggingface/accelerate | `<<SHA>>` | | | | |
+| py | ipython/ipython | `<<SHA>>` | | | | |
+| py | explosion/spaCy | `<<SHA>>` | | | | |
+| py | pytorch/vision | `<<SHA>>` | | | | |
+| py | sympy/sympy | `<<SHA>>` | | | | |
+| ts | TanStack/router | `<<SHA>>` | | | | |
+| ts | nrwl/nx | `<<SHA>>` | | | | |
+| ts | facebook/lexical | `<<SHA>>` | | | | |
+| ts | TanStack/form | `<<SHA>>` | | | | |
+| ts | solidjs/solid | `<<SHA>>` | | | | |
+| js | parcel-bundler/parcel | `<<SHA>>` | | | | |
+| js | playcanvas/engine | `<<SHA>>` | | | | |
+| js | knex/knex | `<<SHA>>` | | | | |
+| js | serverless/serverless | `<<SHA>>` | | | | |
+| js | eslint/eslint | `<<SHA>>` | | | | |
+| go | nats-io/nats-server | `<<SHA>>` | | | | |
+| go | gohugoio/hugo | `<<SHA>>` | | | | |
+| go | gin-gonic/gin | `<<SHA>>` | | | | |
+| go | ent/ent | `<<SHA>>` | | | | |
+| go | gofiber/fiber | `<<SHA>>` | | | | |
 
 ## Report
 
