@@ -1,10 +1,31 @@
 # Cogni
 
 [![tests](https://github.com/KCMake/cogni/actions/workflows/ci.yml/badge.svg)](https://github.com/KCMake/cogni/actions/workflows/ci.yml)
+[![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+![python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)
 
-Cogni stores notes about your code together with the lines that support them, and
-re-checks those lines before an AI coding agent relies on a note. It is a command line
-tool and an MCP server for Python and TypeScript, and it calls no AI model.
+**Notes about your code that check themselves before an AI agent trusts them.**
+
+Cogni stores a note together with the lines of code that support it, and re-checks the
+meaning of those lines before the agent relies on the note. Comments, formatting and moved
+lines do not raise alarms; a changed default, parameter, condition or constant does. It is a
+command line tool and an MCP server for Python and TypeScript, and it calls no AI model.
+
+<p align="center"><img src="docs/demo.svg" alt="Output of cogni demo: a note stays verified after a harmless edit, and a second note is flagged outdated because a constant it reads changed" width="720"></p>
+
+Two notes, one edit: the file is reformatted and a constant changes. Cogni keeps the true
+note and flags the false one, with the old and new code, and no AI call. That is
+`cogni demo`; the picture is made from its real output.
+
+```bash
+git clone https://github.com/KCMake/cogni && cd cogni
+pipx install .       # or: uv tool install .
+cogni demo           # the tour above, in a temporary folder; touches nothing of yours
+claude mcp add --scope user cogni -- cogni mcp     # give Claude Code the memory tools
+```
+
+Not on PyPI yet. [Full setup](#try-it), [CI and pre-commit](#in-ci-pre-commit-and-agentsmd),
+[how it works](docs/HOW_IT_WORKS.md), [related work](docs/RELATED_WORK.md).
 
 **The problem.** Agents that keep notes about a codebase have a quiet failure: the code
 changes and the note does not, and the agent may act on the old note with confidence.
@@ -36,20 +57,6 @@ true.
   still true.
 - Cases where Cogni says VERIFIED but the note may be false are listed, not hidden.
 - Anchoring notes to code and re-checking them is not new. See [Related work](docs/RELATED_WORK.md).
-
-What an agent sees when a note has gone out of date:
-
-```
-[73a999e7] OUTDATED: the cited code changed. Do not rely on this.
-  Client.get times out after 30 seconds
-  evidence: client.py:7 changed
-    no longer found: DEFAULT_TIMEOUT = 30
-    it is now: DEFAULT_TIMEOUT = 5
-    when it was written:
-          def get(self, url, timeout=DEFAULT_TIMEOUT):
-```
-
-The cited code is unchanged in meaning. The constant it reads changed. (Output shortened.)
 
 ## Try it
 

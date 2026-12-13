@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 629 706" width="629" height="706" role="img" aria-label="Output of cogni demo: one memory stays verified, one is flagged outdated">
+<rect width="629" height="706" rx="10" fill="#0d1117"/>
+<rect width="629" height="36" rx="10" fill="#161b22"/>
+<rect y="26" width="629" height="10" fill="#161b22"/>
+<circle cx="22" cy="18" r="6" fill="#ff5f56"/>
+<circle cx="42" cy="18" r="6" fill="#ffbd2e"/>
+<circle cx="62" cy="18" r="6" fill="#27c93f"/>
+<text x="314" y="23" font-size="13" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" fill="#8b949e">$ cogni demo</text>
+<g font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="13" style="white-space:pre" xml:space="preserve">
+<text x="24" y="62"><tspan fill="#f0f6fc" font-weight="700">1. An agent reads client.py and saves two facts, citing the code.</tspan></text>
+<text x="24" y="82"><tspan fill="#c9d1d9"></tspan></text>
+<text x="24" y="102"><tspan fill="#8b949e">[73a999e7] </tspan><tspan fill="#3fb950" font-weight="700">VERIFIED</tspan><tspan fill="#c9d1d9"> against the current code</tspan></text>
+<text x="24" y="122"><tspan fill="#c9d1d9">  Client retries 3 times</tspan></text>
+<text x="24" y="142"><tspan fill="#8b949e">  evidence: client.py:5</tspan></text>
+<text x="24" y="162"><tspan fill="#c9d1d9"></tspan></text>
+<text x="24" y="182"><tspan fill="#8b949e">[b04488ee] </tspan><tspan fill="#3fb950" font-weight="700">VERIFIED</tspan><tspan fill="#c9d1d9"> against the current code</tspan></text>
+<text x="24" y="202"><tspan fill="#c9d1d9">  Client.get times out after 30 seconds</tspan></text>
+<text x="24" y="222"><tspan fill="#8b949e">  evidence: client.py:7</tspan></text>
+<text x="24" y="242"><tspan fill="#c9d1d9"></tspan></text>
+<text x="24" y="262"><tspan fill="#f0f6fc" font-weight="700">2. The file is edited: comments, type hints, a docstring, lines move,</tspan></text>
+<text x="24" y="282"><tspan fill="#c9d1d9">   and DEFAULT_TIMEOUT changes. The `timeout=DEFAULT_TIMEOUT` code is</tspan></text>
+<text x="24" y="302"><tspan fill="#c9d1d9">   untouched, yet one of the two memories is now false.</tspan></text>
+<text x="24" y="322"><tspan fill="#c9d1d9"></tspan></text>
+<text x="24" y="342"><tspan fill="#8b949e">[73a999e7] </tspan><tspan fill="#3fb950" font-weight="700">VERIFIED</tspan><tspan fill="#c9d1d9"> against the current code</tspan></text>
+<text x="24" y="362"><tspan fill="#c9d1d9">  Client retries 3 times</tspan></text>
+<text x="24" y="382"><tspan fill="#8b949e">  evidence: client.py:8</tspan></text>
+<text x="24" y="402"><tspan fill="#c9d1d9"></tspan></text>
+<text x="24" y="422"><tspan fill="#8b949e">[b04488ee] </tspan><tspan fill="#ff7b72" font-weight="700">OUTDATED</tspan><tspan fill="#c9d1d9">: the cited code changed. Do not rely on this.</tspan></text>
+<text x="24" y="442"><tspan fill="#c9d1d9">  Client.get times out after 30 seconds</tspan></text>
+<text x="24" y="462"><tspan fill="#8b949e">  evidence: client.py:7 changed</tspan></text>
+<text x="24" y="482"><tspan fill="#ff7b72" font-weight="700">    no longer found: DEFAULT_TIMEOUT = 30</tspan></text>
+<text x="24" y="502"><tspan fill="#3fb950" font-weight="700">    it is now: DEFAULT_TIMEOUT = 5</tspan></text>
+<text x="24" y="522"><tspan fill="#c9d1d9">    when it was written:</tspan></text>
+<text x="24" y="542"><tspan fill="#c9d1d9">          def get(self, url, timeout=DEFAULT_TIMEOUT):</tspan></text>
+<text x="24" y="562"><tspan fill="#c9d1d9">    Client.get now:</tspan></text>
+<text x="24" y="582"><tspan fill="#c9d1d9">          def get(self, url: str, timeout=DEFAULT_TIMEOUT):</tspan></text>
+<text x="24" y="602"><tspan fill="#c9d1d9">              """Fetch a URL."""</tspan></text>
+<text x="24" y="622"><tspan fill="#c9d1d9">              return send(url, timeout)</tspan></text>
+<text x="24" y="642"><tspan fill="#c9d1d9"></tspan></text>
+<text x="24" y="662"><tspan fill="#79c0ff">Cogni kept the true memory and caught the false one, without any AI call.</tspan></text>
+</g>
+</svg>
