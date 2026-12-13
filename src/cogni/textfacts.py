@@ -660,8 +660,25 @@ def kind_of(path: str) -> str:
     return ""
 
 
+BOM = "\ufeff"
+_BOM_KEY = re.compile(r'\["\ufeff((?:[^"\\]|\\.)*)"\]')
+
+
+def _without_bom(key: str) -> str:
+    """A key recorded before a leading byte order mark was ignored: `["<BOM>name"]` is `name`."""
+    match = _BOM_KEY.match(key)
+    if not match:
+        return key
+    try:
+        comp = json.loads('"' + match[1].replace("\\u005b", "[") + '"')
+    except ValueError:
+        return key
+    return _paths((comp,))[0] + key[match.end() :]
+
+
 def scan(kind: str, path: str, source: str) -> list[Node] | None:
     """The nodes of a file, or None when the scanner does not read this file."""
+    source = source.removeprefix(BOM)  # a byte order mark is not part of the first key
     try:
         if kind == "yaml":
             return _yaml(source)
@@ -703,7 +720,7 @@ def _previous(lines: list[str], start: int) -> str:
 
 def norm_line(line: str) -> str:
     """Leading indentation kept as written; everything else squashed."""
-    line = line.lstrip("﻿").rstrip()
+    line = line.lstrip(BOM).rstrip()
     body = line.lstrip()
     return line[: len(line) - len(body)] + " ".join(body.split())
 
@@ -798,6 +815,8 @@ def _check_structured(anchor, nodes: list[Node]) -> Result:
     cautions: list[str] = []
     spots: list[Node] = []
     for key, value in anchor.tfacts:
+        if BOM in key:
+            key = _without_bom(key)
         path, nth = _split_key(key)
         here = by_path.get(path, [])
         node = (

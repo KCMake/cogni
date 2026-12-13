@@ -713,3 +713,53 @@ def test_a_tampered_memory_with_a_huge_fact_list_does_not_hang():
 def test_line_endings_and_bom_do_not_matter_for_text():
     before = "set -e\necho hi\n"
     assert status("run.sh", before, "\ufeffset -e\r\necho hi\r\n", 2).status == VERIFIED
+
+
+# --- a UTF-8 byte order mark is not part of the first key ------------------------------
+
+BOM = "﻿"
+FILES = {
+    "c.yml": "name: shop\nport: 80\n",
+    "c.ini": "name = shop\n[db]\nport = 80\n",
+    "c.json": '{"name": "shop", "port": 80}\n',
+    "c.toml": 'name = "shop"\nport = 80\n',
+}
+
+
+@pytest.mark.parametrize("path", FILES)
+def test_a_leading_byte_order_mark_is_not_part_of_the_first_key(path):
+    plain = textfacts.scan(textfacts.kind_of(path), path, FILES[path])
+    marked = textfacts.scan(textfacts.kind_of(path), path, BOM + FILES[path])
+    assert plain and marked
+    assert [(n.path, n.line, n.value) for n in marked] == [(n.path, n.line, n.value) for n in plain]
+    assert not any(BOM in n.path for n in marked)
+
+
+@pytest.mark.parametrize("path", FILES)
+@pytest.mark.parametrize(("before", "after"), [("", BOM), (BOM, ""), (BOM, BOM), ("", "")])
+def test_the_first_key_verifies_with_or_without_a_mark(path, before, after):
+    source = FILES[path]
+    anchor = capture(path, before + source, 1, 1)
+    assert anchor.tkind == textfacts.kind_of(path) and not any(BOM in k for k, _ in anchor.tfacts)
+    assert check(anchor, _Tree({path: after + source})).status == VERIFIED
+    changed = source.replace("shop", "other")
+    assert check(anchor, _Tree({path: after + changed})).status == CHANGED
+
+
+def test_lines_are_counted_the_same_with_a_mark():
+    text = BOM + "name: shop\nport: 80\n"
+    anchor = capture("c.yml", text, 2, 2)
+    assert anchor.tfacts == [("port", "80")]
+    found = check(anchor, _Tree({"c.yml": text}))
+    assert found.status == VERIFIED and found.lines == (2, 2)
+
+
+def test_a_memory_made_before_the_mark_was_ignored_still_verifies():
+    source = "name: shop\nport: 80\n"
+    anchor = capture("c.yml", source, 1, 1)
+    old = Anchor.from_dict(
+        {**anchor.to_dict(), "tfacts": [[f'["{BOM}name"]', "shop"]]}  # how it was written
+    )
+    assert check(old, _Tree({"c.yml": BOM + source})).status == VERIFIED
+    assert check(old, _Tree({"c.yml": source})).status == VERIFIED
+    assert check(old, _Tree({"c.yml": source.replace("shop", "x")})).status == CHANGED
