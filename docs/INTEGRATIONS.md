@@ -138,7 +138,10 @@ same citation forms as `cogni add -c` (`file.py:10-12`, `file.py::name`,
 `file.py::func(param)`, `file.ts::Class.method`), separated by `;`. Paths are relative to the
 repository, not to the instructions file. Bullets without `[cite: ...]` are ordinary
 instructions and are left alone, as is everything inside a code block. A bullet may wrap onto
-indented lines.
+indented lines. One `.` or `;` after the closing bracket is accepted. A bullet that has
+`[cite:` but does not end in a citation (words after the bracket, no closing bracket) is not
+imported; Cogni warns about it on stderr and counts it as `malformed` in the summary, so a claim
+is never dropped quietly.
 
 ```
 $ cogni import AGENTS.md
@@ -169,7 +172,7 @@ would only record whatever the code says that day and always pass. What CI does 
       - run: cogni import AGENTS.md --check # is every cited bullet stored? writes nothing
 ```
 
-`--check` exits 1 if a bullet in the file is not stored yet or would be refused, so a claim
+`--check` exits 1 if a bullet in the file is not stored yet, would be refused or is malformed, so a claim
 added to `AGENTS.md` without being imported cannot go unverified. (The last step relies on the
 action having left `cogni` on the `PATH`, which `setup-python` does; with `pre-commit` or
 without the action, install Cogni first.)

@@ -6,7 +6,10 @@ A team can write facts in `AGENTS.md` or `CLAUDE.md` as bullets that name their 
 
 `cogni import AGENTS.md` stores each as a memory, so `cogni check` can say when one goes
 out of date. Paths are relative to the repository, not to the instructions file. A bullet
-without `[cite: ...]` is an ordinary instruction and is left alone.
+without `[cite: ...]` is an ordinary instruction and is left alone. A bullet that has
+`[cite:` but whose citation is not at the end (text after the bracket, no closing bracket) is
+reported as malformed, so that a claim is never silently left out; one final `.` or `;` after
+the bracket is accepted.
 
 The file is not trusted any more than `.cogni/` is: every claim goes through the same
 checks as `cogni add` (secrets refused, paths outside the repository refused).
@@ -15,6 +18,7 @@ checks as `cogni add` (secrets refused, paths outside the repository refused).
 from __future__ import annotations
 
 import re
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -25,7 +29,8 @@ MAX_BYTES = 1_000_000
 MAX_CLAIMS = 500
 MAX_CITES = 10  # per claim
 BULLET = re.compile(r"^(\s*)[-*+]\s+(.*)$")
-CITE = re.compile(r"\[cite:([^\]]*)\]\s*$")
+CITE = re.compile(r"\[cite:([^\]]*)\]\s*[.;]?\s*$")
+CITE_START = re.compile(r"\[cite:", re.IGNORECASE)
 FENCE = re.compile(r"^\s*(```|~~~)")
 
 
@@ -36,10 +41,22 @@ class Claim:
     cites: list[str]
 
 
+@dataclass
+class Malformed:
+    line: int
+    text: str
+
+
 def parse(markdown: str) -> list[Claim]:
-    """The bullets that end in `[cite: a; b]`. Code blocks are skipped, so documentation
-    that shows the syntax does not import its own examples. A bullet may continue on
-    following lines that are indented further."""
+    """The bullets that end in `[cite: a; b]` (optionally followed by one `.` or `;`)."""
+    return scan(markdown)[0]
+
+
+def scan(markdown: str) -> tuple[list[Claim], list[Malformed]]:
+    """The claims, and the bullets that mention `[cite:` but do not end in one.
+
+    Code blocks are skipped, so documentation that shows the syntax does not import its
+    own examples. A bullet may continue on following lines that are indented further."""
     bullets: list[list] = []  # [line number, indent, text]
     current: list | None = None
     in_code = False
@@ -57,24 +74,30 @@ def parse(markdown: str) -> list[Claim]:
             current[2] += " " + raw.strip()
         else:
             current = None
-    claims = []
+    claims, malformed = [], []
     for number, _, body in bullets:
         tag = CITE.search(body)
         if tag:
             cites = [c.strip() for c in tag[1].split(";") if c.strip()]
             claims.append(Claim(number, body[: tag.start()].strip(), cites))
-    return claims
+        elif CITE_START.search(body):
+            malformed.append(Malformed(number, body))
+    return claims, malformed
 
 
 def read(path: Path) -> list[Claim]:
+    return read_all(path)[0]
+
+
+def read_all(path: Path) -> tuple[list[Claim], list[Malformed]]:
     with open(path, "rb") as handle:
         data = handle.read(MAX_BYTES + 1)
     if len(data) > MAX_BYTES:
         raise CogniError(f"{one_line(str(path))} is larger than 1 MB")
-    claims = parse(data.decode("utf-8", errors="replace"))
+    claims, malformed = scan(data.decode("utf-8", errors="replace"))
     if len(claims) > MAX_CLAIMS:
         raise CogniError(f"{one_line(str(path))} has more than {MAX_CLAIMS} cited claims")
-    return claims
+    return claims, malformed
 
 
 def same(text: str) -> str:
@@ -84,9 +107,16 @@ def same(text: str) -> str:
 def run_import(store: Store, path: Path, check_only: bool = False) -> int:
     """Store the claims in `path` and print what happened to each. Returns the exit code:
     0 if every claim is stored (or was just stored), 1 if any was refused or, with
-    `check_only`, is not stored yet."""
+    `check_only`, is not stored yet or a bullet has a `[cite:` that does not parse."""
     name = one_line(str(path), 120)
-    claims = read(path)
+    claims, malformed = read_all(path)
+    for bad in malformed:  # to stderr: stdout stays the list of what happened to each claim
+        print(
+            f"warning  {name}:{bad.line}  has `[cite:` but no citation at the end, so it is "
+            f"not imported: end the bullet with [cite: file.py:10-12]: {one_line(bad.text, 80)}",
+            file=sys.stderr,
+        )
+    odd = f", {len(malformed)} malformed" if malformed else ""
     known = {same(m.text): m.id for m in store.all()}
     tree = store.tree()
     added = skipped = refused = 0
@@ -119,7 +149,7 @@ def run_import(store: Store, path: Path, check_only: bool = False) -> int:
             refused += 1
             print(f"refused  {where}  {one_line(str(error), 300)}")
     if check_only:
-        print(f"{added} not stored yet, {skipped} stored, {refused} refused.")
-        return 1 if added or refused else 0
-    print(f"Imported {added}, skipped {skipped} already stored, refused {refused}.")
+        print(f"{added} not stored yet, {skipped} stored, {refused} refused{odd}.")
+        return 1 if added or refused or malformed else 0
+    print(f"Imported {added}, skipped {skipped} already stored, refused {refused}{odd}.")
     return 1 if refused else 0

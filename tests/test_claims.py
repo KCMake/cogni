@@ -210,3 +210,64 @@ def test_too_many_claims_are_refused_before_anything_is_stored(repo, capsys):
 def test_binary_garbage_does_not_crash(repo, capsys):
     (repo / "junk.md").write_bytes(os.urandom(5000) + b"\n- ok [cite: pool.py:1]\n")
     assert run(capsys, "junk.md")[0] in (0, 1)
+
+
+# --- a bullet that mentions [cite: but does not end in one ---------------------------
+
+
+def test_one_final_period_or_semicolon_after_the_bracket_is_accepted():
+    text = (
+        "- with a period [cite: pool.py::MAX].\n"
+        "- with a semicolon [cite: pool.py::MAX] ;\n"
+        "- plain [cite: pool.py::MAX]\n"
+    )
+    found, bad = claims.scan(text)
+    assert [(c.text, c.cites) for c in found] == [
+        ("with a period", ["pool.py::MAX"]),
+        ("with a semicolon", ["pool.py::MAX"]),
+        ("plain", ["pool.py::MAX"]),
+    ]
+    assert bad == []
+
+
+def test_other_text_after_the_bracket_is_malformed_not_guessed():
+    text = (
+        "- trailing words [cite: pool.py::MAX] see above\n"
+        "- two periods [cite: pool.py::MAX]..\n"
+        "- never closed [cite: pool.py::MAX\n"
+        "- wrong capitals [Cite: pool.py::MAX] and more\n"
+        "- fine [cite: pool.py::MAX]\n"
+        "- no citation at all\n"
+        "```\n"
+        "- in a code block [cite: nope\n"
+        "```\n"
+    )
+    found, bad = claims.scan(text)
+    assert [c.line for c in found] == [5]
+    assert [b.line for b in bad] == [1, 2, 3, 4]
+    assert claims.parse(text) == found
+
+
+def test_import_warns_on_stderr_counts_malformed_and_still_imports_the_rest(repo, capsys):
+    (repo / "AGENTS.md").write_text(
+        "- good [cite: pool.py::MAX]\n- bad one [cite: pool.py::MAX] see above\n"
+    )
+    code, out = run(capsys, "AGENTS.md")
+    assert code == 0
+    assert "Imported 1, skipped 0 already stored, refused 0, 1 malformed." in out.out
+    assert "warning" in out.err and "AGENTS.md:2" in out.err and "[cite:" in out.err
+    assert "warning" not in out.out
+    assert len(stored(repo)) == 1
+
+
+def test_check_exits_non_zero_for_a_malformed_bullet_even_when_all_else_is_stored(repo, capsys):
+    (repo / "AGENTS.md").write_text("- good [cite: pool.py::MAX].\n")
+    run(capsys, "AGENTS.md")
+    code, out = run(capsys, "AGENTS.md", "--check")
+    assert code == 0 and "0 not stored yet, 1 stored, 0 refused." in out.out
+    assert out.err == ""
+    (repo / "AGENTS.md").write_text("- good [cite: pool.py::MAX].\n- bad [cite: pool.py::MAX\n")
+    code, out = run(capsys, "AGENTS.md", "--check")
+    assert code == 1
+    assert "0 not stored yet, 1 stored, 0 refused, 1 malformed." in out.out
+    assert "AGENTS.md:2" in out.err
