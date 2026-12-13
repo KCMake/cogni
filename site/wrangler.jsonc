@@ -1,6 +1,0 @@
-{
-  // Static site for Cogni. Deploy from this folder with: npx wrangler deploy
-  "name": "cogni",
-  "compatibility_date": "2026-12-01",
-  "assets": { "directory": "./public" }
-}
