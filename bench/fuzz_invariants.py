@@ -13,7 +13,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
 from cogni.detectors import check  # noqa: E402
-from cogni.evidence import PYTHON, TYPESCRIPT, capture, split_lines  # noqa: E402
+from cogni.evidence import GO, PYTHON, TYPESCRIPT, capture, split_lines  # noqa: E402
 from cogni.worktree import WorkTree  # noqa: E402
 
 
@@ -41,8 +41,8 @@ def main(roots, per_repo=1500):
     examples = []
     for root in roots:
         tree = WorkTree(root)
-        files = [f for like in ("x.py", "x.ts") for f in tree.code_files(like)]
-        files = [f for f in files if f.endswith(PYTHON + TYPESCRIPT)]
+        files = [f for like in ("x.py", "x.ts", "x.go") for f in tree.code_files(like)]
+        files = [f for f in files if f.endswith(PYTHON + TYPESCRIPT + GO)]
         if not files:
             continue
         for _ in range(per_repo):

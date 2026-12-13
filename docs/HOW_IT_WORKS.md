@@ -42,6 +42,31 @@ a parsing library that editors use for highlighting. Two things needed extra car
 callbacks (a change inside one should not flag the call around it) and timing (a
 `throw` moved into a getter now runs later, so it is a real change).
 
+## Go
+
+Go is read like TypeScript: tree-sitter with the optional `tree-sitter-go` grammar
+(`pip install 'cogni-memory[go]'`), and `golang.py` turns the tree into the same units. Three
+things differ.
+
+- **Types are content.** A Go signature has no meaning without its types, so `param n=<type>`,
+  `result 0=<type>`, struct fields (`Name = <type>|<tag>`) and interface methods keep them.
+  `a, b int` and `a int, b int` are the same two facts; `interface{}` and `any` are the same
+  type; a raw tag and a quoted one are the same string.
+- **Const groups.** A `const` that repeats the line above (`Green`, `Blue` under `Red Color =
+  iota`) is recorded with the expression it repeats and its position in the group, so inserting
+  or reordering members changes the ones after them. A `const` also records that it is one: a
+  `var` that becomes a `const` with the same value is not a change, the reverse is.
+- **Names are followed through the package, not through imports of the same file.** A name the
+  cited code reads (and the function does not declare itself) is looked up in the file, then
+  in the other non-test files of the same folder, and `pkg.Name` through the `go.mod` of the
+  repository. `var`s are followed when their value is data (literals, names, `errors.New("x")`).
+
+If the grammar is not installed, `parse` returns nothing, a Go citation is stored as text and
+says so on every check, and a memory written with the grammar is reported UNCHECKED with the
+install command. The fact keys of Go are as of detector level 5 and not versioned separately,
+so changing one needs a new level. The answer key for the benchmark is a Go program using
+go/ast (`bench/go_truth/`); see [BENCHMARK.md](BENCHMARK.md#go-on-the-development-projects-not-a-result).
+
 ## One memory, start to finish
 
 1. The agent calls `remember("Client retries 3 times", ["client.py:5"])`.
@@ -134,6 +159,7 @@ history of the Python development projects it never changed.
 |---|---|
 | `evidence.py` | Python code to facts; the heart of it |
 | `typescript.py` | TypeScript code to the same facts |
+| `golang.py` | Go code to the same facts (optional grammar) |
 | `detectors.py` | are the facts still there? |
 | `store.py` | save, load and search memories |
 | `worktree.py` | read files safely: no secrets, nothing outside the repository |

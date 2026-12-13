@@ -36,6 +36,27 @@ method; they are not package versions.
   `--global`. Tested with `tests/test_init.py` (104 tests). Formats were checked against
   documentation where it could be reached; Cursor and Windsurf are unverified and nothing was
   run inside the products. See docs/INTEGRATIONS.md.
+- **Go (`.go`) as a checked language, with an optional grammar.** `pip install
+  'cogni-memory[go]'` adds `tree-sitter-go`; `src/cogni/golang.py` records `const` and `var`
+  values (iota groups, typed constants), function and method signatures (receiver, type
+  parameters, parameters with types, variadic, results), struct fields with tags, interface
+  methods and embedded types, the conditions each statement runs under (`if err != nil`,
+  `switch`, `select`, `for`) and the early exits before it (`return`, `break`, `continue`,
+  `goto`, `panic`, `os.Exit`, `log.Fatal`), and the package-level constants it reads, followed
+  in the same package and through imports of the same repository (`go.mod`). Reformatting,
+  comments, `interface{}` against `any` and the spelling of literals do not matter. Without the
+  grammar a Go file is checked as text and says "checked as text only"; a memory made with the
+  grammar and checked without it is UNCHECKED with the install command; a file the grammar
+  cannot read is UNCHECKED, never OUTDATED. No detector level change: Go facts are new, and
+  their keys are frozen at level 5. The answer key is a Go program on go/ast
+  (`bench/go_truth/`, `bench/stalebench_go.py`) that shares no code with Cogni. Replayed on
+  three development libraries only (cobra, mux, chi): 530 of 530 outdated caught, 121 of 8,572
+  true memories wrongly flagged at exact width. These are development numbers, tuned on
+  those projects, not results; no unseen Go set has been run. What Go facts are not covered is
+  listed in the README (no type information, no method sets, no build tags, simple `var`s
+  only). Tests: `tests/test_go.py` (skipped without the grammar) and
+  `tests/test_go_without_grammar.py`. `bench/go_invariants.py` re-lays out and mutates real Go
+  code; `bench/fuzz_invariants.py` now covers `.go` files too.
 - **Third unseen test set.** Ten more projects (five Python, five TypeScript), named in
   `bench/PREREGISTRATION-v4-set3.md` and pushed before any was cloned, run once with version 4
   and version 3. Results in `docs/BENCHMARK.md` and `bench/results/set3.md`: all seven
