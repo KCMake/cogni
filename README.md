@@ -169,6 +169,14 @@ What you can cite with `-c` (the same strings work in the agent's `remember` too
 
 A citation can cover at most 80 lines. Narrow ones raise far fewer false alarms.
 
+A Python citation that shows every parameter of a def and stays in its header (decorators,
+the `def` line, the parameters) is a claim about the whole parameter list: a parameter added,
+removed, renamed, reordered or changed in kind makes the memory outdated, and `cogni add`
+says it is watching the list. Type hints, defaults of parameters it does not show, comments
+and layout do not matter. A citation that shows only some of a multi-line signature, or goes
+on into the body, watches just the parameters and lines it shows, and `file::f(name)` watches
+one parameter. A function with no parameter besides `self` or `cls` has no list.
+
 ## How well does it work?
 
 Several tools already invalidate memories when code changes. I could not find a
@@ -311,7 +319,8 @@ says VERIFIED when:
   unchanged. Cite the check itself if the check is the point
 - statements are reordered, or another line reassigns or overrides the value
   (including a local variable with the same name as a constant)
-- a new statement or a new required parameter appears inside cited code
+- a new statement appears inside cited code, or a new parameter appears beside cited ones
+  when the citation does not show the whole parameter list (see "What you can cite")
 - TypeScript `export`, `private` or `static` is added or removed
 - a type annotation changes (except inside TypeScript interfaces and type aliases)
 - a helper function it calls behaves differently
@@ -430,7 +439,8 @@ VERIFIED not being proof applies, and Go has its own gaps. There is no type info
   package, so each method is cited and checked alone; a method added to or removed from a type
   is not noticed by a memory about the type
 - a new parameter, field, interface method or struct tag option beside the cited ones is not
-  noticed (as in Python); the order of struct fields is not watched
+  noticed (the whole-parameter-list check above is Python only); the order of struct fields
+  is not watched
 - what a call does or returns is not followed: a changed signature of a function that the cited
   code calls, interface satisfaction, `x := f()` taking another type, a changed method
   resolution through embedding

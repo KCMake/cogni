@@ -171,6 +171,20 @@ def arguments(fn):
     yield from zip(a.kwonlyargs, a.kw_defaults)
 
 
+def signature_fact(fn) -> tuple[str]:
+    """The whole parameter list as one fact: the kind and name of every parameter, in call
+    order; keyword-only ones are a set (their order does not matter), defaults and type
+    hints are left out."""
+    a = fn.args
+    parts = [f"posonly {x.arg}" for x in a.posonlyargs] + [f"param {x.arg}" for x in a.args]
+    if a.vararg:
+        parts.append(f"vararg {a.vararg.arg}")
+    parts += sorted(f"kwonly {x.arg}" for x in a.kwonlyargs)
+    if a.kwarg:
+        parts.append(f"kwarg {a.kwarg.arg}")
+    return (", ".join(parts),)
+
+
 def is_literal(node) -> bool:
     try:
         ast.literal_eval(node)
@@ -197,6 +211,8 @@ def facts_of(node, kind: str) -> set:
         return {(a.arg, ast.unparse(d)) for a, d in arguments(node) if d is not None}
     if kind == "param" and not isinstance(node, (ast.Module, ast.ClassDef)):
         return {(a.arg,) for a, _ in arguments(node)}
+    if kind == "signature" and not isinstance(node, (ast.Module, ast.ClassDef)):
+        return {signature_fact(node)}
     if kind == "constant" and isinstance(node, (ast.Module, ast.ClassDef)):
         last = {}
         for c in children(node):
@@ -321,6 +337,23 @@ def generate(tree: CommitTree) -> list[dict]:
             if len(lookup(root, qual)) != 1:
                 continue  # overloaded or redefined names are ambiguous
             if isinstance(node, DEFS[:2]):
+                params = [a for a, _ in arguments(node) if a.arg not in ("self", "cls")]
+                if params:
+                    # "`f` takes parameters a, b, c": cites the header, up to its last parameter
+                    a = node.args
+                    nodes = [*a.posonlyargs, *a.args, *a.kwonlyargs, a.vararg, a.kwarg]
+                    nodes += [*a.defaults, *[d for d in a.kw_defaults if d]]
+                    last = max(n.end_lineno or n.lineno for n in nodes if n)
+                    claims.append(
+                        {
+                            "kind": "signature",
+                            "path": path,
+                            "qual": qual,
+                            "fact": signature_fact(node),
+                            "start": node.lineno,
+                            "end": max(node.lineno, last),
+                        }
+                    )
                 for arg, default in arguments(node):
                     if arg.arg in ("self", "cls"):
                         continue

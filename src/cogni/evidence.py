@@ -187,6 +187,26 @@ class Unit:
     exits: tuple[str, ...] = ()  # earlier checks in the function that can leave it
 
 
+SIGNATURE = "params "  # key prefix of a whole parameter list; see Signature
+
+
+@dataclass(frozen=True)
+class Signature:
+    """The whole parameter list of one def: what "`f` takes a, b, c" is about.
+
+    It is anchored only when a citation shows all of it and stays inside the def's header
+    (decorators, `def` line, parameters), so that an added, removed, renamed or reordered
+    parameter is noticed, which the per-parameter facts alone cannot do for a new one."""
+
+    scope: str
+    key: str  # SIGNATURE + hash of the kinds and names in call order; not defaults or hints
+    show: str  # "parameters (a, b, *args, c, **kw)", for messages only
+    first: int  # the first line that holds a parameter other than a leading self or cls
+    last: int  # the last line that holds a parameter or its default
+    top: int  # the first decorator, or the `def` line
+    header_end: int  # the last line before the body (the `def` line for a one-liner)
+
+
 @dataclass
 class Parsed:
     units: list[Unit]
@@ -204,6 +224,7 @@ class Parsed:
     # Units of a def that a later def of the same name in the same block has replaced.
     # They are not facts about the code that runs; kept only to read old memories.
     shadowed: list[Unit] = field(default_factory=list)
+    signatures: list[Signature] = field(default_factory=list)  # Python defs with parameters
 
     def keys(self, scope: str) -> set[str]:
         return {u.key for u in self.units if u.scope == scope}
@@ -346,6 +367,49 @@ def _params(fn: ast.FunctionDef | ast.AsyncFunctionDef):
         yield "kwarg", a.kwarg, None
 
 
+def _signature(scope: str, fn: ast.FunctionDef | ast.AsyncFunctionDef) -> Signature | None:
+    """The parameter list of a def as one fact; None if it has no parameter besides self/cls.
+
+    Positional parameters keep their order and kind (positional-only or not), keyword-only
+    ones are a set because their order changes nothing for a caller, defaults and type
+    hints are left out (a default is a fact of its own, hints are not tracked)."""
+    a = fn.args
+    positional = a.posonlyargs + a.args
+    called = [
+        f"{'posonly' if i < len(a.posonlyargs) else 'param'} {x.arg}"
+        for i, x in enumerate(positional)
+    ]
+    shown = [x.arg for x in a.posonlyargs] + (["/"] if a.posonlyargs else [])
+    shown += [x.arg for x in a.args]
+    if a.vararg:
+        called.append(f"vararg {a.vararg.arg}")
+        shown.append(f"*{a.vararg.arg}")
+    elif a.kwonlyargs:
+        shown.append("*")
+    called += sorted(f"kwonly {x.arg}" for x in a.kwonlyargs)
+    shown += [x.arg for x in a.kwonlyargs]
+    if a.kwarg:
+        called.append(f"kwarg {a.kwarg.arg}")
+        shown.append(f"**{a.kwarg.arg}")
+    nodes: list[ast.arg | ast.expr] = [
+        *positional,
+        *a.kwonlyargs,
+        *a.defaults,
+        *(d for d in a.kw_defaults if d),
+    ]
+    nodes += [n for n in (a.vararg, a.kwarg) if n]
+    if positional and positional[0].arg in ("self", "cls"):
+        nodes.remove(positional[0])
+    if not any(isinstance(n, ast.arg) for n in nodes):
+        return None
+    first = min(n.lineno for n in nodes)
+    last = max(getattr(n, "end_lineno", None) or n.lineno for n in nodes)
+    top = min([fn.lineno] + [d.lineno for d in fn.decorator_list])
+    header_end = max(fn.lineno, fn.body[0].lineno - 1, last)
+    key = SIGNATURE + "#" + digest("|".join(called))
+    return Signature(scope, key, f"parameters ({', '.join(shown)})", first, last, top, header_end)
+
+
 PLAIN_DECORATORS = {
     "staticmethod",
     "classmethod",
@@ -405,6 +469,7 @@ class _Collector:
         self.readable: dict[str, str] = {}
         self.layout: dict[tuple[str, str], list[tuple[str, ...]]] = {}
         self.shadowed: list[Unit] = []  # units of defs that a later def replaced
+        self.signatures: list[Signature] = []
 
     def swallows(self, names: list[str], what: str) -> tuple[str, ...]:
         """Cautions-only marker for code that runs where errors are swallowed."""
@@ -455,11 +520,12 @@ class _Collector:
         outer = self.exits
         replaced = _replaced(statements)
         for i, node in enumerate(statements):
-            before = len(self.units)
+            before, before_signatures = len(self.units), len(self.signatures)
             self.statement(node, scope)
             if i in replaced:  # what a def that is overridden says is not true of the code
                 self.shadowed += self.units[before:]
                 del self.units[before:]
+                del self.signatures[before_signatures:]
             self.exits += self.leaves(node)
         self.exits = outer
 
@@ -618,6 +684,8 @@ class _Collector:
             header = "async def" if isinstance(node, ast.AsyncFunctionDef) else "def"
             self.units.append(Unit(name, node.lineno, node.lineno, header, show=header))
             self.order(name, node.args.posonlyargs + node.args.args)
+            if signature := _signature(name, node):
+                self.signatures.append(signature)
             for kind, arg, default in _params(node):
                 # Type annotations are left out on purpose: typing clean-ups
                 # rarely change what a function does.
@@ -661,7 +729,9 @@ def parse(source: str) -> Parsed | None:
     parsed = Parsed(collector.units, collector.scopes, bases=collector.bases)
     parsed.shadowed = collector.shadowed
     parsed.layout = collector.layout
+    parsed.signatures = collector.signatures
     parsed.readable = {u.key: u.show for u in collector.units} | collector.readable
+    parsed.readable |= {sig.key: sig.show for sig in collector.signatures}
     classes = {u.scope for u in collector.units if u.key == "class"}
     for unit in collector.units:
         name = unit.key.split(" = ", 1)[0]
@@ -873,7 +943,7 @@ def _check_types(data: dict) -> None:
     for name in ("path", "symbol"):  # shown on their own lines in the output
         if not data.get(name, "").isprintable():
             raise ValueError(f"{name} contains control characters")
-    for name, length in (("facts", 2), ("deps", 2), ("reads", 3), ("tfacts", 2)):
+    for name, length in (("facts", 2), ("deps", 2), ("reads", 3), ("tfacts", 2), ("signatures", 2)):
         if not all(strings(item, length) for item in data.get(name, [])):
             raise ValueError(f"{name} is malformed")
     if not all(p.isprintable() for p, _ in data.get("deps", [])):
@@ -905,6 +975,10 @@ class Anchor:
     guards: list[tuple[str, str, list[str]]] = field(default_factory=list)
     exits: list[tuple[str, str, list[str]]] = field(default_factory=list)  # for cautions
     layout: list[tuple[str, str, list[str]]] = field(default_factory=list)  # for cautions
+    # (scope, key) of each whole parameter list that the citation showed; see Signature. A
+    # field of its own, not part of `facts`, so an older Cogni ignores it instead of
+    # reading a fact it cannot find as a change. Empty in anchors written before it existed.
+    signatures: list[tuple[str, str]] = field(default_factory=list)
     caution_level: int = 0  # 0: written before `layout` and the "~" exits existed
     detector: int = 0  # DETECTOR_LEVEL that wrote the keys in `facts` and `guards`; 0 before 4
     shape: str = ""  # hashes of the enclosing code, used to recognise a move
@@ -931,6 +1005,7 @@ class Anchor:
         data["facts"] = [tuple(f) for f in data.get("facts", [])]
         data["deps"] = [tuple(d) for d in data.get("deps", [])]
         data["tfacts"] = [tuple(f) for f in data.get("tfacts", [])]
+        data["signatures"] = [tuple(f) for f in data.get("signatures", [])]
         data["reads"] = [tuple(r) for r in data.get("reads", [])]
         data["guards"] = [(s, k, list(g)) for s, k, g in data.get("guards", [])]
         data["exits"] = [(s, k, list(g)) for s, k, g in data.get("exits", [])]
@@ -1087,6 +1162,12 @@ def capture(
     # copy is noticed even though the other still exists.
     wanted = {(u.scope, u.key) for u in cited}
     anchor.facts = sorted((u.scope, u.key) for u in parsed.units if (u.scope, u.key) in wanted)
+    if not only and level >= DETECTOR_LEVEL:  # a one-parameter citation is about that parameter
+        anchor.signatures = sorted(
+            (g.scope, g.key)
+            for g in parsed.signatures
+            if g.top <= start <= g.first and g.last <= end <= g.header_end
+        )
     # Remember what each cited statement runs under, including "nothing": putting
     # it behind a new condition changes when it happens.
     # (A definition made under `if PY2:` says nothing new about its parameters.)
@@ -1138,6 +1219,7 @@ def capture(
                 readable[key] = other.readable.get(key, key)
     anchor.deps, anchor.reads = sorted(deps), sorted(reads)
     used = {k for _, k in anchor.facts} | {k for _, k in anchor.deps}
+    used |= {k for _, k in anchor.signatures}
     used |= {g.removeprefix("else of ") for _, _, guards in anchor.guards for g in guards}
     used |= {e for _, _, checks in anchor.exits for e in checks}
     used |= {i.split("\t", 1)[1] for _, _, items in anchor.layout for i in items}

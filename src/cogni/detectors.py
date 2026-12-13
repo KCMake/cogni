@@ -236,6 +236,22 @@ def _lost_guards(anchor: Anchor, tree: Tree, home: str) -> tuple:
     )
 
 
+def _lost_signatures(anchor: Anchor, tree: Tree, home: str) -> tuple[tuple[str, str], ...]:
+    """Cited parameter lists that no longer read the same: a parameter was added, removed,
+    renamed, reordered or changed kind (positional-only, keyword-only)."""
+    source = tree.read(home)
+    parsed = None if source is None else parse_file(home, source)
+    if parsed is None:
+        return ()
+    have = {(g.scope, g.key) for g in parsed.signatures}
+    # A def that is gone, or has no parameter left, is reported as lost facts already.
+    return tuple(
+        (scope, key)
+        for scope, key in anchor.signatures
+        if (scope, key) not in have and any(g.scope == scope for g in parsed.signatures)
+    )
+
+
 def _changed_exits(anchor: Anchor, tree: Tree, home: str) -> tuple[str, ...]:
     """Early checks before a cited statement that were removed, changed or added.
 
@@ -377,6 +393,7 @@ def check(
     follow_moves: bool = True,
     use_deps: bool = True,
     use_guards: bool = True,
+    use_signatures: bool = True,
 ) -> Verdict:
     """The Cogni detector: are the cited facts, and what they rely on, intact?"""
     if anchor.detector > DETECTOR_LEVEL:  # keys this Cogni cannot read would look like changes
@@ -389,6 +406,8 @@ def check(
     unreadable = ""
     if use_guards and verdict.trusted and anchor.guards:
         extra += _lost_guards(anchor, tree, verdict.path)
+    if use_signatures and verdict.trusted and anchor.signatures:
+        extra += _lost_signatures(anchor, tree, verdict.path)
     if use_deps and anchor.deps:
         lost_deps, unreadable = _lost_deps(anchor, tree, verdict.path)
         extra += lost_deps
@@ -563,6 +582,11 @@ def cogni_no_guards(anchor: Anchor, tree: Tree) -> bool:
     return not check(anchor, tree, use_guards=False).trusted
 
 
+def cogni_no_signatures(anchor: Anchor, tree: Tree) -> bool:
+    """Control: a parameter added next to the cited ones goes unnoticed (before this check)."""
+    return not check(anchor, tree, use_signatures=False).trusted
+
+
 def cogni_no_moves(anchor: Anchor, tree: Tree) -> bool:
     """Control: syntax-tree facts only, without following moved code."""
     return not check(anchor, tree, follow_moves=False).trusted
@@ -580,5 +604,6 @@ DETECTORS: dict[str, Callable[[Anchor, Tree], bool]] = {
     "cogni-no-moves": cogni_no_moves,
     "cogni-no-deps": cogni_no_deps,
     "cogni-no-guards": cogni_no_guards,
+    "cogni-no-signatures": cogni_no_signatures,
     "cogni": cogni,
 }

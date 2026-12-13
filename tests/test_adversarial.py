@@ -127,20 +127,20 @@ def one_file(make_tree, path, old, new, cite):
             "def move",
             FLAG,
         ),
-        # still true that it takes `src`; a documented limit
+        # the cited line shows the whole parameter list, so a new parameter changes the claim
         (
             "a.py",
             "def move(src):\n    pass\n",
             "def move(src, dst):\n    pass\n",
             "def move",
-            SAME,
+            FLAG,
         ),
         (
             "a.py",
             "def move(src):\n    pass\n",
             "def move(src, force=False):\n    pass\n",
             "def move",
-            SAME,
+            FLAG,
         ),
         (
             "a.ts",
