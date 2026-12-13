@@ -6,7 +6,7 @@ This file pre-registers the test of detector version 6 on twenty projects that n
 test, tuning or inspection has used: five in each of Python, TypeScript, JavaScript and Go. The
 projects are drawn by a seeded script from a list that is written below before the draw.
 
-**Detector under test: version 6** (`DETECTOR_LEVEL` 6 in `src/cogni/evidence.py`). Frozen at commit `<<FREEZE>>` (the commit that contains the four
+**Detector under test: version 6** (`DETECTOR_LEVEL` 6 in `src/cogni/evidence.py`). Frozen at commit `0f51a6d` (the commit that contains the four
 changes below, the benchmark harness, `bench/set4/` and `bench/set4_report.py`; this document is
 committed after it, as for set 3).
 
