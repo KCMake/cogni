@@ -233,9 +233,9 @@ def test_input_nested_too_deeply_is_unparsable_not_a_crash():
 
 
 def test_ts_module_extensions_are_typescript():
-    for name in ("a.mts", "a.cts", "a.ts", "a.tsx"):
+    for name in ("a.mts", "a.cts", "a.ts", "a.tsx", "a.js", "a.jsx", "a.mjs", "a.cjs"):
         assert parse_file(name, "export const A = 1;\n") is not None
-    assert parse_file("a.js", "export const A = 1;\n") is None
+    assert parse_file("a.json", "export const A = 1;\n") is None
     assert parse_file("a.d.ts", "declare const A: number;\nexport function f(a: number): void;\n")
 
 

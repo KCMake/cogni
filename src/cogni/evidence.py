@@ -23,7 +23,10 @@ from .cache import bounded
 CAUTION_LEVEL = 1  # raised when anchors record something new that cautions use
 # Raised when fact keys change. Anchors written before the change (level 0) are matched with
 # the old keys, so a memory made by an earlier Cogni does not turn into a false alarm.
-DETECTOR_LEVEL = 5
+# Level 6: JavaScript files are parsed (before, they were matched as text), with CommonJS
+# facts. Levels 5 and 6 describe Python and TypeScript the same way, so the only effect on
+# memories made before level 6 is that a Cogni older than 6 refuses to read the new ones.
+DETECTOR_LEVEL = 6
 MODULE = ""  # scope name for code that is not inside any function or class
 
 # Facts about how something is declared (TypeScript `const`), not about its contents. They
@@ -32,15 +35,20 @@ DECLARED = "const "
 
 PYTHON = (".py", ".pyi")
 TYPESCRIPT = (".ts", ".tsx", ".mts", ".cts")
+# JavaScript is read with the TSX grammar (a superset; see docs/HOW_IT_WORKS.md).
+JAVASCRIPT = (".js", ".jsx", ".mjs", ".cjs")
+TS_JS = TYPESCRIPT + JAVASCRIPT  # every file that typescript.py reads
 
 
 def parse_file(path: str, source: str) -> Parsed | None:
     """Facts for a file in a supported language, or None."""
     if path.endswith(PYTHON):
         return parse(source)
-    if path.endswith(TYPESCRIPT):
-        from . import typescript  # loaded only when a TypeScript file is involved
+    if path.endswith(TS_JS):
+        from . import typescript  # loaded only when a TypeScript or JavaScript file is involved
 
+        if path.endswith(JAVASCRIPT):
+            return typescript.parse(source, True, js=True)  # JSX is common in .js files
         return typescript.parse(source, path.endswith(".tsx"))
     return None
 
@@ -108,7 +116,7 @@ def cannot_parse(path: str, source: str, remembered: str = "") -> str:
     to read (for example the memory was made on 3.14 and is checked on 3.11).
     `remembered` is the Python version the memory was made under, if known.
     """
-    if path.endswith(TYPESCRIPT):
+    if path.endswith(TS_JS):
         return (
             f"{path} cannot be parsed (a syntax error, or syntax that Cogni's TypeScript "
             "grammar does not know), so Cogni cannot check the cited code"
@@ -669,7 +677,7 @@ def parse(source: str) -> Parsed | None:
 
 def import_target(tree, from_path: str, level: int, dotted: str) -> str | None:
     """The repository file behind `from <dotted> import ...`, if it is ours."""
-    if from_path.endswith(TYPESCRIPT):
+    if from_path.endswith(TS_JS):
         return _typescript_target(tree, from_path, dotted)
     tail = dotted.split(".") if dotted else []
     if level:
@@ -687,15 +695,24 @@ def import_target(tree, from_path: str, level: int, dotted: str) -> str | None:
 
 
 def _typescript_target(tree, from_path: str, specifier: str) -> str | None:
-    """The file behind `import ... from "./x"`. Package imports are not followed."""
+    """The file behind `import ... from "./x"` or `require("./x")`. Package imports are not
+    followed. TypeScript files are tried first, then JavaScript ones, so a `.js` specifier
+    that stands for a `.ts` file (ESM-style TypeScript) still finds the `.ts` file."""
     if not specifier.startswith("."):
         return None
     base = posixpath.normpath(posixpath.join(posixpath.dirname(from_path), specifier))
-    if base.endswith((".js", ".jsx", ".mjs", ".cjs")):  # ESM-style TypeScript
+    written = base
+    if base.endswith(JAVASCRIPT):  # ESM-style TypeScript
         base = base.rsplit(".", 1)[0]
     candidates = [base] if base.endswith(TYPESCRIPT) else []
     candidates += [f"{base}{suffix}" for suffix in TYPESCRIPT]
     candidates += [posixpath.join(base, "index.ts"), posixpath.join(base, "index.tsx")]
+    found = next((c for c in candidates if tree.read(c) is not None), None)
+    if found is not None:
+        return found
+    candidates = [written] if written.endswith(JAVASCRIPT) else []
+    candidates += [f"{base}{suffix}" for suffix in JAVASCRIPT]
+    candidates += [posixpath.join(base, f"index{suffix}") for suffix in JAVASCRIPT]
     return next((c for c in candidates if tree.read(c) is not None), None)
 
 
@@ -874,8 +891,9 @@ class Anchor:
     shape: str = ""  # hashes of the enclosing code, used to recognise a move
     readable: dict[str, str] = field(default_factory=dict)  # for messages only
     python: str = ""  # "3.14": the Python that read this file when it was cited
-    # Files that are neither Python nor TypeScript (see textfacts.py). Anchors written
-    # before these existed have tkind "" and are checked as they always were.
+    # Files that are neither Python nor TypeScript (see textfacts.py), and JavaScript that
+    # was saved before Cogni parsed it or that it could not parse. Anchors written before
+    # these existed have tkind "" and are checked as they always were.
     tkind: str = ""  # "yaml", "json", "toml", "ini" (key paths) or "text"
     tfacts: list[tuple[str, str]] = field(default_factory=list)  # (key path, value)
     tcontext: str = ""  # hash of the line before the cited block; "" if there was none
@@ -952,7 +970,7 @@ def as_written_before_v4(parsed: Parsed) -> Parsed:
 def parse_as_written(path: str, source: str, level: int) -> Parsed | None:
     """The file's facts, in the vocabulary of an anchor written at DETECTOR_LEVEL `level`."""
     parsed = parse_file(path, source)
-    if parsed is None or level >= DETECTOR_LEVEL:
+    if parsed is None or level >= 5:  # levels 5 and 6 describe Python and TypeScript alike
         return parsed
     if path.endswith(PYTHON):
         return as_written_before_v5(parsed) if level == 4 else as_written_before_v4(parsed)

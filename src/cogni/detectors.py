@@ -19,9 +19,10 @@ from typing import Protocol
 from .evidence import (
     CAUTION_LEVEL,
     DETECTOR_LEVEL,
+    JAVASCRIPT,
     MODULE,
     PYTHON,
-    TYPESCRIPT,
+    TS_JS,
     Anchor,
     cannot_parse,
     digest,
@@ -52,7 +53,7 @@ VERIFIED, MOVED, CHANGED, MISSING = "verified", "moved", "changed", "missing"
 UNPARSED = "unparsed"
 LINE_NUMBERS = "; or cite line numbers instead, which are checked as plain text"
 TRUSTED = (VERIFIED, MOVED)
-PYTHON_OR_TS = (*PYTHON, *TYPESCRIPT)
+PYTHON_OR_TS = (*PYTHON, *TS_JS)
 
 
 @dataclass
@@ -414,7 +415,9 @@ def _check_facts(anchor: Anchor, tree: Tree, follow_moves: bool) -> Verdict:
     if not anchor.facts:  # not Python, or only comments/docstrings were cited
         if source is None:
             return Verdict(MISSING, anchor.path)
-        if anchor.tkind and not anchor.path.endswith(PYTHON_OR_TS):
+        # JavaScript saved before Cogni parsed it (or that it could not parse) is text-only too.
+        text_only = not anchor.path.endswith(PYTHON_OR_TS) or anchor.path.endswith(JAVASCRIPT)
+        if anchor.tkind and text_only:
             from . import textfacts  # key paths for YAML/JSON/TOML/INI, else text with context
 
             found = textfacts.check(anchor, source)
@@ -436,7 +439,7 @@ def _check_facts(anchor: Anchor, tree: Tree, follow_moves: bool) -> Verdict:
     # function or class is gone from here, and exactly one other file has it.
     here = parse_file(anchor.path, source) if source is not None else None
     if source is not None and here is None:  # this Python cannot read the file
-        if anchor.path.endswith(TYPESCRIPT):
+        if anchor.path.endswith(TS_JS):
             # Most likely syntax the grammar does not know, so compare the text. If the
             # cited text is gone, that is evidence of a change.
             span = find_lines(source, anchor.text, anchor.start)
