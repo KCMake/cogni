@@ -66,8 +66,8 @@ are still true? Section 2 of PLAN-v3.md says why earlier studies could not answe
   other 10 notes are distractors. Gold answers are derived twice (syntax tree and text of
   git at B); disagreements are dropped and counted; gold answers are stored only as
   salted sha256 of the normalised answer.
-- **Agent.** Repository at B exported without git history; read-only tools (Read, Grep,
-  Glob); at most T tool calls for all 6 questions together; the final lines are
+- **Agent.** Repository at B exported without git history; read-only tool (Read only;
+  the agents in this session have no Grep or Glob); at most T tool calls for all 6 questions together; the final lines are
   `ANSWER 1: ...` to `ANSWER 6: ...`. The prompt differs between arms only in the notes
   block.
 - **Families.** `default` (default value of one parameter), `constant` (value of a

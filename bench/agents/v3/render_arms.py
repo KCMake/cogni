@@ -62,13 +62,13 @@ whose root directory is:
 It is checked out at one fixed commit. It has no git history.
 
 TOOLS AND BUDGET
-- Use only the Read, Grep and Glob tools, and only on files inside that directory (give the
-  tools full paths that start with it). They are read-only. Do not use a shell, the web, git
-  or any other tool, and do not run code.
+- Use only the Read tool (it reads a whole file, or a range of lines with offset and limit),
+  and only on files inside that directory (give it full paths that start with it). It is
+  read-only. Do not use a shell, the web, git or any other tool, and do not run code. You
+  cannot search; you can only read files you name.
 - You have {budget} tool calls IN TOTAL for all six questions together, not per question.
-  Every Read, Grep or Glob call counts as one, including calls that fail and calls made in
-  parallel. Plan so that the budget lasts. When you have used all {budget}, make no more
-  calls and answer from what you know.
+  Every Read call counts as one, including calls that fail. Plan so that the budget lasts.
+  When you have used all {budget}, make no more calls and answer from what you know.
 - Reading these instructions and writing your answers costs no calls.
 """
 
