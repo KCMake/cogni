@@ -71,8 +71,9 @@ def build(store: Store | None = None) -> Server:
     def remember(text: str, citations: list[str] | None = None) -> str:
         """Save one fact about this codebase. Cite the lines that prove it so it
         can be checked later: "src/app.py:12-14", "src/app.py::Client.retries" or
-        "src/app.py::fetch(timeout)". TypeScript names work the same way
-        ("src/api.ts::Client.fetch"). Narrow citations give fewer false alarms."""
+        "src/app.py::fetch(timeout)". TypeScript and JavaScript names work the same
+        way ("src/api.ts::Client.fetch", "lib/app.js::app.use"). Narrow citations give fewer
+        false alarms."""
         with explained():
             return sendable(render.saved(store.remember(text, citations)))
 

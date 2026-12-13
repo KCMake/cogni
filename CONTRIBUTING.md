@@ -71,6 +71,7 @@ StaleBench is in `bench/`. It needs a local clone with real history.
    python bench/stalebench.py path/to/a/python/clone
    npm install --no-save typescript@5     # the TypeScript answer key uses the compiler
    NODE_PATH=node_modules python bench/stalebench_ts.py path/to/a/typescript/clone
+   NODE_PATH=node_modules python bench/stalebench_js.py path/to/a/javascript/clone
    ```
 
 4. Summarise with `python bench/report.py <rows file>`, save the tables and the gzipped

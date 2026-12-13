@@ -58,7 +58,7 @@ A method tuned on the data it is scored on looks better than it is.
 
 | Set | Projects | Role |
 |---|---|---|
-| Development | click, requests, jinja; hono, zod, tRPC; Go: cobra, mux, chi | designing and debugging |
+| Development | click, requests, jinja; hono, zod, tRPC; JavaScript: express, axios; Go: cobra, mux, chi | designing and debugging |
 | Version 1 tests | flask, httpx, rich, urllib3, starlette, attrs, marshmallow; werkzeug, tqdm, uvicorn, kombu, loguru, poetry-core; TanStack Query, Vue core, Nest, Redux Toolkit, Vite | since inspected, so no longer unseen |
 | **Version 2 test (set 1)** | aiohttp, pydantic, scrapy, celery, black; TypeORM, Drizzle, RxJS, MobX, Socket.IO | named in a commit before being cloned ([plan](../bench/PREREGISTRATION-v2.md); a local commit, so it records the order of work but is not independent proof) |
 | **Version 3 test (set 2)** | pytest, Sphinx, FastAPI, Django REST framework, Pillow; vitest, zustand, TanStack Table, Svelte, Nuxt | the same, for the current detector ([plan](../bench/PREREGISTRATION-v3.md)) |
@@ -263,6 +263,60 @@ Things to read before trusting the numbers:
 - The answer key and its limits are as described under "How far to trust the answer key".
   Mature, popular libraries only; generated citations; no agent in the loop.
 
+## JavaScript on the development projects (not a result)
+
+JavaScript is parsed (`src/cogni/typescript.py` with `js=True`, detector level 6). It has been
+replayed only on two libraries that appear in no earlier set and no pre-registration:
+expressjs/express and axios/axios (development projects, cloned at 43fca52d28a4 and
+26fd9fd43a0c). Everything the detector does for JavaScript was tuned on them, so these are
+**development numbers, not results**, and say nothing about unseen JavaScript. A pre-registered
+unseen JavaScript set has not been run.
+
+The answer key is `bench/js_truth.js`: the TypeScript compiler API reading each file as
+JavaScript (`ScriptKind.JSX`), the same approach as `ts_truth.js` (it is a copy of it with
+CommonJS added: `module.exports`, `exports.x`, `Foo.prototype.m = function`, `require`
+destructuring as imports, UPPER_CASE `var` as constants). It shares no code and no parser with
+Cogni. `bench/stalebench_js.py` replays history exactly like the TypeScript replay (8 start
+points in the second half of history, jumps of 25, 100 and 400 first-parent commits, 25 claims
+per kind, three citation widths). Tests, examples, benchmarks, `bin`, minified, bundled and
+config files are left out. The key is itself tested (`tests/test_js_truth.py`, skipped without
+Node and `typescript`).
+
+Exact citations, seed 0, 4,286 checks of which 415 are outdated (the rows are not independent,
+because the same claim is checked at several jumps). "Before" is the same replay with the code
+before JavaScript was parsed (matched as text with the line before it):
+
+| Method | Outdated caught | True wrongly flagged |
+|---|---|---|
+| **Cogni, level 6** | 415 of 415 (100%) | 184 of 3,871 (4.8%) |
+| Cogni before JavaScript was parsed (text) | 386 of 415 (93.0%) | 277 of 3,871 (7.2%) |
+| search for the cited text | 88.7% | 6.8% |
+| the file's hash | 100% | 61.7% |
+
+A second seed gave 446 of 446 and 4.7% (before: 93.7% and 7.4%). Three extra lines each side:
+100% caught, 11.4% false alarms (before 97.3% and 18.5%). The whole function: 100%, 25.5%
+(before 100% and 34.7%). By project, true memories wrongly flagged: axios 74 of 2,871 (2.6%),
+express 110 of 1,000 (11.0%). Express's replayed history is its 2010 to 2014 code, which was
+rewritten constantly. In the warnings read by hand (not all of them), the cited call or `throw`
+had a changed surrounding condition or changed arguments while the answer key's narrower claim (the callee, the
+exception class) still holds; compare the same pattern in the TypeScript tables. Per claim
+kind (seed 0, exact, both projects): calls 11.1%, raises 7.2%, raises-when 4.3%, param 2.8%,
+method 0.7%, constant 0.0%. Rows and scores: `bench/results/js-dev.rows.jsonl.gz`,
+`bench/results/js-dev.json`, `bench/results/js-dev.md`.
+
+Read these with their limits. The detector was tuned on these two projects: before the final
+form, constants had 2.2% false alarms and `export default {...}` was one expression. The 100% is
+partly built in (the claim is about code the citation covers, so a changed citation nearly
+always means a changed claim). Two projects is a small sample, and both are old, mature libraries.
+TypeScript behaviour is unchanged: replays of hono, zod and tRPC (3 start points, jumps 25 and
+100, 15 claims per kind) gave identical rows before and after the change.
+
+A check with no answer key (`bench/js_invariants.py`, which needs Node): all 399 files of the
+two projects were re-emitted by the TypeScript printer (new layout, comments and JSDoc dropped),
+and 9,574 random one-line citations made on the originals were all still verified. Cogni's own
+check is the only judge, so this shows that layout and comments do not matter, not that the
+facts are the right ones.
+
 ## Go on the development projects (not a result)
 
 Go support (`src/cogni/golang.py`, optional `cogni-memory[go]`) has been replayed only on three Go
@@ -458,6 +512,14 @@ python bench/report.py bench/results/unseen-py-v2.rows.jsonl.gz
 git clone https://github.com/aio-libs/aiohttp.git   # and the others, at those commits
 python bench/stalebench.py aiohttp pydantic scrapy celery black --out results.json
 python bench/report.py results.rows.jsonl      # add --chart to redraw the figure
+```
+
+For JavaScript (needs Node and `npm install --no-save typescript@5`; development replay, not an unseen set):
+
+```bash
+git clone https://github.com/expressjs/express && git clone https://github.com/axios/axios
+NODE_PATH=node_modules python bench/stalebench_js.py express axios --out results-js.json
+NODE_PATH=node_modules python bench/js_invariants.py express axios
 ```
 
 For Go (needs the Go toolchain on PATH and `pip install 'cogni-memory[go]'`; this is the

@@ -31,7 +31,7 @@ and some do it without an AI model. Cogni does not claim the idea.
   larger study was judged not feasible as designed
   ([STAGE0-RESULTS.md](../bench/agents/STAGE0-RESULTS.md)). Some of the works below report agent results of some kind
   (small, and from their own authors).
-- Wide language support. It parses Python and TypeScript only.
+- Wide language support. It parses Python, TypeScript and JavaScript, and Go with an optional extra.
 - A measured comparison with the tools below. StaleBench compares Cogni with minimal
   re-implementations of the *ideas* (file hash, symbol hash, AST hash, text search),
   written for that study. They are not these tools, which may do more. Nothing here
