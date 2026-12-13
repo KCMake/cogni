@@ -8,7 +8,7 @@ import unicodedata
 
 from . import textfacts
 from .detectors import MOVED, UNPARSED, VERIFIED
-from .evidence import param_name, parse_file, split_lines
+from .evidence import SIGNATURE, param_name, parse_file, split_lines
 from .renames import renamed_anchor, tidy
 from .store import UNCITED, WIDE_CITATION, Checked, Memory
 from .worktree import WorkTree
@@ -70,7 +70,13 @@ def current_code(tree: WorkTree, path: str, symbol: str, near: int) -> str | Non
 
 
 def replacement(tree: WorkTree, anchor, path: str, scope: str, key: str) -> str | None:
-    """For a changed assignment or default, what it says today."""
+    """For a changed assignment, default or parameter list, what it says today."""
+    if key.startswith(SIGNATURE):
+        source = tree.read(path)
+        parsed = None if source is None else parse_file(path, source)
+        return (
+            next((g.show for g in parsed.signatures if g.scope == scope), None) if parsed else None
+        )
     if " = " in key:
         label = key.split(" = ", 1)[0] + " = "
     elif param_name(key):  # a parameter, possibly now of another kind
@@ -193,6 +199,12 @@ def saved(memory: Memory) -> str:
         out.append(f"  watching {one_line(anchor.path)}:{anchor.start}-{anchor.end}")
         for path, key in anchor.deps:
             out.append(f"  also watching {one_line(anchor.describe(key))} in {one_line(path)}")
+        for scope, key in anchor.signatures:  # the citation shows all of it, so all of it counts
+            out.append(
+                f"  also watching the {one_line(anchor.describe(key))} of {one_line(scope)}: "
+                f"a parameter added, removed or reordered makes this outdated "
+                f"(cite {one_line(anchor.path)}::{one_line(scope)}(name) to watch one parameter)"
+            )
         if size > WIDE_CITATION:
             out.append(
                 f"  Tip: that is {size} lines. A change to any statement in them marks this "

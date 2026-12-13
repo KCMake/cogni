@@ -24,11 +24,12 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 
-from . import golang, textfacts
+from . import golang
 from .detectors import CHANGED, MISSING, MOVED, UNPARSED, VERIFIED, Verdict, check, find_lines
 from .evidence import (
     DETECTOR_LEVEL,
     GO,
+    JAVASCRIPT,
     PYTHON,
     TYPESCRIPT,
     Anchor,
@@ -167,7 +168,8 @@ def parse_citation(tree: WorkTree, citation: str, warnings: list[str] | None = N
 
 
 def _text_note(anchor: Anchor, citation: str) -> str:
-    """For JavaScript, which is only searched as text, say what that cannot see."""
+    """For Go without its grammar and for JavaScript that could not be parsed, which are only
+    searched as text, say what that cannot see."""
     if anchor.path.endswith(GO) and anchor.tkind == "text" and not golang.available():
         return (
             f"Note: {anchor.path} is Go and the Go grammar is not installed ({golang.INSTALL}): "
@@ -175,13 +177,13 @@ def _text_note(anchor: Anchor, citation: str) -> str:
             "compared, so a changed condition around them, a renamed variable they use, or a "
             "moved function will not be noticed."
         )
-    if not anchor.path.lower().endswith(textfacts.JAVASCRIPT):
+    if not anchor.path.lower().endswith(JAVASCRIPT) or not anchor.tkind:
         return ""
     return (
-        f"Note: {anchor.path} is JavaScript, which Cogni does not parse: {citation} is "
-        "checked as text only. The cited lines and the line before them are compared, so "
-        "a changed condition around them, a renamed variable they use, or a moved "
-        "function will not be noticed."
+        f"Note: Cogni cannot parse {anchor.path} (a syntax error, or syntax its grammar does "
+        f"not know, such as Flow types): {citation} is checked as text only. The cited lines "
+        "and the line before them are compared, so a changed condition around them, a renamed "
+        "variable they use, or a moved function will not be noticed."
     )
 
 

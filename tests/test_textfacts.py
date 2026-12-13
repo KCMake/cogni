@@ -397,40 +397,40 @@ function b() {
 """
 
 
-def test_identical_line_elsewhere_in_a_js_file_no_longer_plainly_verifies():
+def test_identical_line_elsewhere_in_a_text_file_no_longer_plainly_verifies():
     before = "function a() {\n  retries = 3;\n}\nfunction b() {\n  other();\n}\n"
     after = "function a() {\n  other();\n}\nfunction b() {\n  retries = 3;\n}\n"
-    found = status("app.js", before, after, 2)
+    found = status("app.lua", before, after, 2)
     assert found.status == VERIFIED
     assert found.cautions == ("found elsewhere in the file, context differs",)
 
 
-def test_js_with_the_same_context_is_plainly_verified_even_after_moving():
+def test_text_with_the_same_context_is_plainly_verified_even_after_moving():
     after = "// header\n\n" + JS.replace("  if (!user) return;\n", "  if (!user) return;\n\n")
-    found = status("app.js", JS, after, 2)
+    found = status("app.lua", JS, after, 2)
     assert found.status == VERIFIED and not found.cautions and found.lines == (4, 4)
 
 
-def test_js_text_that_is_gone_is_outdated_unless_a_copy_remains_elsewhere():
+def test_text_that_is_gone_is_outdated_unless_a_copy_remains_elsewhere():
     gone = JS.replace("retries = 3;", "retries = 4;")
-    assert status("app.js", JS, gone, 3).status == CHANGED
+    assert status("app.lua", JS, gone, 3).status == CHANGED
     copy = JS.replace("retries = 3;\n}\nfunction", "retries = 4;\n}\nfunction")
-    found = status("app.js", JS, copy, 3)  # function b still has the same line
+    found = status("app.lua", JS, copy, 3)  # function b still has the same line
     assert found.status == VERIFIED
     assert found.cautions == ("found elsewhere in the file, context differs",)
 
 
-def test_js_indentation_is_significant():
+def test_text_indentation_is_significant():
     before = "if (a) {\n  x();\n}\n"
-    assert status("a.js", before, "if (a) {\nx();\n}\n", 2).status == CHANGED
-    assert status("a.js", before, "if (a) {\n    x();\n}\n", 2).status == CHANGED
-    assert status("a.js", before, "if (a) {\n  x();   \n}\n", 2).status == VERIFIED
-    assert status("a.js", before, "if (a) {\n  x(  );\n}\n", 2).status == CHANGED
+    assert status("a.lua", before, "if (a) {\nx();\n}\n", 2).status == CHANGED
+    assert status("a.lua", before, "if (a) {\n    x();\n}\n", 2).status == CHANGED
+    assert status("a.lua", before, "if (a) {\n  x();   \n}\n", 2).status == VERIFIED
+    assert status("a.lua", before, "if (a) {\n  x(  );\n}\n", 2).status == CHANGED
 
 
-def test_js_inner_whitespace_and_blank_lines_are_not_significant():
+def test_text_inner_whitespace_and_blank_lines_are_not_significant():
     before = "if (a) {\n  x(1,  2);\n}\n"
-    assert status("a.js", before, "if (a) {\n\n  x(1, 2);\n}\n", 2).status == VERIFIED
+    assert status("a.lua", before, "if (a) {\n\n  x(1, 2);\n}\n", 2).status == VERIFIED
 
 
 def test_first_line_of_a_file_has_no_context_and_is_still_found():
@@ -480,13 +480,11 @@ def test_reproduction_through_the_store_and_the_output(repo):
 
 
 def test_the_output_says_a_text_file_is_checked_as_text_only(repo):
-    (repo / "app.js").write_text(JS)
+    (repo / "app.lua").write_text(JS)
     store = Store()
-    memory = store.remember("a retries three times", ["app.js:3"])
-    assert any("JavaScript" in w and "text only" in w for w in memory.warnings)
-    assert "checked as text only" in render.saved(memory)
+    memory = store.remember("a retries three times", ["app.lua:3"])
     text = render.checked(store.verify(memory), store.tree())
-    assert "(checked as text only: JavaScript is not parsed)" in text
+    assert "(checked as text only)" in text
 
 
 def test_a_caution_is_shown_for_a_block_found_elsewhere(repo):
@@ -686,7 +684,7 @@ def test_many_nested_containers_in_json_stay_fast():
 
 def test_binary_and_odd_bytes_do_not_crash():
     blob = "\x00\x01\x02{[:::---\ufffd\n" * 50
-    for path in ("a.yml", "a.json", "a.toml", "a.ini", "a.js", "a.properties"):
+    for path in ("a.yml", "a.json", "a.toml", "a.ini", "a.lua", "a.properties"):
         anchor = capture(path, blob + "x: 1\n", 51, 51)
         check(anchor, _Tree({path: blob + "x: 2\n"}))
         check(anchor, _Tree({path: "\x00"}))

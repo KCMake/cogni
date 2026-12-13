@@ -1,8 +1,13 @@
-"""The same facts as `evidence.py` records for Python, taken from TypeScript.
+"""The same facts as `evidence.py` records for Python, taken from TypeScript and JavaScript.
 
 Parsing is done by tree-sitter. As with Python, formatting, comments, quote style
 and type annotations on code are ignored. Inside `interface`, `type` and `enum`
 declarations the types *are* the content, so there they are kept.
+
+JavaScript (`.js .jsx .mjs .cjs`) is read with the TSX grammar, which accepts it all
+(JSX included) and gives the same node names, so one collector serves both. With `js=True`
+the collector also understands CommonJS: `module.exports = ...`, `exports.x = ...`,
+`Foo.prototype.m = function () {}` and `require()`.
 """
 
 from __future__ import annotations
@@ -280,7 +285,8 @@ FUNCTION_NODES = {
 
 
 class _Collector:
-    def __init__(self) -> None:
+    def __init__(self, js: bool = False) -> None:
+        self.js = js  # a JavaScript file: CommonJS assignments and `require` mean something
         self.units: list[Unit] = []
         self.scopes: dict[str, tuple[int, int]] = {}
         self.guards: tuple[str, ...] = ()
@@ -460,6 +466,8 @@ class _Collector:
                     return
                 if _kids(node)[0].type == "string":  # "use strict" and friends
                     return
+                if self.js and scope == MODULE and self.assignment(node, scope):
+                    return
             if kind == "return_statement" and _kids(node):  # same fact as `=> value`
                 value = _kids(node)[0]
                 self.plain(scope, node, value, "return ", _show(node))
@@ -479,6 +487,8 @@ class _Collector:
                 self.function(scope, "default", inner, node, decorators)
             elif inner is not None and inner.type == "class":
                 self.klass(scope, "default", inner, node, decorators)
+            elif self.js and inner is not None and inner.type == "object" and _kids(inner):
+                self.object_scope(scope, "default", inner, node)  # like `module.exports = {...}`
             else:
                 self.plain(scope, node, value, "default = ")
             return
@@ -592,6 +602,109 @@ class _Collector:
             self.statements(inside, scope)
             self.guards = outer
 
+    # -- CommonJS and prototype-style JavaScript -----------------------------
+
+    def assignment(self, node: Node, scope: str) -> bool:
+        """A module-level `module.exports = ...`, `exports.x = ...` or `Foo.prototype.m = ...`.
+
+        Functions, classes and object literals assigned this way get a scope of their own,
+        named by the assigned path without `.prototype` (`Foo.m`, `exports.render`,
+        `module.exports.make`), so parameters and defaults can be cited like those of a
+        declared function. Anything else is one statement, keyed by what it assigns. True
+        when handled here; False leaves the statement to the general rule."""
+        inner: Node | None = _kids(node)[0]
+        targets: list[str] = []
+        while inner is not None and inner.type == "assignment_expression":
+            if not any(c.type == "=" for c in inner.children):  # `||=`, `+=`
+                return False
+            targets.append(_chain(inner.child_by_field_name("left")))
+            inner = _unwrap(inner.child_by_field_name("right"))
+        if inner is None or not targets or not all(targets):
+            return False
+        exported = [t for t in targets if t in ("module.exports", "exports")]
+        if len(targets) > 1 and len(exported) != len(targets):
+            return False  # `a.b = c.d = value` names two things; keep it one statement
+        name = "module.exports" if len(targets) > 1 else _without_prototype(targets[0])
+        if inner.type in FUNCTION_VALUES:
+            self.function(scope, name, inner, node, [])
+        elif inner.type == "class":
+            self.klass(scope, name, inner, node, [])
+        elif inner.type == "object" and _kids(inner):
+            self.object_scope(scope, name, inner, node)
+            if name == "module.exports":
+                self.exported_properties(inner)
+        else:
+            self.plain(scope, node, inner, f"{name} = ", f"{name} = {_show(inner)}")
+            attribute = name.removeprefix("module.").removeprefix("exports.")
+            # Only UPPER_CASE: a lowercase export could share its name with a local variable
+            # or parameter of the same file, and a read of that would look like a dependency.
+            if attribute != name and "." not in attribute and is_constant_name(attribute):
+                # `exports.NAME = 3`. The key is the one `module.exports = { NAME: 3 }` and
+                # `const NAME = 3` give, so rewriting one as another is not a change.
+                key = f"{attribute} = {mark(inner)}"
+                self.readable[key] = f"{name} = {_show(inner)}"
+                self.constants.setdefault(attribute, key)
+        return True
+
+    def object_scope(self, scope: str, name: str, value: Node, node: Node) -> None:
+        """An object literal that is assigned or exported is a scope of its own, so that one
+        property can be cited; citing all of it also watches for properties being added."""
+        key, show = f"{name} = {mark(value)}", f"{name} = {_show(value)}"
+        self.readable[key] = show
+        first, last = node.start_point.row + 1, node.end_point.row + 1
+        self.units.append(
+            Unit(scope, first, last, key, _refs(value), self.guards, show, whole=True)
+        )
+        inside = self.scope(scope, name, node)
+        self.header(inside, node, "object")
+        self.properties(value, inside)
+
+    def exported_properties(self, node: Node) -> None:
+        """`module.exports = { NAME: 3 }` defines constants that other files may read."""
+        for item in _kids(node):
+            if item.type != "pair":
+                continue
+            name = _string(item.child_by_field_name("key"))
+            raw = item.child_by_field_name("value")
+            value = _unwrap(raw)
+            if value is None or value.type in FUNCTION_VALUES | {"class"}:
+                continue
+            if value.type == "object" and _kids(value):
+                continue
+            if is_constant_name(name):
+                self.constants.setdefault(name, f"{name} = {mark(raw)}")
+
+    def requires(self, target: Node, value: Node) -> None:
+        """Remember where `const x = require("m")` and its destructured forms come from, so
+        that constants read through `x` can be followed into `m` like ES imports."""
+        call: Node | None = value
+        member = ""
+        if value.type == "member_expression":  # require("m").name
+            prop = value.child_by_field_name("property")
+            if prop is None or prop.type != "property_identifier":
+                return
+            member, call = _text(prop), _unwrap(value.child_by_field_name("object"))
+        module = _required(call)
+        if module is None:
+            return
+        if target.type == "identifier":
+            self.imports[_text(target)] = (0, module, member or "*")
+        elif target.type == "object_pattern" and not member:
+            for item in _kids(target):
+                if item.type == "shorthand_property_identifier_pattern":
+                    name = _text(item)
+                    self.imports[name] = (0, module, name)
+                elif item.type == "object_assignment_pattern":
+                    name = _text(item.child_by_field_name("left"))
+                    self.imports[name] = (0, module, name)
+                elif item.type == "pair_pattern":
+                    local = item.child_by_field_name("value")
+                    if local is not None and local.type == "assignment_pattern":
+                        local = local.child_by_field_name("left")
+                    if local is not None and local.type == "identifier":
+                        key = _string(item.child_by_field_name("key"))
+                        self.imports[_text(local)] = (0, module, key)
+
     # -- declarations --------------------------------------------------------
 
     def declarator(self, node: Node, statement: Node, scope: str, constant: bool) -> None:
@@ -601,9 +714,13 @@ class _Collector:
         if target is None:
             return
         if target.type != "identifier":  # destructuring
+            if self.js and scope == MODULE and value is not None:
+                self.requires(target, value)
             self.add(scope, node, mark(target, raw), _show(node), refs=_refs(raw))
             return
         name = _text(target)
+        if self.js and scope == MODULE and value is not None:
+            self.requires(target, value)
         if constant and raw is not None and not (value is not None and value.type in KINDLESS):
             # `const` is a fact: `let` allows a later assignment. The reverse is not a loss,
             # and nothing is recorded for `let` and `var`, which differ only in scope.
@@ -621,7 +738,9 @@ class _Collector:
         else:
             key, show = f"{name} = {mark(raw)}", f"{name} = {_show(raw)}"
             self.readable[key] = show
-            if scope == MODULE and constant and (is_constant_name(name) or _is_literal(value)):
+            # Old JavaScript says `var` where new code says `const`: UPPER_CASE ones are constants.
+            fixed = constant or (self.js and is_constant_name(name))
+            if scope == MODULE and fixed and (is_constant_name(name) or _is_literal(value)):
                 self.constants[name] = key
             if value is not None and value.type == "object" and _kids(value):
                 # `const config = { ... }` is a scope, so one property can be cited.
@@ -741,6 +860,14 @@ class _Collector:
             name = _text(_kids(pattern)[0]) if _kids(pattern) else ""
             self.add(scope, node, f"vararg {name}", f"vararg {name}")
         elif pattern.type == "object_pattern":  # ({ a, b = 3 }: Props)
+            if self.js and default is not None:  # ({ a, b } = {}): the default of the whole
+                self.add(
+                    scope,
+                    node,
+                    f"param {{}}={mark(default)}",
+                    f"param {{}}={_show(default)}",
+                    refs=_refs(default),
+                )
             for item in _kids(pattern):
                 self.destructured(scope, item)
         else:
@@ -761,6 +888,9 @@ class _Collector:
             value = item.child_by_field_name("value")
             if value is not None and value.type == "assignment_pattern":
                 default = value.child_by_field_name("right")
+            if self.js and value is not None and value.type == "object_pattern":
+                for inner in _kids(value):  # { a: { b = 1 } }
+                    self.destructured(scope, inner)
         elif item.type == "rest_pattern":
             name = _text(_kids(item)[0]) if _kids(item) else ""
         else:
@@ -875,6 +1005,41 @@ def _string(node: Node | None) -> str:
     return _text(node)
 
 
+def _chain(node: Node | None) -> str:
+    """`a.b.c` for a chain of plain names, else an empty string."""
+    if node is None:
+        return ""
+    if node.type == "identifier":
+        return _text(node)
+    if node.type == "member_expression":
+        owner = _chain(node.child_by_field_name("object"))
+        prop = node.child_by_field_name("property")
+        if owner and prop is not None and prop.type == "property_identifier":
+            return f"{owner}.{_text(prop)}"
+    return ""
+
+
+def _without_prototype(chain: str) -> str:
+    """`Foo.prototype.bar` is the method `Foo.bar`; `Foo.prototype` alone stays as it is."""
+    parts = chain.split(".")
+    last = len(parts) - 1
+    return ".".join(p for i, p in enumerate(parts) if not (p == "prototype" and 0 < i < last))
+
+
+def _required(call: Node | None) -> str | None:
+    """The module named by `require("m")`, if `call` is exactly that."""
+    if call is None or call.type != "call_expression":
+        return None
+    function = call.child_by_field_name("function")
+    arguments = call.child_by_field_name("arguments")
+    if function is None or _text(function) != "require" or arguments is None:
+        return None
+    items = _kids(arguments)
+    if len(items) != 1 or items[0].type != "string":
+        return None
+    return _string(items[0])
+
+
 def _is_literal(node: Node | None) -> bool:
     if node is None:
         return False
@@ -922,15 +1087,18 @@ def _tree(source: str, tsx: bool):
 
 
 @bounded()
-def parse(source: str, tsx: bool = False, before_v5: bool = False) -> Parsed | None:
-    """Parse TypeScript source; None if the grammar cannot read all of it.
+def parse(
+    source: str, tsx: bool = False, before_v5: bool = False, js: bool = False
+) -> Parsed | None:
+    """Parse TypeScript (or, with `js`, JavaScript) source; None if the grammar cannot read
+    all of it.
 
     With `before_v5` the JSX is described the way Cogni did before DETECTOR_LEVEL 5, when a
     comment child `{/* x */}` counted as content. An anchor written then is compared with that."""
     tree = _tree(source, tsx)
     if tree is None:
         return None
-    collector = _Collector()
+    collector = _Collector(js)
     token = _BEFORE_V5.set(before_v5)
     try:
         collector.statements(_kids(tree.root_node), MODULE)

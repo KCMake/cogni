@@ -87,12 +87,14 @@ def test_the_control_without_rename_following_is_outdated_as_before():
     assert got.status == MISSING and not got.renames
 
 
-def test_rename_and_a_new_parameter_is_followed_when_the_cited_fact_holds():
+def test_rename_and_a_new_parameter_is_followed_when_the_cited_fact_is_in_the_body():
     after = renamed(FUNC, "fetch_all", "fetch_many").replace(
         "retries=3):", "retries=3, proxy=None):"
     )
-    got = judge({"a.py": FUNC}, {"a.py": after}, "a.py", "timeout=30")
+    got = judge({"a.py": FUNC}, {"a.py": after}, "a.py", "raise ValueError")
     assert got.status == MOVED and got.renames[0][2] == "fetch_many"
+    # citing the `def` line shows the whole parameter list, so the new parameter is a change
+    assert judge({"a.py": FUNC}, {"a.py": after}, "a.py", "timeout=30").status == CHANGED
 
 
 def test_rename_and_a_different_cited_fact_is_outdated_and_names_the_change():
@@ -610,3 +612,34 @@ def test_a_rename_that_makes_the_symbol_private_is_not_followed():
 def test_a_typescript_method_made_private_is_not_followed():
     after = ts("take(", "#take(")
     assert judge({"a.ts": TS}, {"a.ts": after}, "a.ts", "wait = 100").status == MISSING
+
+
+# --- together with the whole-parameter-list check --------------------------------------------
+
+
+def test_a_renamed_function_whose_parameter_list_changed_is_not_moved_clean():
+    after = renamed(FUNC, "fetch_all", "fetch_many").replace(
+        "retries=3):", "retries=3, proxy=None):"
+    )
+    got = judge({"a.py": FUNC}, {"a.py": after}, "a.py", "def fetch_all")
+    assert got.renames == (("scope", "fetch_all", "fetch_many"),)
+    assert got.status == CHANGED and not got.trusted
+    assert any(key.startswith("params ") and scope == "fetch_many" for scope, key in got.lost)
+
+
+def test_a_renamed_function_with_the_same_parameter_list_stays_moved():
+    after = renamed(FUNC, "fetch_all", "fetch_many")
+    got = judge({"a.py": FUNC}, {"a.py": after}, "a.py", "def fetch_all")
+    assert got.status == MOVED and got.renames
+    assert (
+        judge({"a.py": FUNC}, {"a.py": after}, "a.py", "def fetch_all", use_signatures=False).status
+        == MOVED
+    )
+
+
+def test_a_reordered_parameter_list_after_a_rename_is_outdated():
+    after = renamed(FUNC, "fetch_all", "fetch_many").replace(
+        "timeout=30, retries=3", "retries=3, timeout=30"
+    )
+    got = judge({"a.py": FUNC}, {"a.py": after}, "a.py", "def fetch_all")
+    assert got.status == CHANGED

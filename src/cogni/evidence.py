@@ -23,7 +23,10 @@ from .cache import bounded
 CAUTION_LEVEL = 1  # raised when anchors record something new that cautions use
 # Raised when fact keys change. Anchors written before the change (level 0) are matched with
 # the old keys, so a memory made by an earlier Cogni does not turn into a false alarm.
-DETECTOR_LEVEL = 5
+# Level 6: JavaScript files are parsed (before, they were matched as text), with CommonJS
+# facts. Levels 5 and 6 describe Python and TypeScript the same way, so the only effect on
+# memories made before level 6 is that a Cogni older than 6 refuses to read the new ones.
+DETECTOR_LEVEL = 6
 SHAPE_LIMIT = 300  # most hashes an anchor keeps of the code around what it cites
 MODULE = ""  # scope name for code that is not inside any function or class
 
@@ -33,6 +36,9 @@ DECLARED = "const "
 
 PYTHON = (".py", ".pyi")
 TYPESCRIPT = (".ts", ".tsx", ".mts", ".cts")
+# JavaScript is read with the TSX grammar (a superset; see docs/HOW_IT_WORKS.md).
+JAVASCRIPT = (".js", ".jsx", ".mjs", ".cjs")
+TS_JS = TYPESCRIPT + JAVASCRIPT  # every file that typescript.py reads
 GO = (".go",)  # parsed only when the optional `cogni-memory[go]` grammar is installed
 
 
@@ -40,9 +46,11 @@ def parse_file(path: str, source: str) -> Parsed | None:
     """Facts for a file in a supported language, or None."""
     if path.endswith(PYTHON):
         return parse(source)
-    if path.endswith(TYPESCRIPT):
-        from . import typescript  # loaded only when a TypeScript file is involved
+    if path.endswith(TS_JS):
+        from . import typescript  # loaded only when a TypeScript or JavaScript file is involved
 
+        if path.endswith(JAVASCRIPT):
+            return typescript.parse(source, True, js=True)  # JSX is common in .js files
         return typescript.parse(source, path.endswith(".tsx"))
     if path.endswith(GO):
         from . import golang  # None when the Go grammar is not installed
@@ -114,7 +122,7 @@ def cannot_parse(path: str, source: str, remembered: str = "") -> str:
     to read (for example the memory was made on 3.14 and is checked on 3.11).
     `remembered` is the Python version the memory was made under, if known.
     """
-    if path.endswith(TYPESCRIPT):
+    if path.endswith(TS_JS):
         return (
             f"{path} cannot be parsed (a syntax error, or syntax that Cogni's TypeScript "
             "grammar does not know), so Cogni cannot check the cited code"
@@ -180,6 +188,26 @@ class Unit:
     exits: tuple[str, ...] = ()  # earlier checks in the function that can leave it
 
 
+SIGNATURE = "params "  # key prefix of a whole parameter list; see Signature
+
+
+@dataclass(frozen=True)
+class Signature:
+    """The whole parameter list of one def: what "`f` takes a, b, c" is about.
+
+    It is anchored only when a citation shows all of it and stays inside the def's header
+    (decorators, `def` line, parameters), so that an added, removed, renamed or reordered
+    parameter is noticed, which the per-parameter facts alone cannot do for a new one."""
+
+    scope: str
+    key: str  # SIGNATURE + hash of the kinds and names in call order; not defaults or hints
+    show: str  # "parameters (a, b, *args, c, **kw)", for messages only
+    first: int  # the first line that holds a parameter other than a leading self or cls
+    last: int  # the last line that holds a parameter or its default
+    top: int  # the first decorator, or the `def` line
+    header_end: int  # the last line before the body (the `def` line for a one-liner)
+
+
 @dataclass
 class Parsed:
     units: list[Unit]
@@ -197,6 +225,7 @@ class Parsed:
     # Units of a def that a later def of the same name in the same block has replaced.
     # They are not facts about the code that runs; kept only to read old memories.
     shadowed: list[Unit] = field(default_factory=list)
+    signatures: list[Signature] = field(default_factory=list)  # Python defs with parameters
 
     def keys(self, scope: str) -> set[str]:
         return {u.key for u in self.units if u.scope == scope}
@@ -339,6 +368,49 @@ def _params(fn: ast.FunctionDef | ast.AsyncFunctionDef):
         yield "kwarg", a.kwarg, None
 
 
+def _signature(scope: str, fn: ast.FunctionDef | ast.AsyncFunctionDef) -> Signature | None:
+    """The parameter list of a def as one fact; None if it has no parameter besides self/cls.
+
+    Positional parameters keep their order and kind (positional-only or not), keyword-only
+    ones are a set because their order changes nothing for a caller, defaults and type
+    hints are left out (a default is a fact of its own, hints are not tracked)."""
+    a = fn.args
+    positional = a.posonlyargs + a.args
+    called = [
+        f"{'posonly' if i < len(a.posonlyargs) else 'param'} {x.arg}"
+        for i, x in enumerate(positional)
+    ]
+    shown = [x.arg for x in a.posonlyargs] + (["/"] if a.posonlyargs else [])
+    shown += [x.arg for x in a.args]
+    if a.vararg:
+        called.append(f"vararg {a.vararg.arg}")
+        shown.append(f"*{a.vararg.arg}")
+    elif a.kwonlyargs:
+        shown.append("*")
+    called += sorted(f"kwonly {x.arg}" for x in a.kwonlyargs)
+    shown += [x.arg for x in a.kwonlyargs]
+    if a.kwarg:
+        called.append(f"kwarg {a.kwarg.arg}")
+        shown.append(f"**{a.kwarg.arg}")
+    nodes: list[ast.arg | ast.expr] = [
+        *positional,
+        *a.kwonlyargs,
+        *a.defaults,
+        *(d for d in a.kw_defaults if d),
+    ]
+    nodes += [n for n in (a.vararg, a.kwarg) if n]
+    if positional and positional[0].arg in ("self", "cls"):
+        nodes.remove(positional[0])
+    if not any(isinstance(n, ast.arg) for n in nodes):
+        return None
+    first = min(n.lineno for n in nodes)
+    last = max(getattr(n, "end_lineno", None) or n.lineno for n in nodes)
+    top = min([fn.lineno] + [d.lineno for d in fn.decorator_list])
+    header_end = max(fn.lineno, fn.body[0].lineno - 1, last)
+    key = SIGNATURE + "#" + digest("|".join(called))
+    return Signature(scope, key, f"parameters ({', '.join(shown)})", first, last, top, header_end)
+
+
 PLAIN_DECORATORS = {
     "staticmethod",
     "classmethod",
@@ -398,6 +470,7 @@ class _Collector:
         self.readable: dict[str, str] = {}
         self.layout: dict[tuple[str, str], list[tuple[str, ...]]] = {}
         self.shadowed: list[Unit] = []  # units of defs that a later def replaced
+        self.signatures: list[Signature] = []
 
     def swallows(self, names: list[str], what: str) -> tuple[str, ...]:
         """Cautions-only marker for code that runs where errors are swallowed."""
@@ -448,11 +521,12 @@ class _Collector:
         outer = self.exits
         replaced = _replaced(statements)
         for i, node in enumerate(statements):
-            before = len(self.units)
+            before, before_signatures = len(self.units), len(self.signatures)
             self.statement(node, scope)
             if i in replaced:  # what a def that is overridden says is not true of the code
                 self.shadowed += self.units[before:]
                 del self.units[before:]
+                del self.signatures[before_signatures:]
             self.exits += self.leaves(node)
         self.exits = outer
 
@@ -611,6 +685,8 @@ class _Collector:
             header = "async def" if isinstance(node, ast.AsyncFunctionDef) else "def"
             self.units.append(Unit(name, node.lineno, node.lineno, header, show=header))
             self.order(name, node.args.posonlyargs + node.args.args)
+            if signature := _signature(name, node):
+                self.signatures.append(signature)
             for kind, arg, default in _params(node):
                 # Type annotations are left out on purpose: typing clean-ups
                 # rarely change what a function does.
@@ -654,7 +730,9 @@ def parse(source: str) -> Parsed | None:
     parsed = Parsed(collector.units, collector.scopes, bases=collector.bases)
     parsed.shadowed = collector.shadowed
     parsed.layout = collector.layout
+    parsed.signatures = collector.signatures
     parsed.readable = {u.key: u.show for u in collector.units} | collector.readable
+    parsed.readable |= {sig.key: sig.show for sig in collector.signatures}
     classes = {u.scope for u in collector.units if u.key == "class"}
     for unit in collector.units:
         name = unit.key.split(" = ", 1)[0]
@@ -679,7 +757,7 @@ def parse(source: str) -> Parsed | None:
 
 def import_target(tree, from_path: str, level: int, dotted: str) -> str | None:
     """The repository file behind `from <dotted> import ...`, if it is ours."""
-    if from_path.endswith(TYPESCRIPT):
+    if from_path.endswith(TS_JS):
         return _typescript_target(tree, from_path, dotted)
     tail = dotted.split(".") if dotted else []
     if level:
@@ -697,15 +775,24 @@ def import_target(tree, from_path: str, level: int, dotted: str) -> str | None:
 
 
 def _typescript_target(tree, from_path: str, specifier: str) -> str | None:
-    """The file behind `import ... from "./x"`. Package imports are not followed."""
+    """The file behind `import ... from "./x"` or `require("./x")`. Package imports are not
+    followed. TypeScript files are tried first, then JavaScript ones, so a `.js` specifier
+    that stands for a `.ts` file (ESM-style TypeScript) still finds the `.ts` file."""
     if not specifier.startswith("."):
         return None
     base = posixpath.normpath(posixpath.join(posixpath.dirname(from_path), specifier))
-    if base.endswith((".js", ".jsx", ".mjs", ".cjs")):  # ESM-style TypeScript
+    written = base
+    if base.endswith(JAVASCRIPT):  # ESM-style TypeScript
         base = base.rsplit(".", 1)[0]
     candidates = [base] if base.endswith(TYPESCRIPT) else []
     candidates += [f"{base}{suffix}" for suffix in TYPESCRIPT]
     candidates += [posixpath.join(base, "index.ts"), posixpath.join(base, "index.tsx")]
+    found = next((c for c in candidates if tree.read(c) is not None), None)
+    if found is not None:
+        return found
+    candidates = [written] if written.endswith(JAVASCRIPT) else []
+    candidates += [f"{base}{suffix}" for suffix in JAVASCRIPT]
+    candidates += [posixpath.join(base, f"index{suffix}") for suffix in JAVASCRIPT]
     return next((c for c in candidates if tree.read(c) is not None), None)
 
 
@@ -858,7 +945,7 @@ def _check_types(data: dict) -> None:
     for name in ("path", "symbol"):  # shown on their own lines in the output
         if not data.get(name, "").isprintable():
             raise ValueError(f"{name} contains control characters")
-    for name, length in (("facts", 2), ("deps", 2), ("reads", 3), ("tfacts", 2)):
+    for name, length in (("facts", 2), ("deps", 2), ("reads", 3), ("tfacts", 2), ("signatures", 2)):
         if not all(strings(item, length) for item in data.get(name, [])):
             raise ValueError(f"{name} is malformed")
     if not all(p.isprintable() for p, _ in data.get("deps", [])):
@@ -890,6 +977,10 @@ class Anchor:
     guards: list[tuple[str, str, list[str]]] = field(default_factory=list)
     exits: list[tuple[str, str, list[str]]] = field(default_factory=list)  # for cautions
     layout: list[tuple[str, str, list[str]]] = field(default_factory=list)  # for cautions
+    # (scope, key) of each whole parameter list that the citation showed; see Signature. A
+    # field of its own, not part of `facts`, so an older Cogni ignores it instead of
+    # reading a fact it cannot find as a change. Empty in anchors written before it existed.
+    signatures: list[tuple[str, str]] = field(default_factory=list)
     caution_level: int = 0  # 0: written before `layout` and the "~" exits existed
     detector: int = 0  # DETECTOR_LEVEL that wrote the keys in `facts` and `guards`; 0 before 4
     shape: str = ""  # hashes of the enclosing code, used to recognise a move
@@ -899,8 +990,9 @@ class Anchor:
     sshape: str = ""
     readable: dict[str, str] = field(default_factory=dict)  # for messages only
     python: str = ""  # "3.14": the Python that read this file when it was cited
-    # Files that are neither Python nor TypeScript (see textfacts.py). Anchors written
-    # before these existed have tkind "" and are checked as they always were.
+    # Files that are neither Python nor TypeScript (see textfacts.py), and JavaScript that
+    # was saved before Cogni parsed it or that it could not parse. Anchors written before
+    # these existed have tkind "" and are checked as they always were.
     tkind: str = ""  # "yaml", "json", "toml", "ini" (key paths) or "text"
     tfacts: list[tuple[str, str]] = field(default_factory=list)  # (key path, value)
     tcontext: str = ""  # hash of the line before the cited block; "" if there was none
@@ -919,6 +1011,7 @@ class Anchor:
         data["facts"] = [tuple(f) for f in data.get("facts", [])]
         data["deps"] = [tuple(d) for d in data.get("deps", [])]
         data["tfacts"] = [tuple(f) for f in data.get("tfacts", [])]
+        data["signatures"] = [tuple(f) for f in data.get("signatures", [])]
         data["reads"] = [tuple(r) for r in data.get("reads", [])]
         data["guards"] = [(s, k, list(g)) for s, k, g in data.get("guards", [])]
         data["exits"] = [(s, k, list(g)) for s, k, g in data.get("exits", [])]
@@ -977,7 +1070,7 @@ def as_written_before_v4(parsed: Parsed) -> Parsed:
 def parse_as_written(path: str, source: str, level: int) -> Parsed | None:
     """The file's facts, in the vocabulary of an anchor written at DETECTOR_LEVEL `level`."""
     parsed = parse_file(path, source)
-    if parsed is None or level >= DETECTOR_LEVEL:
+    if parsed is None or level >= 5:  # levels 5 and 6 describe Python and TypeScript alike
         return parsed
     if path.endswith(PYTHON):
         return as_written_before_v5(parsed) if level == 4 else as_written_before_v4(parsed)
@@ -1088,6 +1181,12 @@ def capture(
     # copy is noticed even though the other still exists.
     wanted = {(u.scope, u.key) for u in cited}
     anchor.facts = sorted((u.scope, u.key) for u in parsed.units if (u.scope, u.key) in wanted)
+    if not only and level >= DETECTOR_LEVEL:  # a one-parameter citation is about that parameter
+        anchor.signatures = sorted(
+            (g.scope, g.key)
+            for g in parsed.signatures
+            if g.top <= start <= g.first and g.last <= end <= g.header_end
+        )
     # Remember what each cited statement runs under, including "nothing": putting
     # it behind a new condition changes when it happens.
     # (A definition made under `if PY2:` says nothing new about its parameters.)
@@ -1140,6 +1239,7 @@ def capture(
                 readable[key] = other.readable.get(key, key)
     anchor.deps, anchor.reads = sorted(deps), sorted(reads)
     used = {k for _, k in anchor.facts} | {k for _, k in anchor.deps}
+    used |= {k for _, k in anchor.signatures}
     used |= {g.removeprefix("else of ") for _, _, guards in anchor.guards for g in guards}
     used |= {e for _, _, checks in anchor.exits for e in checks}
     used |= {i.split("\t", 1)[1] for _, _, items in anchor.layout for i in items}

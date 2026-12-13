@@ -127,6 +127,7 @@ def renamed_anchor(anchor: Anchor, renames: tuple[Rename, ...]) -> Anchor:
         exits=[(_scope(s, renames), k, list(e)) for s, k, e in anchor.exits],
         layout=[(_scope(s, renames), k, list(i)) for s, k, i in anchor.layout],
         reads=[(n, _scope(s, renames), k) for n, s, k in anchor.reads],
+        signatures=[(_scope(s, renames), k) for s, k in anchor.signatures],
         readable=readable,
     )
 

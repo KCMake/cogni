@@ -1,4 +1,4 @@
-"""Checking files that are neither Python nor TypeScript.
+"""Checking files that are neither Python, TypeScript nor (parsable) JavaScript.
 
 Two cases, both without any dependency:
 
@@ -6,7 +6,8 @@ Two cases, both without any dependency:
   key a *path* (`prod.debug`, `servers[0].port`) and a value. A citation records the
   path and value of the cited lines, so moving `debug: false` from under `prod:` to
   under `dev:` is a change, and reformatting, comments and blank lines are not.
-* Everything else (`.js`, shell, Dockerfile, Markdown, ...) is matched as text. The
+* Everything else (shell, Dockerfile, Markdown, ...) is matched as text, and so is
+  JavaScript saved before Cogni parsed it, or in a file it could not parse. The
   cited block must appear with the same leading indentation, and with the same line
   before it. If it appears only with a different line before it, the answer carries a
   caution instead of a plain VERIFIED.
@@ -26,7 +27,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
-from .evidence import GO, PYTHON, TYPESCRIPT, digest, split_lines
+from .evidence import GO, JAVASCRIPT, PYTHON, TYPESCRIPT, digest, split_lines
 
 if sys.version_info >= (3, 11):
     import tomllib
@@ -42,7 +43,6 @@ MAX_FACTS = 300
 MAX_VALUE = 400
 
 STRUCTURED = ("yaml", "json", "toml", "ini")
-JAVASCRIPT = (".js", ".jsx", ".mjs", ".cjs")
 
 
 class _Bail(Exception):
@@ -899,5 +899,10 @@ def limits_note(anchor) -> str:
             return ""
         return "checked as text only: Go is not parsed here (pip install 'cogni-memory[go]')"
     if anchor.path.lower().endswith(JAVASCRIPT):
-        return "checked as text only: JavaScript is not parsed"
+        if not anchor.tkind:  # parsed: its facts are checked like TypeScript's
+            return ""
+        return (
+            "checked as text only: this JavaScript was saved without a syntax check (an older "
+            "Cogni, or a file Cogni could not parse); cite it again to check its syntax"
+        )
     return "checked as text only"

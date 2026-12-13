@@ -21,9 +21,10 @@ from .evidence import (
     CAUTION_LEVEL,
     DETECTOR_LEVEL,
     GO,
+    JAVASCRIPT,
     MODULE,
     PYTHON,
-    TYPESCRIPT,
+    TS_JS,
     Anchor,
     cannot_parse,
     digest,
@@ -54,7 +55,7 @@ VERIFIED, MOVED, CHANGED, MISSING = "verified", "moved", "changed", "missing"
 UNPARSED = "unparsed"
 LINE_NUMBERS = "; or cite line numbers instead, which are checked as plain text"
 TRUSTED = (VERIFIED, MOVED)
-PYTHON_OR_TS = (*PYTHON, *TYPESCRIPT)
+PYTHON_OR_TS = (*PYTHON, *TS_JS)
 
 
 @dataclass
@@ -241,6 +242,22 @@ def _lost_guards(anchor: Anchor, tree: Tree, home: str) -> tuple:
     )
 
 
+def _lost_signatures(anchor: Anchor, tree: Tree, home: str) -> tuple[tuple[str, str], ...]:
+    """Cited parameter lists that no longer read the same: a parameter was added, removed,
+    renamed, reordered or changed kind (positional-only, keyword-only)."""
+    source = tree.read(home)
+    parsed = None if source is None else parse_file(home, source)
+    if parsed is None:
+        return ()
+    have = {(g.scope, g.key) for g in parsed.signatures}
+    # A def that is gone, or has no parameter left, is reported as lost facts already.
+    return tuple(
+        (scope, key)
+        for scope, key in anchor.signatures
+        if (scope, key) not in have and any(g.scope == scope for g in parsed.signatures)
+    )
+
+
 def _changed_exits(anchor: Anchor, tree: Tree, home: str) -> tuple[str, ...]:
     """Early checks before a cited statement that were removed, changed or added.
 
@@ -383,6 +400,7 @@ def check(
     use_deps: bool = True,
     use_guards: bool = True,
     follow_renames: bool = True,
+    use_signatures: bool = True,
 ) -> Verdict:
     """The Cogni detector: are the cited facts, and what they rely on, intact?"""
     if anchor.detector > DETECTOR_LEVEL:  # keys this Cogni cannot read would look like changes
@@ -397,6 +415,8 @@ def check(
     unreadable = ""
     if use_guards and verdict.trusted and anchor.guards:
         extra += _lost_guards(anchor, tree, verdict.path)
+    if use_signatures and verdict.trusted and anchor.signatures:
+        extra += _lost_signatures(anchor, tree, verdict.path)
     if use_deps and anchor.deps:
         lost_deps, unreadable = _lost_deps(anchor, tree, verdict.path)
         extra += lost_deps
@@ -433,7 +453,9 @@ def _check_facts(
     if not anchor.facts:  # not Python, or only comments/docstrings were cited
         if source is None:
             return Verdict(MISSING, anchor.path)
-        if anchor.tkind and not anchor.path.endswith(PYTHON_OR_TS):
+        # JavaScript saved before Cogni parsed it (or that it could not parse) is text-only too.
+        text_only = not anchor.path.endswith(PYTHON_OR_TS) or anchor.path.endswith(JAVASCRIPT)
+        if anchor.tkind and text_only:
             from . import textfacts  # key paths for YAML/JSON/TOML/INI, else text with context
 
             found = textfacts.check(anchor, source)
@@ -455,7 +477,7 @@ def _check_facts(
     # function or class is gone from here, and exactly one other file has it.
     here = parse_file(anchor.path, source) if source is not None else None
     if source is not None and here is None:  # this Python cannot read the file
-        if anchor.path.endswith(TYPESCRIPT):
+        if anchor.path.endswith(TS_JS):
             # Most likely syntax the grammar does not know, so compare the text. If the
             # cited text is gone, that is evidence of a change.
             span = find_lines(source, anchor.text, anchor.start)
@@ -628,6 +650,11 @@ def cogni_no_renames(anchor: Anchor, tree: Tree) -> bool:
     return not check(anchor, tree, follow_renames=False).trusted
 
 
+def cogni_no_signatures(anchor: Anchor, tree: Tree) -> bool:
+    """Control: a parameter added next to the cited ones goes unnoticed (before this check)."""
+    return not check(anchor, tree, use_signatures=False).trusted
+
+
 def cogni_no_moves(anchor: Anchor, tree: Tree) -> bool:
     """Control: syntax-tree facts only, without following moved code."""
     return not check(anchor, tree, follow_moves=False).trusted
@@ -646,5 +673,6 @@ DETECTORS: dict[str, Callable[[Anchor, Tree], bool]] = {
     "cogni-no-renames": cogni_no_renames,
     "cogni-no-deps": cogni_no_deps,
     "cogni-no-guards": cogni_no_guards,
+    "cogni-no-signatures": cogni_no_signatures,
     "cogni": cogni,
 }

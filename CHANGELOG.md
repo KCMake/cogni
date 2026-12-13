@@ -28,6 +28,25 @@ method; they are not package versions.
   and from 99.2% to 98.7% (TypeScript) because followed renames now count as misses, and false
   alarms fall from 2.51% to 2.13% in TypeScript (git-moved files); see `docs/BENCHMARK.md`. Not
   measured on any unseen set.
+
+- **JavaScript is parsed** (`.js`, `.jsx`, `.mjs`, `.cjs`; detector level 6). It used to be matched
+  as text. It is read with the TSX grammar already installed for TypeScript (no new dependency;
+  the reasons are in docs/HOW_IT_WORKS.md#javascript), with the same fact families: constants,
+  parameters and defaults (destructured ones, and the default of the whole object, too), guard
+  conditions, `throw`, imports and exports, class members. CommonJS: `module.exports = {...}`,
+  `exports.x = ...`, `Foo.prototype.m = function () {}` and `app.use = function () {}` become
+  scopes that can be cited by name; `require()` (also destructured) is followed to constants in
+  other files; `export default {...}` is a scope; an UPPER_CASE `var` is a constant. JSDoc,
+  comments, semicolons, quotes and layout do not change a verdict. JavaScript memories saved
+  before this stay text-only until they are saved again (`cogni confirm`/`update`); a file that
+  does not parse (Flow) is still saved as text, with a warning. TypeScript facts are unchanged
+  (identical replay rows on hono, zod and tRPC). Independent answer key `bench/js_truth.js`
+  (the TypeScript compiler, `allowJs`), replay `bench/stalebench_js.py`, invariance check
+  `bench/js_invariants.py`. **Development numbers only** (express, axios; seed 0, exact
+  citations): 100% of outdated memories caught and 4.8% of true ones wrongly flagged, against
+  93.0% and 7.2% for the text check it replaces. Not measured on unseen JavaScript. See
+  docs/BENCHMARK.md.
+
 - **Claude Code integration.** `cogni hook SessionStart|PostToolUse|UserPromptSubmit` (new
   `cogni.hooks`) reads a hook's JSON from standard input and prints one `additionalContext`
   object: a count of VERIFIED, OUTDATED and MISSING notes at session start, and after an

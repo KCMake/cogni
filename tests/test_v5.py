@@ -197,7 +197,7 @@ def test_the_swallowed_raise_fact_is_the_raise_plus_the_handler():
     assert scope == "f"
     assert key.startswith("#") and key.endswith(" caught by ValueError")
     assert key_before_v5(key) == "caught by ValueError"
-    assert anchor.detector == DETECTOR_LEVEL == 5
+    assert anchor.detector == DETECTOR_LEVEL == 6
     # the guards keep their wording, so that nothing else about the anchor changes
     assert anchor.guards == [("f", key, ["caught by ValueError"])]
 

@@ -15,7 +15,12 @@ class DictTree:
         return self.files.get(path)
 
     def code_files(self, like):
-        suffix = ".py" if like.endswith(".py") else (".ts", ".tsx")
+        if like.endswith(".py"):
+            suffix = ".py"
+        elif like.endswith((".js", ".jsx", ".mjs", ".cjs")):
+            suffix = (".js", ".jsx", ".mjs", ".cjs")
+        else:
+            suffix = (".ts", ".tsx")
         return sorted(p for p in self.files if p.endswith(suffix))
 
 

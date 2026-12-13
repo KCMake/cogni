@@ -17,7 +17,7 @@ import time
 from collections.abc import Iterator, Sequence
 from pathlib import Path
 
-from .evidence import GO, TYPESCRIPT
+from .evidence import GO, JAVASCRIPT, TYPESCRIPT
 
 MAX_BYTES = 1_000_000
 RENAME_HISTORY = 1000  # commits searched for a file that was renamed
@@ -113,7 +113,9 @@ def find_secret(text: str) -> str | None:
 def _suffixes(like: str) -> tuple[str, ...]:
     if like.endswith(GO):
         return GO
-    return TYPESCRIPT if like.endswith(TYPESCRIPT) else (".py",)
+    if like.endswith(TYPESCRIPT):
+        return TYPESCRIPT
+    return JAVASCRIPT if like.endswith(JAVASCRIPT) else (".py",)
 
 
 class UnsafePath(ValueError):

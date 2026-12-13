@@ -104,6 +104,69 @@ outdated. Anchors saved before these records existed (`caution_level` 0) are not
 on the new ones. These are cautions, not detection, and whether they help an agent has not
 been measured.
 
+## JavaScript
+
+JavaScript (`.js`, `.jsx`, `.mjs`, `.cjs`) goes through the same collector as TypeScript
+(`typescript.py`), reading the file with the **TSX grammar** that `tree-sitter-typescript`
+already provides. The alternative, `tree-sitter-javascript` as an optional extra, was tried
+and not used:
+
+- Both grammars parse the same files. On 1,466 real JavaScript files (express, axios and npm's
+  own source) the TSX grammar had 2 parse errors and `tree-sitter-javascript` 1; on express and
+  axios (399 files) both had none. One of the two TSX failures is a variable named
+  `interface` (a keyword in TypeScript) in npm's `qrcode-terminal.js`; the other file fails on
+  both grammars, and Flow annotations fail on both.
+- The TS grammar's JSX-less variant fails on JSX, which is common in `.js` files, so the TSX
+  variant is the one used for every JavaScript extension. Class fields, `static` blocks,
+  `#private` members, getters and setters, JSX and its comments all parse and give the same
+  facts as TypeScript's.
+- `tree-sitter-javascript` names its nodes differently (parameters, class heritage, fields),
+  which would need a second collector to keep in step with the first. TSX needs none and adds
+  no dependency.
+- What TSX gets wrong: `a < b > (c)` is read as a call with a type argument. No node that only
+  TypeScript has (`type_arguments`, `as_expression`, ...) occurred in the 1,466 files.
+
+With `js=True` the collector also understands CommonJS at module level: `module.exports =
+{...}` and `export default {...}` make a scope whose properties can be cited;
+`exports.x = ...`, `module.exports.x = ...`, `Foo.prototype.m = function () {}` and
+`app.use = function () {}` make a function scope named by the assigned path (`.prototype`
+dropped), so parameters and defaults can be cited; `exports = module.exports = x` is one
+export. `const x = require("./m")`, `const { a, b: c } = require("./m")` and
+`require("./m").a` are recorded as imports, so a constant read through them is followed into
+`m` (relative paths, `.js`/`.mjs`/`.cjs`/`.jsx`, `index.js`), and `exports.NAME`,
+`module.exports = { NAME }` and `const NAME` give the same dependency key, so rewriting one as
+another is not a change. In JavaScript only, an UPPER_CASE `var` or `let` is a constant (old
+code has no `const`), and the default of a whole destructured parameter (`({a, b} = {})`) and
+nested destructuring defaults are facts. These are gated to JavaScript so TypeScript keys do
+not change; a replay of hono, zod and tRPC (3 start points, jumps 25 and 100) gave identical
+rows before and after.
+
+JSDoc blocks are comments and are ignored like any other. A file that does not parse (Flow, for
+example) is saved as text with a warning and checked as text only.
+
+**Detector level 6.** JavaScript anchors used to be text-mode (`tkind: "text"`, no facts) and
+still are when read: a `.js` anchor with a `tkind` is checked as text, never against the new
+facts, so no old memory gains or loses a flag. Saving it again (`cogni confirm` or `update`)
+records parsed facts at level 6. The level exists so that an older Cogni, which would read a
+parsed `.js` anchor as unparseable, instead says "written by a newer Cogni". Levels 5 and 6 are
+the same vocabulary for Python and TypeScript.
+
+## The whole parameter list
+
+A fact only says that something is still there, so a parameter added beside the cited ones
+used to go unnoticed. When a Python citation shows every parameter line of a def (the first
+parameter other than `self`/`cls` through the last one, or its default) and stays inside the
+header (first decorator to the line before the body), `anchor.signatures` also holds the
+list as one key: positional parameters in order with their kind, keyword-only ones as a set,
+the names of `*args` and `**kwargs`; defaults, type hints and layout are not in it. A
+different key is reported as a lost fact, `parameters (a, b)` against `parameters (a, b, c)`.
+The key is stored in its own field, not in `facts`, so an older Cogni ignores it instead of
+reading a fact it does not know as a change, and an anchor without it is checked as before:
+the detector level is not changed. Not covered: a citation of part of a multi-line signature
+or of the body as well, a one-parameter citation (`f(name)`), a def with no parameter besides
+`self`/`cls`, and any language other than Python. The cost: a note about one parameter that
+cites a one-line `def` also watches its neighbours.
+
 ## What counts as a different fact (detector version 4)
 
 A fact's key is its identity, so anything the key leaves out cannot make a memory
@@ -138,7 +201,7 @@ described as version 4):
   that a comment between two words changes nothing.
 - **Memory-file validation.** `symbol_text_hash` and `symbol_ast_hash` must be text.
 
-Anchors record the version that wrote them (`detector`, 5 now, absent in older files).
+Anchors record the version that wrote them (`detector`, 6 now, absent in older files).
 When an older anchor is checked, the current tree is first described the way it was
 when the anchor was written. Level 4 anchors get `as_written_before_v5` (a swallowed raise
 is `caught by X`) and TypeScript is read with `before_v5=True` (JSX comments count). Anchors
@@ -206,7 +269,7 @@ matches only for top-level symbols.
 | File | Job |
 |---|---|
 | `evidence.py` | Python code to facts; the heart of it |
-| `typescript.py` | TypeScript code to the same facts |
+| `typescript.py` | TypeScript and JavaScript code to the same facts |
 | `golang.py` | Go code to the same facts (optional grammar) |
 | `detectors.py` | are the facts still there? |
 | `renames.py` | the cited code under another name, or in a file git moved |

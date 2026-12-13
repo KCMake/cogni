@@ -120,7 +120,8 @@ Behaviour the tests pin but which is a limit of the design (also in the README):
 - Return types and parameter types are ignored (`over(a: number): number` to `: string`
   stays VERIFIED); they are facts only inside interfaces and type aliases.
 - Only `owner.NAME` is followed, not `a.b.NAME`, and a parameter added before a cited one
-  only matters when the citation covers both.
+  only matters when the citation covers both, or shows the whole parameter list
+  (`tests/test_signatures.py`).
 
 Not tested at all:
 
