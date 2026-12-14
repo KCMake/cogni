@@ -110,7 +110,8 @@ def replay_data():
                 rng = random.Random(f"{REPLAY_SEED}:{repo}:{horizon}")
                 sample = rng.sample(chosen, min(REPLAY_SAMPLE, len(chosen)))
                 grid.setdefault(repo, {})[str(horizon)] = "".join(encode(r) for r in sample)
-                total = pooled.setdefault(str(horizon), {"n": 0, "stale": 0, **{m: [0, 0] for m in METHODS}})
+                blank = {"n": 0, "stale": 0, **{m: [0, 0] for m in METHODS}}
+                total = pooled.setdefault(str(horizon), blank)
                 for row in chosen:
                     total["n"] += 1
                     total["stale"] += not row["true"]

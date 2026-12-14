@@ -16,7 +16,9 @@ def test_playground_is_rebuilt_after_detector_changes():
 def _build_module():
     import importlib.util
 
-    spec = importlib.util.spec_from_file_location("playground_build", ROOT / "playground" / "build.py")
+    spec = importlib.util.spec_from_file_location(
+        "playground_build", ROOT / "playground" / "build.py"
+    )
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -27,7 +29,7 @@ def test_replay_data_is_deterministic_and_matches_the_set4_report():
     first, second = build.replay_data(), build.replay_data()
     assert first == second
     assert len(first["repos"]) == 19
-    for repo, by_horizon in first["grid"].items():
+    for by_horizon in first["grid"].values():
         for codes in by_horizon.values():
             assert len(codes) == build.REPLAY_SAMPLE
     # Set 4 headline (strict key, exact width, all projects, all horizons): Cogni caught 97.5%
