@@ -20,6 +20,10 @@ files, so a run costs only its directory entries, not a copy of the files. The f
 made read-only (they are shared). `--copy` makes real copies instead (isolated, costs
 sessions x arms x tree size). The disk used is printed (measured from free space).
 
+Closed-book runs (v3.1). If the prompts were rendered at budget 0 (arm none only), the run
+folder holds only prompt.txt: there is no repository to read, and no export is made. Its
+run map entry has `"budget": 0` and `"repo_dir": null`.
+
 Nothing here stops an agent that ignores its instructions from listing STUDY/runs; the
 prompt tells it to stay inside its repo folder.
 """
@@ -129,6 +133,9 @@ def build(
     map_name: str = "run_map.json",
 ) -> dict:
     meta = sc.load_json(prompts / "render.json")
+    closed_book = meta["budget"] == 0
+    if closed_book and arms != ["none"]:
+        raise SystemExit("prompts rendered at budget 0 (closed book) exist only for the arm none")
     map_path = study_root / "private" / map_name
     run_map: dict = {}
     if map_path.exists():
@@ -144,7 +151,7 @@ def build(
     created = 0
     for s in wanted:
         key = f"{s['repo']}-{s['new_sha'][:12]}"
-        if key not in exported:
+        if key not in exported and not closed_book:
             exported[key] = study_root / "exports" / key
             export_tree(repo_paths[s["repo"]], s["new_sha"], exported[key])
         for arm in arms:
@@ -154,8 +161,12 @@ def build(
             run_id = new_run_id(rng, taken)
             taken.add(run_id)
             run_dir = study_root / "runs" / run_id
-            link_tree(exported[key], run_dir / "repo", copy)
-            text = template.read_text().replace(ra.REPO_PLACEHOLDER, str(run_dir / "repo"))
+            if closed_book:
+                run_dir.mkdir(parents=True)
+                text = template.read_text()
+            else:
+                link_tree(exported[key], run_dir / "repo", copy)
+                text = template.read_text().replace(ra.REPO_PLACEHOLDER, str(run_dir / "repo"))
             (run_dir / "prompt.txt").write_text(text)
             run_map[run_id] = {
                 "session_id": s["session_id"],
@@ -163,7 +174,7 @@ def build(
                 "budget": meta["budget"],
                 "repo": s["repo"],
                 "new_sha": s["new_sha"],
-                "repo_dir": str(run_dir / "repo"),
+                "repo_dir": None if closed_book else str(run_dir / "repo"),
                 "prompt_file": str(run_dir / "prompt.txt"),
             }
             created += 1
@@ -183,7 +194,9 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--tasks", required=True)
     parser.add_argument("--prompts", required=True, help="folder written by render_arms.py")
     parser.add_argument("--study-root", default=str(DEFAULT_ROOT))
-    parser.add_argument("--arms", nargs="+", default=list(sc.ARMS), choices=sc.ARMS)
+    parser.add_argument(
+        "--arms", nargs="+", choices=sc.ARMS, help="default: all (none, if budget 0)"
+    )
     parser.add_argument("--sessions", nargs="+")
     parser.add_argument("--repo", action="append", default=[], help="NAME=PATH, overrides tasks")
     parser.add_argument("--id-seed", type=int, help="deterministic run ids (tests only)")
@@ -194,11 +207,15 @@ def main(argv: list[str] | None = None) -> None:
     tasks = sc.load_tasks(Path(args.tasks))
     repo_paths = {n: Path(m["path"]) for n, m in tasks["meta"]["repos"].items()}
     repo_paths |= {k: Path(v) for k, v in (r.split("=", 1) for r in args.repo)}
+    arms = args.arms
+    if arms is None:
+        closed = sc.load_json(Path(args.prompts) / "render.json")["budget"] == 0
+        arms = ["none"] if closed else list(sc.ARMS)
     report = build(
         tasks,
         Path(args.prompts),
         Path(args.study_root),
-        args.arms,
+        arms,
         args.sessions,
         repo_paths,
         args.id_seed,

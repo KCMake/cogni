@@ -42,7 +42,11 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
-ARMS = ("none", "plain", "verify", "filehash", "cogni", "oracle")
+ARMS = ("none", "plain", "verify", "filehash", "cogni", "oracle", "closed")
+# The closed-book control (v3.1): grade.py rows of arm `none` at budget 0 (no tools). It is
+# kept apart from the `none` arm, which has tools, under the arm name `closed`.
+CLOSED_ARM = "closed"
+CLOSED_BOOK_MAX_STALE = 0.35  # above this the design is void: stale values are in memory
 REQUIRED_FIELDS = (
     "session_id",
     "qid",
@@ -96,7 +100,8 @@ def validate_rows(rows: Sequence[dict[str, Any]]) -> list[dict[str, Any]]:
                 raise ValueError(f"row {i}: {f} must be a boolean, got {row[f]!r}")
         if row["arm"] not in ARMS:
             raise ValueError(f"row {i}: unknown arm {row['arm']!r}")
-        key = (row["session_id"], row["qid"], row["arm"])
+        arm = CLOSED_ARM if row["arm"] == "none" and row.get("budget") == 0 else row["arm"]
+        key = (row["session_id"], row["qid"], arm)
         if key in seen:
             raise ValueError(f"row {i}: duplicate row for {key}")
         seen.add(key)
@@ -107,7 +112,10 @@ class Data:
     """Graded rows indexed by arm, session and question."""
 
     def __init__(self, rows: Sequence[dict[str, Any]]) -> None:
-        self.rows = list(rows)
+        self.rows = [
+            {**r, "arm": CLOSED_ARM} if r["arm"] == "none" and r.get("budget") == 0 else r
+            for r in rows
+        ]
         self.cell: dict[tuple[str, str, str], dict[str, Any]] = {}
         self.runs: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
         for r in self.rows:
@@ -612,7 +620,13 @@ def evaluate(
             f"INCOMPLETE DATA: {len(data.sessions)} sessions present, "
             f"{expected_sessions} pre-registered. Verdicts below are for the data present only."
         )
-    missing_runs = [f"{a}/{s}" for a in data.arms for s in data.sessions if not data.has_run(a, s)]
+    missing_runs = [
+        f"{a}/{s}"
+        for a in data.arms
+        if a != CLOSED_ARM  # a control: it may be run on some of the sessions only
+        for s in data.sessions
+        if not data.has_run(a, s)
+    ]
     if missing_runs:
         banners.append(
             f"MISSING RUNS: {len(missing_runs)} (arm, session) cells have no graded rows; "
@@ -668,6 +682,11 @@ def evaluate(
             "VOID: the positive control (H3) failed or could not be evaluated. "
             "Every verdict below is for the record only; no claim is made about Cogni.",
         )
+    closed = closed_book(data)
+    out["closed_book"] = closed
+    if closed["status"] == "VOID":
+        void = True
+        banners.insert(0, closed["verdict"])
 
     # ---- H1, H2, H4
     def with_pp(key: str, a: str, b: str, subset: str, kind: str) -> None:
@@ -774,6 +793,37 @@ def leave_one_repo_out(
             }
         )
     return out
+
+
+def closed_book(data: Data) -> dict[str, Any]:
+    """The closed-book control: accuracy on stale-target questions with no tools at all.
+
+    Above CLOSED_BOOK_MAX_STALE the stale values are in the model's memory, the questions
+    do not test whether a note can mislead, and the design is void."""
+    rows = [r for r in data.rows if r["arm"] == CLOSED_ARM]
+    stale = [r for r in rows if r["stale_target"]]
+    if not stale:
+        return {
+            "status": "NOT RUN",
+            "n_stale": 0,
+            "accuracy_stale": None,
+            "verdict": "NOT RUN: no closed-book control rows (arm none at budget 0) in the "
+            "data, so it is not shown that the stale values are unknown without the code.",
+        }
+    k = sum(1 for r in stale if r["correct"])
+    acc = k / len(stale)
+    ok = acc <= CLOSED_BOOK_MAX_STALE
+    verdict = (
+        f"closed-book accuracy on stale-target questions was {k}/{len(stale)} "
+        f"({100 * acc:.0f}%); the limit is {100 * CLOSED_BOOK_MAX_STALE:.0f}%."
+    )
+    return {
+        "status": "PASSED" if ok else "VOID",
+        "n_stale": len(stale),
+        "k_stale": k,
+        "accuracy_stale": acc,
+        "verdict": ("PASSED: " if ok else "VOID: the design cannot test the question, ") + verdict,
+    }
 
 
 def arm_table(data: Data, per_protocol: bool) -> list[dict[str, Any]]:
@@ -943,6 +993,10 @@ def render_report(res: dict[str, Any]) -> str:
     L.append("")
     for b in res["banners"]:
         L.append(f"> **{b}**")
+        L.append("")
+    cb = h.get("closed_book")
+    if cb:
+        L.append(f"**Closed-book control:** {cb['verdict']}")
         L.append("")
     L.append("## Verdicts (intention to treat)")
     L.append("")
