@@ -218,8 +218,8 @@ measured.
    ```
 
    (Shell form: `claude plugin marketplace add KCMake/cogni`, then
-   `claude plugin install cogni@kcmake-cogni`. Adding from GitHub has not been run, because the
-   files are not on GitHub's `main` yet; adding from a local clone has.) To try the plugin
+   `claude plugin install cogni@kcmake-cogni`. The files are on GitHub's `main`, but the add
+   from GitHub itself has not been run here; adding from a local clone has.) To try the plugin
    without a marketplace, start Claude Code with `claude --plugin-dir /path/to/cogni/integrations/claude-code`.
 
 3. Work in a repository that has notes (`cogni add`, or the MCP tools; commit `.cogni/`). Without
@@ -311,7 +311,9 @@ treated as untrusted: control and invisible characters are removed, quotes and a
 neutralised, and every note is shown as a quote inside Cogni's own sentence. `tests/test_hooks.py`
 tries a note that contains a closing `</system-reminder>` tag, line breaks and escape codes. That
 reduces the chance that a note can steer Claude; it is not a guarantee, and a repository you do not
-trust can still put misleading text in a note.
+trust can still put misleading text in a note. In particular `SessionStart` adds the text of
+OUTDATED and MISSING notes before the user's first prompt, and whoever writes `.cogni/` can make a
+note outdated. See [SECURITY.md](../SECURITY.md#hostile-note-text-reaches-the-model).
 
 ### Turning it off
 
@@ -340,7 +342,7 @@ pages) and confirmed where noted by running the Claude Code 2.1.346 command line
 | `plugin.json` fields `name`, `version`, `description`, `author`, `homepage`, `repository`, `license`, `keywords`; `marketplace.json` fields `name`, `owner`, `plugins[].name/source/description`, relative `source` starting with `./` | documented, and accepted by `claude plugin validate` |
 | `tool_input` of `MultiEdit` (assumed `file_path`) and of `NotebookEdit` (assumed `notebook_path`) | **not verified**: the documentation retrieved does not describe them; the code also reads `path` and `filePath` and `tool_response.filePath` defensively |
 | Hooks and the skill actually running in a session, and Claude using the text | **not verified**: not run in a session with a model |
-| `/plugin marketplace add KCMake/cogni` from GitHub | **not verified**: the files are not on GitHub yet; the same flow was run from a local folder |
+| `/plugin marketplace add KCMake/cogni` from GitHub | **not verified**: the files are on GitHub's `main`, but the add from GitHub was not run; the same flow was run from a local folder |
 | Windows and macOS | **not verified**: only Linux; Claude Code documents backslash paths on Windows, which Python's `Path` reads on Windows but this code has not been run there |
 | Whether standard error on exit 0 is shown anywhere | **not verified** (it is only a diagnostic) |
 

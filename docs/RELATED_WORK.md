@@ -18,7 +18,7 @@ and some do it without an AI model. Cogni does not claim the idea.
   hash of the file, the symbol or the lines. Reformatting, comments, type hints and
   moved code do not trigger it. Changing a constant that the cited line reads does.
 - It is deterministic and uses no AI model.
-- It comes with a benchmark, [StaleBench](BENCHMARK.md), run on 20 projects named
+- It comes with a benchmark, [StaleBench](BENCHMARK.md), run on 30 projects (three sets of ten, Python and TypeScript) named
   before the method was run on them (a record of the order of work, not independent proof),
   which reports how many outdated notes are caught
   and how many still-true notes are wrongly flagged, for Cogni and for simple hash and
@@ -141,8 +141,9 @@ says nothing about a number, no number was found on the page.
   comparison of facts. Neither page mentions a benchmark.
 - **What they do better:** Verified Repo Memory relocates a citation when the snippet
   moved, and its page says it makes no network calls and expires unused memories by
-  default. Mnemolith flags changes that are not yet committed. For files that are not
-  Python or TypeScript, Cogni also falls back to matching the cited text, so there the
+  default. Mnemolith flags changes that are not yet committed. For files Cogni does not
+  parse (anything except Python, TypeScript, JavaScript and, with the extra, Go; config files are
+  read by key path), Cogni falls back to matching the cited text, so there the
   approaches are close.
 
 ### sdl-mcp
@@ -262,7 +263,7 @@ Cogni is not a code navigation tool.
 | symbol-level anchoring for many languages, with rename and move following | limpet |
 | a check on writes, recalls and pull requests | Kage |
 | coarse file-hash checks with an agent A/B reported by the author | robo-cortex |
-| a deterministic check of whether the *facts* a note cited still hold in Python or TypeScript, with measured false-alarm rates | Cogni |
+| a deterministic check of whether the *facts* a note cited still hold in Python, TypeScript, JavaScript or Go (measured on unseen projects for Python and TypeScript only), with measured false-alarm rates | Cogni |
 | general conversation and entity memory | Mem0, Letta, Graphiti, cognee |
 
 If something on this page is wrong or out of date, please open an issue.

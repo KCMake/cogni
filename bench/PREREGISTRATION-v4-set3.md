@@ -135,10 +135,15 @@ precision, cautions, per-project tables) is exploratory and is labelled so.
 
 ## Limits of this pre-registration
 
-- This is a local git commit. It records the order of work (the repositories were named
-  before they were cloned) and is not independent proof: the author could have
-  rewritten history, or looked at the projects before. A reader can only check that
-  the commit date precedes the result files.
+- This is a git commit, and it was on GitHub before the results commit was pushed (GitHub's
+  push log shows the results push on 2026-12-13 at 02:24:58 UTC, moving `main` from this
+  plan's commit to the results commit). It records the order of work, but it is not independent
+  proof. The author states that the repositories were named before they were cloned; no public
+  record shows when they were cloned, and GitHub's log does not list the push that first
+  carried this commit. The local history was also rewritten at least once before the first
+  push (see `docs/BENCHMARK.md`, "What can be checked about the pre-registrations"). The author
+  could have looked at the projects before. A reader can only check that the commit date
+  precedes the result files and that this commit was on GitHub before the results commit.
 - These projects are well known, and the author and the AI assistant that helped write
   the detector know them in general. The code of these ten projects was not read for
   this selection, but this cannot rule out indirect familiarity.

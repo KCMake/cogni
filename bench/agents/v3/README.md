@@ -1,6 +1,6 @@
 # Briefing study (v3): tooling
 
-Tooling for the agent study described in the campaign plan ("Study v3 spec"): does an agent
+Tooling for the agent study described in [PLAN-v3.md](PLAN-v3.md): does an agent
 that is handed notes from an earlier session do better when Cogni has checked the notes?
 **No model is run by anything in this folder.** Everything here is deterministic. The study
 itself (pre-registration, calibration, pilot, main runs, analysis) is not part of it.

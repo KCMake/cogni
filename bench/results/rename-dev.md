@@ -19,7 +19,7 @@ another name, so every followed rename counts as a missed outdated memory under 
 keys were written for this change, in code that does not import Cogni, and are described in
 `bench/rename_report.py`.
 
-Re-run after merging the whole-parameter-list check and JavaScript (detector level 6); `cogni-no-renames` was compared with the merged wave1 detector without rename following.
+Re-run after merging the whole-parameter-list check and JavaScript (detector level 6); `cogni-no-renames` was compared with the merged detector (whole-parameter-list check and JavaScript) without rename following.
 
 ## Python
 

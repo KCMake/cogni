@@ -372,7 +372,7 @@ answers.
 
 | Stage | What | Runs |
 |---|---|---|
-| Calibration | development repositories, `none` and `oracle` at T = 2, 3, 4, 6, 8, plus the closed-book control | `<<FILL: depends on the number of sessions the census allows>>` |
+| Calibration | development repositories, `none` and `oracle` at T = 2, 3, 4, 6, 8, plus the closed-book control | `<<to be filled at registration: depends on the number of sessions the census allows>>` |
 | Pilot | 6 sessions on 3 other repositories x (`none`, `plain`, `cogni`, `oracle`) | 24 |
 | Main, 24 sessions | 24 x 6 arms; 144 runs, 864 questions (432 stale-target) | 144 |
 | Main, 36 sessions | 36 x 6; 1,296 questions (648 stale-target) | 216 |
@@ -435,7 +435,7 @@ pre-registration, so the size must be chosen up front.
   remember a library's signatures or defaults. This happened in the first calibration
   (section 12). The date filter removes it for stale targets only if the model's knowledge
   really ends before the cutoff; the closed-book control tests that on the calibration
-  sessions (and on the main sessions, `<<FILL>>`). True-target answers may still be
+  sessions (and on the main sessions, `<<to be filled at registration>>`). True-target answers may still be
   memorised.
 - **Real-world agents differ.** Notes here are generated from history by a process and
   have exact citations; real notes are vaguer, are written by agents in the middle of
@@ -466,7 +466,7 @@ pre-registration, so the size must be chosen up front.
 ## 11. What is not done
 
 - No agent was run; T, the number of sessions, models and seeds are not chosen here.
-- The study repositories are drawn by `choose_repos.py` once the lead writes the seed;
+- The study repositories are drawn by `choose_repos.py` once the seed is chosen and recorded in the pre-registration;
   nothing has been drawn.
 - The power simulation is a model, not a measurement; its checks against the analysis code
   are the tests and the calibration tables (false-claim rates under no effect).
@@ -489,7 +489,7 @@ repositories (click, jinja) are famous, and the model remembers their signatures
 defaults. With that much knowledge in the model, no budget separates agents that have a
 note from agents that do not, and the study could not show a benefit or a harm. The rule
 in section 4 did what it was for: it stopped the study before the main runs. The record of
-that calibration is `<<FILL: location or commit of the calibration record>>`.
+that calibration is `<<to be filled at registration: location or commit of the calibration record>>`.
 
 **Changes (fixed before any further run).**
 
@@ -503,7 +503,7 @@ that calibration is `<<FILL: location or commit of the calibration record>>`.
    dropped and counted, and `changed_commit` and `changed_date` are recorded for every
    stale note in `tasks.private.json` and re-checked by `make_sessions.py check`. The
    rationale: the cutoff is after the agent model's stated knowledge cutoff
-   (`<<FILL: the model's stated cutoff and where it is stated>>`), so the model cannot know
+   (`<<to be filled at registration: the model's stated cutoff and where it is stated>>`), so the model cannot know
    the value at B; closed book it can at best know the old value, which is wrong. The
    committer date on the main line is when a change reached the main branch (for a merge
    commit, when it was merged); a change developed earlier on a branch and merged after
@@ -512,7 +512,7 @@ that calibration is `<<FILL: location or commit of the calibration record>>`.
    DATE and B are eligible, which cuts the number of stale candidates sharply and may make
    a gap of 150 or 400 reach back much further than the window that matters. The census
    (`make_sessions.py census --changed-after 2026-07-01 --gap 150 400 800`) must show enough
-   surviving stale targets before repositories are drawn: `<<FILL: census table and the
+   surviving stale targets before repositories are drawn: `<<to be filled at registration: census table and the
    decision on repositories, gaps and number of sessions>>`.
 2. **True-target facts are not filtered and may be memorised.** The model may know the
    current value of a true-target fact, because it has not changed for years. Those
@@ -530,7 +530,7 @@ that calibration is `<<FILL: location or commit of the calibration record>>`.
    (`calibrate.py` exits 3 and prints why) and, if it happens in the main study,
    `analyze.py` marks the whole analysis VOID like a failed positive control. The value
    0.35 is a judgement fixed before the data, not derived. The control is run on the
-   calibration sessions and on `<<FILL: every main session or a stated subset>>`.
+   calibration sessions and on `<<to be filled at registration: every main session or a stated subset>>`.
 4. **Wider budget grid.** The grid for T is now (2, 3, 4, 6, 8); it was (6, 8, 10, 12).
    It was widened after the first calibration, because `none` already answered about 90%
    at T=2, the smallest budget tried, and larger budgets could only do worse. The rule
@@ -544,7 +544,7 @@ that calibration is `<<FILL: location or commit of the calibration record>>`.
 **Calibration must be repeated** on fresh development sessions generated with the new
 options. Only click and requests have a new commit dated after DATE; jinja's last commit
 is older than DATE and cannot be used with the filter. How many sessions that gives is
-`<<FILL: census result>>`; if it is too few for the calibration to mean anything, that is
+`<<to be filled at registration: census result>>`; if it is too few for the calibration to mean anything, that is
 reported and no T is chosen from it.
 
 **Not changed:** hypotheses, tests, arms, power analysis (written for the earlier design;

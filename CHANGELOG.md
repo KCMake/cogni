@@ -11,6 +11,25 @@ method; they are not package versions.
 
 ## [Unreleased] - 0.1.0, not yet published
 
+### Documentation
+
+- **README and docs corrected after an independent review (2026-12-14).** The README now says
+  near the top that its tables were measured with detector versions 2, 3 and 4 and not with
+  the shipped level 6 (not yet run on an unseen set; set 4 is pre-registered and pending), that
+  rename following lowers the strict-key catch rate on the development projects, that the
+  hooks and plugin have not run in a live Claude Code session, and that no benefit to agents
+  is shown (including one agent misled by a "gone" label in the pilot). It also has a
+  repository map. `docs/BENCHMARK.md` lists exactly what can and cannot be verified about the
+  pre-registrations (commit ids, dates, and that the local history was rewritten before the
+  first public push); the claim that the set-3 plan was pushed "before any project was cloned"
+  is no longer made as fact, because no public record shows when the projects were cloned. The
+  audit of the answer key is described as one AI reader with unpublished verdicts. SECURITY.md
+  and the skill describe hostile note text in the SessionStart context and its mitigation
+  (quoting, a 220-character cut, a context cap). Stale statements were fixed (RELATED_WORK's
+  project count, "files are not on GitHub yet"), and internal-process wording was removed from
+  the unrun agent-study files and the set-4 plan (wording only; no number, rule or hypothesis
+  changed).
+
 ### Added
 
 - **`cogni init` formats re-checked against vendor documentation (2026-12-14).** Five agents

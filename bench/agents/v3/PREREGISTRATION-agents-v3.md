@@ -1,6 +1,6 @@
 # Pre-registration: agent study v3 (the "briefing study")
 
-**Status: DRAFT until the lead fills every `<<FILL>>` field and pushes this file. It must
+**Status: DRAFT until every `<<to be filled at registration>>` field is filled and this file is pushed. It must
 be pushed (and its commit id recorded in the first line of the study report) BEFORE any
 agent run: calibration, pilot or main.** Nothing in this file was decided after seeing
 any output of the arms under test (`plain`, `verify`, `filehash`, `cogni`), and none
@@ -13,22 +13,22 @@ labelled so.
 
 | Field | Value |
 |---|---|
-| Registration commit (this file) | `<<FILL: commit id after push>>` |
-| Agent model, exact name or snapshot | `<<FILL: model name>>` (one name for every run; recorded in every result file) |
-| Temperature and other sampling settings | `<<FILL: e.g. provider default or 0>>` |
-| Tool definitions and prompt templates | files under `bench/agents/v3/`, sha256 of each arm's prompt template: `<<FILL>>` |
-| Task generator commit id | `<<FILL>>` |
-| Analysis code commit id (frozen: `analyze.py`, `simulate_power.py`, `choose_repos.py`) | `<<FILL>>` |
-| `SEED_REPOS` (integer, for `choose_repos.py`) | `<<FILL>>` |
-| `SEED_TASKS` (integer, task generator) | `<<FILL>>` |
-| `SEED_RUN_ORDER` (integer, run order and wave assignment) | `<<FILL>>` |
-| `SEED_BOOT` (integer, `analyze.py --seed`) | `<<FILL>>` |
-| `N_MAIN_SESSIONS` (see PLAN-v3.md section 9 for the recommendation) | `<<FILL: 24, 36 or 48>>` |
-| Gap values G (first-parent commits between old and new commit) | 150 and 400, half of the sessions each; revisit after the census of section 10: `<<FILL: gaps used>>` |
+| Registration commit (this file) | `<<to be filled at registration: commit id after push>>` |
+| Agent model, exact name or snapshot | `<<to be filled at registration: model name>>` (one name for every run; recorded in every result file) |
+| Temperature and other sampling settings | `<<to be filled at registration: e.g. provider default or 0>>` |
+| Tool definitions and prompt templates | files under `bench/agents/v3/`, sha256 of each arm's prompt template: `<<to be filled at registration>>` |
+| Task generator commit id | `<<to be filled at registration>>` |
+| Analysis code commit id (frozen: `analyze.py`, `simulate_power.py`, `choose_repos.py`) | `<<to be filled at registration>>` |
+| `SEED_REPOS` (integer, for `choose_repos.py`) | `<<to be filled at registration>>` |
+| `SEED_TASKS` (integer, task generator) | `<<to be filled at registration>>` |
+| `SEED_RUN_ORDER` (integer, run order and wave assignment) | `<<to be filled at registration>>` |
+| `SEED_BOOT` (integer, `analyze.py --seed`) | `<<to be filled at registration>>` |
+| `N_MAIN_SESSIONS` (see PLAN-v3.md section 9 for the recommendation) | `<<to be filled at registration: 24, 36 or 48>>` |
+| Gap values G (first-parent commits between old and new commit) | 150 and 400, half of the sessions each; revisit after the census of section 10: `<<to be filled at registration: gaps used>>` |
 | Cutoff date for stale targets (`--changed-after`) | 2026-07-01 |
 | Closed-book control (arm `none`, budget 0): limit on stale-target accuracy | 0.35 (void above it) |
-| Salt for the hashed answer keys | stored privately by the lead; its sha256 is `<<FILL>>` |
-| `tasks.private.json` sha256, after generation and before any run | `<<FILL>>` |
+| Salt for the hashed answer keys | kept by the person running the study and not published until the study is over; its sha256 is `<<to be filled at registration>>` |
+| `tasks.private.json` sha256, after generation and before any run | `<<to be filled at registration>>` |
 
 The public draw of repositories is the output of
 
@@ -44,9 +44,9 @@ file. Drawn repositories, in order:
 
 | Role | Repository (pinned new commit, 12 characters) |
 |---|---|
-| Main | `<<FILL from repo-draw.json: R repositories>>` |
-| Pilot (never used in the main study) | `<<FILL: 3 repositories>>` |
-| Reserve, used strictly in this order | `<<FILL: the rest>>` |
+| Main | `<<to be filled at registration, from repo-draw.json: R repositories>>` |
+| Pilot (never used in the main study) | `<<to be filled at registration: 3 repositories>>` |
+| Reserve, used strictly in this order | `<<to be filled at registration: the rest>>` |
 
 A drawn repository is replaced by the next reserve repository only if the task generator
 cannot build its sessions under the rules below; every replacement and its reason are
@@ -260,7 +260,7 @@ Written after the first calibration run on the development repositories (arms `n
 - **What failed.** The first calibration did not pass the budget rule. The `none` arm
   answered 92% of the questions correctly at T=6 and 90% at T=2 (rule: at most 60%), and
   the agents reported answering from memory: the repositories are famous and the model
-  remembers their code. Record: `<<FILL: location or commit of the calibration record>>`.
+  remembers their code. Record: `<<to be filled at registration: location or commit of the calibration record>>`.
   The study did not go on.
 - **Post-cutoff stale targets.** Sessions are generated with `--changed-after 2026-07-01`.
   Every stale-target fact must have first taken its value at B in a first-parent commit
@@ -268,10 +268,10 @@ Written after the first calibration run on the development repositories (arms `n
   its last transition (a fact that changed back and forth is judged by its last change; a
   fact whose file path cannot be followed is dropped and counted). `changed_commit` and
   `changed_date` are recorded for every stale note. Rationale: this date is after the agent
-  model's stated knowledge cutoff (`<<FILL: stated cutoff and its source>>`), so the model
+  model's stated knowledge cutoff (`<<to be filled at registration: stated cutoff and its source>>`), so the model
   cannot know the value at B. The new commit B of every repository must be dated after it.
   Census of stale targets that survive, per repository and gap:
-  `<<FILL: census table>>`.
+  `<<to be filled at registration: census table>>`.
 - **True-target facts are not filtered and may be memorised.** They support only the
   non-inferiority hypothesis H2 and H4. A memorised answer raises accuracy in every arm, so
   H2 is easier to show than for facts the model does not know; this is stated with the
@@ -282,7 +282,7 @@ Written after the first calibration run on the development repositories (arms `n
   the model's memory and the design is VOID. In calibration, `calibrate.py` then chooses no
   T and exits with status 3; in the main study, `analyze.py` marks the whole analysis VOID
   like a failed H3. The closed-book control is run on the calibration sessions and on
-  `<<FILL: every main session, or a stated subset>>`. The limit 0.35 is a judgement made
+  `<<to be filled at registration: every main session, or a stated subset>>`. The limit 0.35 is a judgement made
   before the data, not derived.
 - **Budget grid.** T is chosen from (2, 3, 4, 6, 8), widened from (6, 8, 10, 12) after
   the first calibration because `none` was already at about 90% at T=2. The rule is
@@ -292,6 +292,6 @@ Written after the first calibration run on the development repositories (arms `n
 - **Calibration is repeated** on fresh development sessions made with the new options.
   Only click and requests have a new commit after the cutoff date. If they supply too
   few sessions to calibrate, that is reported and no T is chosen from them:
-  `<<FILL: census result>>`.
+  `<<to be filled at registration: census result>>`.
 - **Unchanged:** hypotheses, tests, arms, exclusion and stopping rules. The power analysis
   was written for the earlier design and is an assumption, not a result.

@@ -444,7 +444,7 @@ results).
 
 Each repository is cloned in full (no shallow clone) and its HEAD is set to the newest first-parent
 commit of the default branch dated on or before **2026-12-12 23:59:59 UTC**, so the history that is
-measured is fixed whenever the clone happens. The pinned ids are filled in at clone time by the lead:
+measured is fixed whenever the clone happens. The pinned ids are filled in when each repository is cloned:
 
 ```
 git clone -q https://github.com/OWNER/NAME work/repos/OWNER__NAME
@@ -456,26 +456,26 @@ gh api repos/OWNER/NAME --jq '{language, license: .license.spdx_id, stars: .star
 
 | lang | repository | pinned commit | first-parent commits in 2 years | stars | size KB | licence |
 |---|---|---|---|---|---|---|
-| py | huggingface/accelerate | `<<SHA>>` | | | | |
-| py | ipython/ipython | `<<SHA>>` | | | | |
-| py | explosion/spaCy | `<<SHA>>` | | | | |
-| py | pytorch/vision | `<<SHA>>` | | | | |
-| py | sympy/sympy | `<<SHA>>` | | | | |
-| ts | TanStack/router | `<<SHA>>` | | | | |
-| ts | nrwl/nx | `<<SHA>>` | | | | |
-| ts | facebook/lexical | `<<SHA>>` | | | | |
-| ts | TanStack/form | `<<SHA>>` | | | | |
-| ts | solidjs/solid | `<<SHA>>` | | | | |
-| js | parcel-bundler/parcel | `<<SHA>>` | | | | |
-| js | playcanvas/engine | `<<SHA>>` | | | | |
-| js | knex/knex | `<<SHA>>` | | | | |
-| js | serverless/serverless | `<<SHA>>` | | | | |
-| js | eslint/eslint | `<<SHA>>` | | | | |
-| go | nats-io/nats-server | `<<SHA>>` | | | | |
-| go | gohugoio/hugo | `<<SHA>>` | | | | |
-| go | gin-gonic/gin | `<<SHA>>` | | | | |
-| go | ent/ent | `<<SHA>>` | | | | |
-| go | gofiber/fiber | `<<SHA>>` | | | | |
+| py | huggingface/accelerate | `<<to be filled at clone time>>` | | | | |
+| py | ipython/ipython | `<<to be filled at clone time>>` | | | | |
+| py | explosion/spaCy | `<<to be filled at clone time>>` | | | | |
+| py | pytorch/vision | `<<to be filled at clone time>>` | | | | |
+| py | sympy/sympy | `<<to be filled at clone time>>` | | | | |
+| ts | TanStack/router | `<<to be filled at clone time>>` | | | | |
+| ts | nrwl/nx | `<<to be filled at clone time>>` | | | | |
+| ts | facebook/lexical | `<<to be filled at clone time>>` | | | | |
+| ts | TanStack/form | `<<to be filled at clone time>>` | | | | |
+| ts | solidjs/solid | `<<to be filled at clone time>>` | | | | |
+| js | parcel-bundler/parcel | `<<to be filled at clone time>>` | | | | |
+| js | playcanvas/engine | `<<to be filled at clone time>>` | | | | |
+| js | knex/knex | `<<to be filled at clone time>>` | | | | |
+| js | serverless/serverless | `<<to be filled at clone time>>` | | | | |
+| js | eslint/eslint | `<<to be filled at clone time>>` | | | | |
+| go | nats-io/nats-server | `<<to be filled at clone time>>` | | | | |
+| go | gohugoio/hugo | `<<to be filled at clone time>>` | | | | |
+| go | gin-gonic/gin | `<<to be filled at clone time>>` | | | | |
+| go | ent/ent | `<<to be filled at clone time>>` | | | | |
+| go | gofiber/fiber | `<<to be filled at clone time>>` | | | | |
 
 ## Report
 
@@ -635,9 +635,11 @@ and none is corrected for multiple comparisons.
 
 ## Limits of this pre-registration
 
-- This is a local git commit that is pushed before the clones. It records the order of work and is not
-  independent proof: the author could have rewritten history, or looked at the projects before. A
-  reader can only check that its date precedes the result files. The draw was run once, on the list
+- This is a git commit that was pushed to GitHub before any project of this set was cloned (GitHub
+  recorded the push of `51fd568` at 2026-12-13 23:39:26 UTC; the runner writes a UTC time for each
+  clone into its log). It records the order of work and is not independent proof: the author could
+  have rewritten history, or looked at the projects before. A reader can check that the push time
+  precedes the clone times in the published run log. The draw was run once, on the list
   as committed; the order of the two commits (the list and script, then the result of the draw) is the
   only evidence of that.
 - The candidates are well known, and the author and the AI assistant that helped write the detector
@@ -662,3 +664,11 @@ and none is corrected for multiple comparisons.
 - Set 4 can show the detector generalises to twenty more mature open-source projects in four
   languages. It cannot show that it helps an agent, and it does not test claims about behaviour that
   cannot be checked from structure.
+
+## Edits after registration
+
+This file was registered as commit `51fd568`. Later commits changed its wording only: the placeholders
+for the pinned commits are written as `<<to be filled at clone time>>`, the sentence about who pins
+the commits no longer names a role, and the first bullet of the limits section states the push time.
+No hypothesis, filter, seed, candidate, threshold or rule was changed; `git diff 51fd568 -- bench/PREREGISTRATION-v6-set4.md`
+shows every change.

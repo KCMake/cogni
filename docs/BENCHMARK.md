@@ -62,7 +62,45 @@ A method tuned on the data it is scored on looks better than it is.
 | Version 1 tests | flask, httpx, rich, urllib3, starlette, attrs, marshmallow; werkzeug, tqdm, uvicorn, kombu, loguru, poetry-core; TanStack Query, Vue core, Nest, Redux Toolkit, Vite | since inspected, so no longer unseen |
 | **Version 2 test (set 1)** | aiohttp, pydantic, scrapy, celery, black; TypeORM, Drizzle, RxJS, MobX, Socket.IO | named in a commit before being cloned ([plan](../bench/PREREGISTRATION-v2.md); a local commit, so it records the order of work but is not independent proof) |
 | **Version 3 test (set 2)** | pytest, Sphinx, FastAPI, Django REST framework, Pillow; vitest, zustand, TanStack Table, Svelte, Nuxt | the same, for the current detector ([plan](../bench/PREREGISTRATION-v3.md)) |
-| **Version 4 test (set 3)** | litestar, Prefect, dask, SQLAlchemy, poetry; Apollo Client, React Router, typescript-eslint, MikroORM, React Hook Form | named and the plan pushed to the public repository before any was cloned ([plan](../bench/PREREGISTRATION-v4-set3.md)); run once |
+| **Version 4 test (set 3)** | litestar, Prefect, dask, SQLAlchemy, poetry; Apollo Client, React Router, typescript-eslint, MikroORM, React Hook Form | named in a plan commit that was on GitHub before the results commit was pushed ([plan](../bench/PREREGISTRATION-v4-set3.md)); no public record shows when the projects were cloned (see [below](#what-can-be-checked-about-the-pre-registrations)); run once |
+
+## What can be checked about the pre-registrations
+
+Each test set has a plan file in `bench/` that names the projects and freezes the method, and a
+later commit with the results. The point is that the plan came first. This is what a reader can
+and cannot check (dates are the commits' own; an author can set them freely):
+
+| Set | Plan commit (date, local time) | Results commit (date) |
+|---|---|---|
+| 1 (detector v2) | `584d5bb` (2026-12-11 12:24 -0500) | `6d0769c` (2026-12-11 12:43) |
+| 2 (detector v3) | `2d51ea9` (2026-12-11 13:20 -0500) | `71b4dc7` (2026-12-11 14:01) |
+| 3 (detector v4, level 5) | `44e2135` (2026-12-12 20:42 -0500) | `6355d7f` (2026-12-12 21:24) |
+| 4 (detector level 6) | `51fd568` (2026-12-13 18:39 -0500; detector and graders frozen at `0f51a6d`) | pending |
+
+- **Sets 1 and 2.** Both were planned and run on 2026-12-11. The GitHub repository was created
+  on 2026-12-12 at 01:28 UTC (GitHub's record), so neither plan was public before its results
+  existed. For these two sets the plan is a local commit that precedes the results commit, and
+  nothing more.
+- **Set 3.** The plan commit `44e2135` was on GitHub before the results commit `6355d7f` was
+  pushed: GitHub's push log shows that push, at 2026-12-13 02:24:58 UTC, moving `main` from
+  `44e2135` to `6355d7f`. The log does not list the push that first put `44e2135` on
+  GitHub, and nothing public records when the ten projects were cloned. So "named and pushed
+  before any was cloned" is the author's statement, not something the repository can prove; the
+  plan file says the same in its limits.
+- **Rewritten history.** The local history was rewritten at least once before the first push
+  to GitHub: commit `2de4269` (dated before the repository was created) says that commit ids
+  were rewritten when files not meant to be public were removed, and the subject of `0ebc07c`
+  (2026-12-12) refers to commit ids after a fix to commit authors. The older plan files quote
+  commit ids as they are in this repository. GitHub's push log (59 pushes from 2026-12-12 01:29
+  UTC; it is incomplete, as the missing push of `44e2135` shows) names no head that is absent
+  from the history today, so no pushed commit is known to have been rewritten afterwards. The
+  history from before the rewrite is not in this repository, so the two cannot be compared.
+- **Set 4.** The plan was committed as `51fd568` and pushed before any set-4 project was
+  cloned. GitHub recorded the push that made `51fd568` the head of `main` at 2026-12-13
+  23:39:26 UTC, and the runner (`bench/set4/run.sh`) writes a UTC time for
+  every clone into its log, so the order can be checked when the run's log is published.
+- None of this shows the author had not seen the projects before, or that no other choice was
+  made first. See the limits section of each plan.
 
 ## Results: version 2 on unseen projects
 
@@ -218,8 +256,10 @@ on these projects, so it was dropped.
 
 Version 4 was frozen at the commit named in [`bench/PREREGISTRATION-v4.md`](../bench/PREREGISTRATION-v4.md),
 the ten projects and the hypotheses were written in
-[`bench/PREREGISTRATION-v4-set3.md`](../bench/PREREGISTRATION-v4-set3.md) and pushed to the
-public repository, and only then was each project cloned (full history, head set to the newest
+[`bench/PREREGISTRATION-v4-set3.md`](../bench/PREREGISTRATION-v4-set3.md) (what can and cannot be
+checked about the order of events is in [the section above](#what-can-be-checked-about-the-pre-registrations)).
+According to the author, each project was cloned only after that plan was committed and pushed
+(full history, head set to the newest
 first-parent commit dated on or before 2026-12-12 23:59 UTC) and run once with version 4 and
 once with version 3 (commit 2e40551), one project at a time. Nothing was changed after the
 results were seen. Full tables, per-kind and per-project results and the list of checks where
@@ -517,7 +557,14 @@ Their verdict files are not included in the repository.
 3. **Mature open-source library code only.**
 4. **Citations are generated, not written by an agent.** Real agents will cite less
    precisely, which is why the width table exists.
-5. **No benefit to agents shown.** See the [pilot](../bench/agents/RESULTS.md).
+5. **No benefit to agents shown.** See the [pilot](../bench/agents/RESULTS.md): no measurable
+   difference, and one agent given the label "the cited code is gone" after a rename took it at
+   its word and answered wrongly, so a label can mislead. The larger pre-registered study is
+   being redesigned after its calibration failed (the model remembered famous libraries;
+   `bench/agents/v3/PLAN-v3.md`, section 12); nothing in `bench/agents/v3/` has been run on agents.
+6. **The numbers above are not for the shipped detector.** Sets 1, 2 and 3 were run with
+   detector versions 2, 3 and 4 (level 5). The shipped detector is level 6 and has not been run
+   on an unseen set; set 4 is pre-registered and pending.
 
 ## Known wrong answers in the detector
 
