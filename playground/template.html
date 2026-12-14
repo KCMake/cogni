@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Cogni playground</title>
+<title>Cogni playground: is that memory still true?</title>
 <style>
   :root { --bg:#fcfcfb; --card:#fff; --ink:#0b0b0b; --muted:#5f5e59; --line:#e3e1da;
           --accent:#2a78d6; --good:#1a7f37; --warn:#8a5a00; --bad:#b4232a; }
@@ -37,14 +37,70 @@
   table { width:100%; border-collapse:collapse; }
   td, th { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); }
   .good { color:var(--good); } .warn { color:var(--warn); } .bad { color:var(--bad); }
+
+  .replay { margin:0 0 28px; }
+  .replay h2, .try h2 { margin:0 0 4px; font-size:20px; }
+  .controls { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:12px 0; }
+  select { font:inherit; padding:6px 10px; border:1px solid var(--line); border-radius:8px;
+           background:var(--card); color:var(--ink); max-width:100%; }
+  .field { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-right:12px; }
+  .field > span { font-weight:600; font-size:13px; color:var(--muted); }
+  .dots { display:grid; grid-template-columns:repeat(30,1fr); gap:3px; margin:12px 0; }
+  .dot { aspect-ratio:1; border-radius:3px; background:var(--line);
+         transition:background .25s, box-shadow .25s; }
+  .dot.lie { background:var(--bad); }
+  .dot.caught { background:var(--bad); box-shadow:0 0 0 1px var(--card), 0 0 0 3px var(--good);
+                z-index:1; }
+  .dot.alarm { background:transparent; box-shadow:inset 0 0 0 2px var(--warn); }
+  .dots.reveal .dot { animation:rise .4s both; }
+  @keyframes rise { from { opacity:0; transform:scale(.4); } }
+  @media (prefers-reduced-motion: reduce) { .dots.reveal .dot { animation:none; } }
+  .readout { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin:8px 0 14px; }
+  @media (max-width:720px) { .readout { grid-template-columns:1fr; } }
+  .stat b { display:block; font-size:34px; line-height:1.1; }
+  .stat small { color:var(--muted); }
+  .legend { display:flex; flex-wrap:wrap; gap:14px; font-size:13px; color:var(--muted); margin-top:8px; }
+  .legend i { display:inline-block; width:12px; height:12px; border-radius:3px; vertical-align:-1px;
+              margin-right:5px; background:var(--line); }
+  .legend i.lie { background:var(--bad); }
+  .legend i.caught { background:var(--bad); box-shadow:0 0 0 2px var(--card), 0 0 0 3px var(--good); }
+  .legend i.alarm { background:transparent; box-shadow:inset 0 0 0 2px var(--warn); }
+  #pooled { margin:10px 0 0; color:var(--muted); font-size:13px; }
   footer { margin-top:20px; color:var(--muted); font-size:13px; }
 </style>
 </head>
 <body>
 <main>
   <h1>Is that memory still true?</h1>
-  <p class="lead">An AI agent saved a note about some code. The code was then edited. Pick a
-     scenario, or edit either side yourself. The real Cogni detector runs in your browser.</p>
+  <p class="lead">An AI agent writes a note about some code. Then the code keeps changing. How
+     many of those notes are now quietly wrong, and what does each way of checking do about it?</p>
+
+  <section class="replay card" aria-labelledby="replay-title">
+    <h2 id="replay-title">Real history, replayed</h2>
+    <p style="margin:0;color:var(--muted);max-width:68ch">Each square is a note that cited real
+       code in a real open-source project, checked again after more commits. Red means the code it
+       describes has since changed meaning. Choose how the agent decides whether to trust it. Squares are a fixed random sample of 300 notes from the project; the totals underneath cover every note checked.</p>
+    <div class="controls">
+      <div class="field"><span>Project</span><select id="repo" aria-label="Project"></select></div>
+      <div class="field"><span>Commits later</span><span id="horizons"></span></div>
+    </div>
+    <div class="controls"><div class="field"><span>The agent</span><span id="methods"></span></div></div>
+    <div class="readout" aria-live="polite">
+      <div class="stat"><b id="lies" class="bad">0</b><small id="lies-note">wrong notes believed</small></div>
+      <div class="stat"><b id="alarms" class="warn">0</b><small>true notes flagged for nothing</small></div>
+      <div class="stat"><b id="found">0</b><small id="found-note">wrong notes caught</small></div>
+    </div>
+    <div class="dots" id="dots" role="img"></div>
+    <div class="legend">
+      <span><i></i>still true</span><span><i class="lie"></i>wrong, and believed</span>
+      <span><i class="caught"></i>wrong, caught</span><span><i class="alarm"></i>true, flagged for nothing</span>
+    </div>
+    <p id="pooled"></p>
+  </section>
+
+  <h2 style="margin:0 0 4px;font-size:20px">Now try one yourself</h2>
+  <p class="lead">Pick a scenario, or edit either side. The real Cogni detector runs in your
+     browser.</p>
   <div class="presets" id="presets"></div>
   <div class="memory">
     <div><label for="note">What the agent remembers</label><input id="note"></div>
@@ -72,6 +128,68 @@ const SOURCES = __SOURCES__;
 const PRESETS = __PRESETS__;
 const $ = id => document.getElementById(id);
 let run = null;
+
+const REPLAY = __REPLAY__;
+const METHOD_LABELS = [["none", "Trusts every note"], ["file-hash", "Re-checks when the file changed"],
+  ["line-search", "Searches for the line"], ["symbol-hash", "Re-checks when the function changed"],
+  ["cogni", "Cogni"]];
+const BIT = { "file-hash": 1, "line-search": 2, "symbol-hash": 3, "cogni": 4 };
+const rs = { repo: "pypa__pipenv", horizon: "400", method: "none" };
+
+function pill(parent, items, key, labelOf) {
+  parent.replaceChildren(...items.map(item => {
+    const b = document.createElement("button");
+    b.textContent = labelOf(item);
+    b.setAttribute("aria-pressed", String(rs[key] === item));
+    b.onclick = () => { rs[key] = item; drawReplay(key !== "method"); };
+    return b;
+  }));
+}
+
+function drawReplay(reveal) {
+  pill($("horizons"), REPLAY.horizons.map(String), "horizon", h => h);
+  pill($("methods"), METHOD_LABELS.map(m => m[0]), "method", k => METHOD_LABELS.find(m => m[0] === k)[1]);
+  const codes = REPLAY.grid[rs.repo][rs.horizon];
+  const dots = $("dots");
+  if (dots.children.length !== codes.length)
+    dots.replaceChildren(...[...codes].map(() => document.createElement("div")));
+  let lies = 0, alarms = 0, found = 0, wrong = 0;
+  [...codes].forEach((ch, i) => {
+    const v = ch.charCodeAt(0) - 48, stale = v & 1;
+    const flagged = rs.method !== "none" && (v >> BIT[rs.method]) & 1;
+    wrong += stale;
+    const el = dots.children[i];
+    el.className = "dot" + (stale ? (flagged ? " caught" : " lie") : flagged ? " alarm" : "");
+    el.style.animationDelay = reveal ? i * 2 + "ms" : "";
+    if (stale && !flagged) lies++; else if (stale) found++; else if (flagged) alarms++;
+  });
+  dots.className = "dots" + (reveal ? " reveal" : "");
+  dots.setAttribute("aria-label", `${codes.length} notes, ${wrong} wrong. Believed: ${lies}. Caught: ${found}. Flagged for nothing: ${alarms}.`);
+  $("lies").textContent = lies; $("alarms").textContent = alarms; $("found").textContent = found;
+  $("lies-note").textContent = `of ${wrong} wrong notes, believed`;
+  $("found-note").textContent = `of ${wrong} wrong notes, caught`;
+  const p = REPLAY.pooled[rs.horizon];
+  const fine = p.n - p.stale;
+  const share = (100 * p.stale / p.n).toFixed(1);
+  let line = `All ${REPLAY.repos.length} projects, ${p.n.toLocaleString()} notes checked ${rs.horizon} commits later: ${share}% were wrong.`;
+  if (rs.method !== "none") {
+    const [hit, alarm] = p[rs.method];
+    line += ` This method caught ${(100 * hit / p.stale).toFixed(1)}% of them and flagged ${(100 * alarm / fine).toFixed(1)}% of the notes that were still true.`;
+  } else line += " With no check, every one of them is believed.";
+  $("pooled").textContent = line;
+}
+
+const repoSelect = $("repo");
+repoSelect.replaceChildren(...REPLAY.repos.map(r => {
+  const o = document.createElement("option");
+  o.value = r.id; o.textContent = `${r.name} (${r.language})`;
+  return o;
+}));
+repoSelect.value = rs.repo;
+repoSelect.onchange = () => { rs.repo = repoSelect.value; drawReplay(true); };
+drawReplay(true);
+
+
 
 function load(preset, button) {
   for (const key of ["note", "cite", "before", "after"]) $(key).value = preset[key];

@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Build docs/playground.html from the template and the real detector source."""
 
+import gzip
 import json
+import random
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -72,6 +74,52 @@ PRESETS = [
 ]
 
 
+# --- Real-history replay -------------------------------------------------------------------
+# Rows come from the pre-registered Set 4 run (bench/results/set4-*.rows.jsonl.gz). Each row is
+# one note (a citation at a base commit) checked HORIZON commits later. The page shows a seeded
+# random sample of 300 per repository and horizon, and pooled figures over every row.
+REPLAY_SEED = 20261214
+REPLAY_SAMPLE = 300
+HORIZONS = (25, 100, 400)
+LANGUAGES = {"py": "Python", "ts": "TypeScript", "js": "JavaScript", "go": "Go"}
+METHODS = ("file-hash", "line-search", "symbol-hash", "cogni")
+
+
+def encode(row):
+    flag = row["flag"]
+    value = 0 if row["true"] else 1
+    for bit, name in enumerate(METHODS, start=1):
+        value |= (1 if flag[name] else 0) << bit
+    return chr(48 + value)
+
+
+def replay_data():
+    grid, repos, pooled = {}, [], {}
+    for code, language in LANGUAGES.items():
+        rows = {}
+        path = ROOT / "bench" / "results" / f"set4-{code}.rows.jsonl.gz"
+        with gzip.open(path, "rt") as handle:
+            for line in handle:
+                row = json.loads(line)
+                if row["style"] == "exact":
+                    rows.setdefault((row["repo"], row["horizon"]), []).append(row)
+        for repo in sorted({key[0] for key in rows}, key=str.lower):
+            repos.append({"id": repo, "name": repo.replace("__", "/"), "language": language})
+            for horizon in HORIZONS:
+                chosen = rows.get((repo, horizon), [])
+                rng = random.Random(f"{REPLAY_SEED}:{repo}:{horizon}")
+                sample = rng.sample(chosen, min(REPLAY_SAMPLE, len(chosen)))
+                grid.setdefault(repo, {})[str(horizon)] = "".join(encode(r) for r in sample)
+                total = pooled.setdefault(str(horizon), {"n": 0, "stale": 0, **{m: [0, 0] for m in METHODS}})
+                for row in chosen:
+                    total["n"] += 1
+                    total["stale"] += not row["true"]
+                    for name in METHODS:
+                        if row["flag"][name]:
+                            total[name][1 if row["true"] else 0] += 1
+    return {"repos": repos, "grid": grid, "pooled": pooled, "horizons": list(HORIZONS)}
+
+
 def script_json(value):
     return json.dumps(value).replace("</", "<\\/")
 
@@ -85,6 +133,7 @@ def main():
     page = (
         page.replace("__SOURCES__", script_json(sources))
         .replace("__PRESETS__", script_json(PRESETS))
+        .replace("__REPLAY__", script_json(replay_data()))
         .replace("__VERSION__", PYODIDE_VERSION)
     )
     (ROOT / "docs" / "playground.html").write_text(page)
