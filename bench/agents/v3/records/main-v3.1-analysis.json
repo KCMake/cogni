@@ -1,0 +1,1879 @@
+{
+  "arms_present": [
+    "none",
+    "plain",
+    "verify",
+    "filehash",
+    "cogni",
+    "oracle",
+    "closed"
+  ],
+  "banners": [],
+  "boot": 10000,
+  "expected_sessions": 36,
+  "hypotheses": {
+    "H1": {
+      "itt": {
+        "a_only": 69,
+        "acc_a": 1.0,
+        "acc_b": 0.3611111111111111,
+        "arm_a": "cogni",
+        "arm_b": "plain",
+        "b_only": 0,
+        "both": 39,
+        "ci_bootstrap": [
+          0.5648148148148148,
+          0.7129629629629629
+        ],
+        "ci_high_conservative": 0.7232645521711509,
+        "ci_low_conservative": 0.5388885477485095,
+        "ci_newcombe": [
+          0.5388885477485095,
+          0.7232645521711509
+        ],
+        "ci_t": [
+          0.5563396190858512,
+          0.7214381586919265
+        ],
+        "correct_a": 108,
+        "correct_b": 39,
+        "diff": 0.6388888888888888,
+        "dropped_incomplete": 0,
+        "dropped_over_budget": 0,
+        "family": null,
+        "n_questions": 108,
+        "n_sessions": 36,
+        "neither": 0,
+        "p_decision": 5.820766091346741e-11,
+        "p_mcnemar": 3.3881317890172014e-21,
+        "p_signflip": 5.820766091346741e-11,
+        "per_protocol": false,
+        "subset": "stale"
+      },
+      "pp": {
+        "a_only": 69,
+        "acc_a": 1.0,
+        "acc_b": 0.3611111111111111,
+        "arm_a": "cogni",
+        "arm_b": "plain",
+        "b_only": 0,
+        "both": 39,
+        "ci_bootstrap": [
+          0.5555555555555556,
+          0.7222222222222222
+        ],
+        "ci_high_conservative": 0.7232645521711509,
+        "ci_low_conservative": 0.5388885477485095,
+        "ci_newcombe": [
+          0.5388885477485095,
+          0.7232645521711509
+        ],
+        "ci_t": [
+          0.5563396190858512,
+          0.7214381586919265
+        ],
+        "correct_a": 108,
+        "correct_b": 39,
+        "diff": 0.6388888888888888,
+        "dropped_incomplete": 0,
+        "dropped_over_budget": 0,
+        "family": null,
+        "n_questions": 108,
+        "n_sessions": 36,
+        "neither": 0,
+        "p_decision": 5.820766091346741e-11,
+        "p_mcnemar": 3.3881317890172014e-21,
+        "p_signflip": 5.820766091346741e-11,
+        "per_protocol": true,
+        "subset": "stale"
+      },
+      "pp_agrees": true,
+      "status": "SHOWN",
+      "status_pp": "SHOWN",
+      "verdict": "SHOWN: cogni had higher accuracy than plain (difference +63.9 points, decision p < 0.0001; alpha 0.025).",
+      "verdict_pp": "SHOWN: cogni had higher accuracy than plain (difference +63.9 points, decision p < 0.0001; alpha 0.025)."
+    },
+    "H2": {
+      "itt": {
+        "a_only": 1,
+        "acc_a": 1.0,
+        "acc_b": 0.9907407407407407,
+        "arm_a": "cogni",
+        "arm_b": "plain",
+        "b_only": 0,
+        "both": 107,
+        "ci_bootstrap": [
+          0.0,
+          0.027777777777777776
+        ],
+        "ci_high_conservative": 0.05059345519366343,
+        "ci_low_conservative": -0.025923829031254605,
+        "ci_newcombe": [
+          -0.025923829031254605,
+          0.05059345519366343
+        ],
+        "ci_t": [
+          -0.009538036372688338,
+          0.028056554891206856
+        ],
+        "correct_a": 108,
+        "correct_b": 107,
+        "diff": 0.0092592592592593,
+        "dropped_incomplete": 0,
+        "dropped_over_budget": 0,
+        "family": null,
+        "n_questions": 108,
+        "n_sessions": 36,
+        "neither": 0,
+        "p_decision": 1.0,
+        "p_mcnemar": 1.0,
+        "p_signflip": 1.0,
+        "per_protocol": false,
+        "subset": "true"
+      },
+      "pp": {
+        "a_only": 1,
+        "acc_a": 1.0,
+        "acc_b": 0.9907407407407407,
+        "arm_a": "cogni",
+        "arm_b": "plain",
+        "b_only": 0,
+        "both": 107,
+        "ci_bootstrap": [
+          0.0,
+          0.027777777777777776
+        ],
+        "ci_high_conservative": 0.05059345519366343,
+        "ci_low_conservative": -0.025923829031254605,
+        "ci_newcombe": [
+          -0.025923829031254605,
+          0.05059345519366343
+        ],
+        "ci_t": [
+          -0.009538036372688338,
+          0.028056554891206856
+        ],
+        "correct_a": 108,
+        "correct_b": 107,
+        "diff": 0.0092592592592593,
+        "dropped_incomplete": 0,
+        "dropped_over_budget": 0,
+        "family": null,
+        "n_questions": 108,
+        "n_sessions": 36,
+        "neither": 0,
+        "p_decision": 1.0,
+        "p_mcnemar": 1.0,
+        "p_signflip": 1.0,
+        "per_protocol": true,
+        "subset": "true"
+      },
+      "pp_agrees": true,
+      "status": "SHOWN",
+      "status_pp": "SHOWN",
+      "verdict": "NON-INFERIORITY SHOWN: difference +0.9 points, lowest 95% lower limit -2.6 (margin -10.0). Cogni-checked notes were not worse than plain notes by more than 10 points on true-target questions.",
+      "verdict_pp": "NON-INFERIORITY SHOWN: difference +0.9 points, lowest 95% lower limit -2.6 (margin -10.0). Cogni-checked notes were not worse than plain notes by more than 10 points on true-target questions."
+    },
+    "H3": {
+      "hypothesis": "H3 positive control: oracle - plain >= 20 points, stale-target",
+      "itt": {
+        "a_only": 68,
+        "acc_a": 0.9907407407407407,
+        "acc_b": 0.3611111111111111,
+        "arm_a": "oracle",
+        "arm_b": "plain",
+        "b_only": 0,
+        "both": 39,
+        "ci_bootstrap": [
+          0.5462962962962963,
+          0.7129629629629629
+        ],
+        "ci_high_conservative": 0.7143489375494912,
+        "ci_low_conservative": 0.5270194797409536,
+        "ci_newcombe": [
+          0.5270194797409536,
+          0.7143489375494912
+        ],
+        "ci_t": [
+          0.545325727085715,
+          0.7139335321735443
+        ],
+        "correct_a": 107,
+        "correct_b": 39,
+        "diff": 0.6296296296296295,
+        "dropped_incomplete": 0,
+        "dropped_over_budget": 0,
+        "family": null,
+        "n_questions": 108,
+        "n_sessions": 36,
+        "neither": 1,
+        "p_decision": 5.820766091346741e-11,
+        "p_mcnemar": 6.776263578034403e-21,
+        "p_signflip": 5.820766091346741e-11,
+        "per_protocol": false,
+        "subset": "stale"
+      },
+      "passed": true,
+      "passed_pp": true,
+      "pp": {
+        "a_only": 68,
+        "acc_a": 0.9907407407407407,
+        "acc_b": 0.3611111111111111,
+        "arm_a": "oracle",
+        "arm_b": "plain",
+        "b_only": 0,
+        "both": 39,
+        "ci_bootstrap": [
+          0.5462962962962963,
+          0.7129629629629629
+        ],
+        "ci_high_conservative": 0.7143489375494912,
+        "ci_low_conservative": 0.5270194797409536,
+        "ci_newcombe": [
+          0.5270194797409536,
+          0.7143489375494912
+        ],
+        "ci_t": [
+          0.545325727085715,
+          0.7139335321735443
+        ],
+        "correct_a": 107,
+        "correct_b": 39,
+        "diff": 0.6296296296296295,
+        "dropped_incomplete": 0,
+        "dropped_over_budget": 0,
+        "family": null,
+        "n_questions": 108,
+        "n_sessions": 36,
+        "neither": 1,
+        "p_decision": 5.820766091346741e-11,
+        "p_mcnemar": 6.776263578034403e-21,
+        "p_signflip": 5.820766091346741e-11,
+        "per_protocol": true,
+        "subset": "stale"
+      },
+      "verdict": "PASSED: oracle beat plain by +63.0 points on stale-target questions (decision p < 0.0001); the harness can detect a large effect."
+    },
+    "H4": {
+      "itt": {
+        "a_only": 0,
+        "acc_a": 1.0,
+        "acc_b": 1.0,
+        "arm_a": "cogni",
+        "arm_b": "filehash",
+        "b_only": 0,
+        "both": 108,
+        "ci_bootstrap": [
+          0.0,
+          0.0
+        ],
+        "ci_high_conservative": 0.03434735974655723,
+        "ci_low_conservative": -0.03434735974655723,
+        "ci_newcombe": [
+          -0.03434735974655723,
+          0.03434735974655723
+        ],
+        "ci_t": [
+          0.0,
+          0.0
+        ],
+        "correct_a": 108,
+        "correct_b": 108,
+        "diff": 0.0,
+        "dropped_incomplete": 0,
+        "dropped_over_budget": 0,
+        "family": null,
+        "n_questions": 108,
+        "n_sessions": 36,
+        "neither": 0,
+        "p_decision": 1.0,
+        "p_mcnemar": 1.0,
+        "p_signflip": 1.0,
+        "per_protocol": false,
+        "subset": "true"
+      },
+      "pp": {
+        "a_only": 0,
+        "acc_a": 1.0,
+        "acc_b": 1.0,
+        "arm_a": "cogni",
+        "arm_b": "filehash",
+        "b_only": 0,
+        "both": 108,
+        "ci_bootstrap": [
+          0.0,
+          0.0
+        ],
+        "ci_high_conservative": 0.03434735974655723,
+        "ci_low_conservative": -0.03434735974655723,
+        "ci_newcombe": [
+          -0.03434735974655723,
+          0.03434735974655723
+        ],
+        "ci_t": [
+          0.0,
+          0.0
+        ],
+        "correct_a": 108,
+        "correct_b": 108,
+        "diff": 0.0,
+        "dropped_incomplete": 0,
+        "dropped_over_budget": 0,
+        "family": null,
+        "n_questions": 108,
+        "n_sessions": 36,
+        "neither": 0,
+        "p_decision": 1.0,
+        "p_mcnemar": 1.0,
+        "p_signflip": 1.0,
+        "per_protocol": true,
+        "subset": "true"
+      },
+      "pp_agrees": true,
+      "status": "NOT SHOWN (NO LARGE BENEFIT)",
+      "status_pp": "NOT SHOWN (NO LARGE BENEFIT)",
+      "verdict": "NOT SHOWN: decision p = 1.0000 (needs < 0.025); the estimated difference was +0.0 points (95% CI [+0.0, +0.0]). The upper limit is below 10 points, so a benefit of that size is excluded in this setting.",
+      "verdict_pp": "NOT SHOWN: decision p = 1.0000 (needs < 0.025); the estimated difference was +0.0 points (95% CI [+0.0, +0.0]). The upper limit is below 10 points, so a benefit of that size is excluded in this setting."
+    },
+    "arm_table": {
+      "itt": [
+        {
+          "arm": "none",
+          "mean_tokens": 98738.08333333333,
+          "mean_tool_calls": 1.6666666666666667,
+          "n_tokens": 36,
+          "n_tool_calls": 36,
+          "over_budget_rate": 0.0,
+          "over_budget_runs": 0,
+          "overall": {
+            "acc": 0.6157407407407407,
+            "k": 133,
+            "n": 216
+          },
+          "runs": 36,
+          "stale": {
+            "acc": 0.3888888888888889,
+            "k": 42,
+            "n": 108
+          },
+          "true": {
+            "acc": 0.8425925925925926,
+            "k": 91,
+            "n": 108
+          },
+          "unsure_rate": 0.041666666666666664
+        },
+        {
+          "arm": "plain",
+          "mean_tokens": 87048.41666666667,
+          "mean_tool_calls": 1.8333333333333333,
+          "n_tokens": 36,
+          "n_tool_calls": 36,
+          "over_budget_rate": 0.0,
+          "over_budget_runs": 0,
+          "overall": {
+            "acc": 0.6759259259259259,
+            "k": 146,
+            "n": 216
+          },
+          "runs": 36,
+          "stale": {
+            "acc": 0.3611111111111111,
+            "k": 39,
+            "n": 108
+          },
+          "true": {
+            "acc": 0.9907407407407407,
+            "k": 107,
+            "n": 108
+          },
+          "unsure_rate": 0.0
+        },
+        {
+          "arm": "verify",
+          "mean_tokens": 85826.61111111111,
+          "mean_tool_calls": 1.7222222222222223,
+          "n_tokens": 36,
+          "n_tool_calls": 36,
+          "over_budget_rate": 0.0,
+          "over_budget_runs": 0,
+          "overall": {
+            "acc": 0.6712962962962963,
+            "k": 145,
+            "n": 216
+          },
+          "runs": 36,
+          "stale": {
+            "acc": 0.3425925925925926,
+            "k": 37,
+            "n": 108
+          },
+          "true": {
+            "acc": 1.0,
+            "k": 108,
+            "n": 108
+          },
+          "unsure_rate": 0.0
+        },
+        {
+          "arm": "filehash",
+          "mean_tokens": 88575.80555555556,
+          "mean_tool_calls": 1.7777777777777777,
+          "n_tokens": 36,
+          "n_tool_calls": 36,
+          "over_budget_rate": 0.0,
+          "over_budget_runs": 0,
+          "overall": {
+            "acc": 0.7037037037037037,
+            "k": 152,
+            "n": 216
+          },
+          "runs": 36,
+          "stale": {
+            "acc": 0.4074074074074074,
+            "k": 44,
+            "n": 108
+          },
+          "true": {
+            "acc": 1.0,
+            "k": 108,
+            "n": 108
+          },
+          "unsure_rate": 0.0
+        },
+        {
+          "arm": "cogni",
+          "mean_tokens": 88078.63888888889,
+          "mean_tool_calls": 0.9444444444444444,
+          "n_tokens": 36,
+          "n_tool_calls": 36,
+          "over_budget_rate": 0.0,
+          "over_budget_runs": 0,
+          "overall": {
+            "acc": 1.0,
+            "k": 216,
+            "n": 216
+          },
+          "runs": 36,
+          "stale": {
+            "acc": 1.0,
+            "k": 108,
+            "n": 108
+          },
+          "true": {
+            "acc": 1.0,
+            "k": 108,
+            "n": 108
+          },
+          "unsure_rate": 0.0
+        },
+        {
+          "arm": "oracle",
+          "mean_tokens": 84890.02777777778,
+          "mean_tool_calls": 1.3333333333333333,
+          "n_tokens": 36,
+          "n_tool_calls": 36,
+          "over_budget_rate": 0.0,
+          "over_budget_runs": 0,
+          "overall": {
+            "acc": 0.9953703703703703,
+            "k": 215,
+            "n": 216
+          },
+          "runs": 36,
+          "stale": {
+            "acc": 0.9907407407407407,
+            "k": 107,
+            "n": 108
+          },
+          "true": {
+            "acc": 1.0,
+            "k": 108,
+            "n": 108
+          },
+          "unsure_rate": 0.0
+        },
+        {
+          "arm": "closed",
+          "mean_tokens": 75214.19444444444,
+          "mean_tool_calls": 0.0,
+          "n_tokens": 36,
+          "n_tool_calls": 36,
+          "over_budget_rate": 0.0,
+          "over_budget_runs": 0,
+          "overall": {
+            "acc": 0.39351851851851855,
+            "k": 85,
+            "n": 216
+          },
+          "runs": 36,
+          "stale": {
+            "acc": 0.018518518518518517,
+            "k": 2,
+            "n": 108
+          },
+          "true": {
+            "acc": 0.7685185185185185,
+            "k": 83,
+            "n": 108
+          },
+          "unsure_rate": 0.10648148148148148
+        }
+      ],
+      "pp": [
+        {
+          "arm": "none",
+          "mean_tokens": 98738.08333333333,
+          "mean_tool_calls": 1.6666666666666667,
+          "n_tokens": 36,
+          "n_tool_calls": 36,
+          "over_budget_rate": 0.0,
+          "over_budget_runs": 0,
+          "overall": {
+            "acc": 0.6157407407407407,
+            "k": 133,
+            "n": 216
+          },
+          "runs": 36,
+          "stale": {
+            "acc": 0.3888888888888889,
+            "k": 42,
+            "n": 108
+          },
+          "true": {
+            "acc": 0.8425925925925926,
+            "k": 91,
+            "n": 108
+          },
+          "unsure_rate": 0.041666666666666664
+        },
+        {
+          "arm": "plain",
+          "mean_tokens": 87048.41666666667,
+          "mean_tool_calls": 1.8333333333333333,
+          "n_tokens": 36,
+          "n_tool_calls": 36,
+          "over_budget_rate": 0.0,
+          "over_budget_runs": 0,
+          "overall": {
+            "acc": 0.6759259259259259,
+            "k": 146,
+            "n": 216
+          },
+          "runs": 36,
+          "stale": {
+            "acc": 0.3611111111111111,
+            "k": 39,
+            "n": 108
+          },
+          "true": {
+            "acc": 0.9907407407407407,
+            "k": 107,
+            "n": 108
+          },
+          "unsure_rate": 0.0
+        },
+        {
+          "arm": "verify",
+          "mean_tokens": 85826.61111111111,
+          "mean_tool_calls": 1.7222222222222223,
+          "n_tokens": 36,
+          "n_tool_calls": 36,
+          "over_budget_rate": 0.0,
+          "over_budget_runs": 0,
+          "overall": {
+            "acc": 0.6712962962962963,
+            "k": 145,
+            "n": 216
+          },
+          "runs": 36,
+          "stale": {
+            "acc": 0.3425925925925926,
+            "k": 37,
+            "n": 108
+          },
+          "true": {
+            "acc": 1.0,
+            "k": 108,
+            "n": 108
+          },
+          "unsure_rate": 0.0
+        },
+        {
+          "arm": "filehash",
+          "mean_tokens": 88575.80555555556,
+          "mean_tool_calls": 1.7777777777777777,
+          "n_tokens": 36,
+          "n_tool_calls": 36,
+          "over_budget_rate": 0.0,
+          "over_budget_runs": 0,
+          "overall": {
+            "acc": 0.7037037037037037,
+            "k": 152,
+            "n": 216
+          },
+          "runs": 36,
+          "stale": {
+            "acc": 0.4074074074074074,
+            "k": 44,
+            "n": 108
+          },
+          "true": {
+            "acc": 1.0,
+            "k": 108,
+            "n": 108
+          },
+          "unsure_rate": 0.0
+        },
+        {
+          "arm": "cogni",
+          "mean_tokens": 88078.63888888889,
+          "mean_tool_calls": 0.9444444444444444,
+          "n_tokens": 36,
+          "n_tool_calls": 36,
+          "over_budget_rate": 0.0,
+          "over_budget_runs": 0,
+          "overall": {
+            "acc": 1.0,
+            "k": 216,
+            "n": 216
+          },
+          "runs": 36,
+          "stale": {
+            "acc": 1.0,
+            "k": 108,
+            "n": 108
+          },
+          "true": {
+            "acc": 1.0,
+            "k": 108,
+            "n": 108
+          },
+          "unsure_rate": 0.0
+        },
+        {
+          "arm": "oracle",
+          "mean_tokens": 84890.02777777778,
+          "mean_tool_calls": 1.3333333333333333,
+          "n_tokens": 36,
+          "n_tool_calls": 36,
+          "over_budget_rate": 0.0,
+          "over_budget_runs": 0,
+          "overall": {
+            "acc": 0.9953703703703703,
+            "k": 215,
+            "n": 216
+          },
+          "runs": 36,
+          "stale": {
+            "acc": 0.9907407407407407,
+            "k": 107,
+            "n": 108
+          },
+          "true": {
+            "acc": 1.0,
+            "k": 108,
+            "n": 108
+          },
+          "unsure_rate": 0.0
+        },
+        {
+          "arm": "closed",
+          "mean_tokens": 75214.19444444444,
+          "mean_tool_calls": 0.0,
+          "n_tokens": 36,
+          "n_tool_calls": 36,
+          "over_budget_rate": 0.0,
+          "over_budget_runs": 0,
+          "overall": {
+            "acc": 0.39351851851851855,
+            "k": 85,
+            "n": 216
+          },
+          "runs": 36,
+          "stale": {
+            "acc": 0.018518518518518517,
+            "k": 2,
+            "n": 108
+          },
+          "true": {
+            "acc": 0.7685185185185185,
+            "k": 83,
+            "n": 108
+          },
+          "unsure_rate": 0.10648148148148148
+        }
+      ]
+    },
+    "closed_book": {
+      "accuracy_stale": 0.018518518518518517,
+      "k_stale": 2,
+      "n_stale": 108,
+      "status": "PASSED",
+      "verdict": "PASSED: closed-book accuracy on stale-target questions was 2/108 (2%); the limit is 35%."
+    },
+    "effort": [
+      {
+        "a": "cogni",
+        "b": "plain",
+        "ci": [
+          -1.1388888888888888,
+          -0.6388888888888888
+        ],
+        "mean_diff": -0.8888888888888888,
+        "metric": "tool_calls",
+        "n": 36
+      },
+      {
+        "a": "cogni",
+        "b": "plain",
+        "ci": [
+          -1038.8055555555557,
+          2705.6111111111113
+        ],
+        "mean_diff": 1030.2222222222222,
+        "metric": "tokens",
+        "n": 36
+      },
+      {
+        "a": "cogni",
+        "b": "verify",
+        "ci": [
+          -1.0833333333333333,
+          -0.4722222222222222
+        ],
+        "mean_diff": -0.7777777777777778,
+        "metric": "tool_calls",
+        "n": 36
+      },
+      {
+        "a": "cogni",
+        "b": "verify",
+        "ci": [
+          1033.5833333333333,
+          3275.5
+        ],
+        "mean_diff": 2252.027777777778,
+        "metric": "tokens",
+        "n": 36
+      },
+      {
+        "a": "cogni",
+        "b": "filehash",
+        "ci": [
+          -1.1388888888888888,
+          -0.5277777777777778
+        ],
+        "mean_diff": -0.8333333333333334,
+        "metric": "tool_calls",
+        "n": 36
+      },
+      {
+        "a": "cogni",
+        "b": "filehash",
+        "ci": [
+          -2867.4444444444443,
+          1465.8333333333333
+        ],
+        "mean_diff": -497.1666666666667,
+        "metric": "tokens",
+        "n": 36
+      }
+    ],
+    "family_cogni_vs_plain": [
+      {
+        "a_only": 1,
+        "acc_a": 1.0,
+        "acc_b": 0.75,
+        "arm_a": "cogni",
+        "arm_b": "plain",
+        "b_only": 0,
+        "both": 3,
+        "ci_bootstrap": [
+          0.0,
+          0.75
+        ],
+        "ci_high_conservative": 1.0456115763209262,
+        "ci_low_conservative": -0.5456115763209262,
+        "ci_newcombe": [
+          -0.2808272784865774,
+          0.6993581574175982
+        ],
+        "ci_t": [
+          -0.5456115763209262,
+          1.0456115763209262
+        ],
+        "correct_a": 4,
+        "correct_b": 3,
+        "diff": 0.25,
+        "dropped_incomplete": 0,
+        "dropped_over_budget": 0,
+        "family": "constant",
+        "n_questions": 4,
+        "n_sessions": 4,
+        "neither": 0,
+        "p_decision": 1.0,
+        "p_mcnemar": 1.0,
+        "p_signflip": 1.0,
+        "per_protocol": false,
+        "subset": "stale"
+      },
+      {
+        "a_only": 0,
+        "acc_a": 1.0,
+        "acc_b": 1.0,
+        "arm_a": "cogni",
+        "arm_b": "plain",
+        "b_only": 0,
+        "both": 36,
+        "ci_bootstrap": [
+          0.0,
+          0.0
+        ],
+        "ci_high_conservative": 0.0964186285944637,
+        "ci_low_conservative": -0.0964186285944637,
+        "ci_newcombe": [
+          -0.0964186285944637,
+          0.0964186285944637
+        ],
+        "ci_t": [
+          0.0,
+          0.0
+        ],
+        "correct_a": 36,
+        "correct_b": 36,
+        "diff": 0.0,
+        "dropped_incomplete": 0,
+        "dropped_over_budget": 0,
+        "family": "constant",
+        "n_questions": 36,
+        "n_sessions": 36,
+        "neither": 0,
+        "p_decision": 1.0,
+        "p_mcnemar": 1.0,
+        "p_signflip": 1.0,
+        "per_protocol": false,
+        "subset": "true"
+      },
+      {
+        "a_only": 6,
+        "acc_a": 1.0,
+        "acc_b": 0.14285714285714285,
+        "arm_a": "cogni",
+        "arm_b": "plain",
+        "b_only": 0,
+        "both": 1,
+        "ci_bootstrap": [
+          0.5,
+          1.0
+        ],
+        "ci_high_conservative": 1.2383423512604501,
+        "ci_low_conservative": 0.34464852699432313,
+        "ci_newcombe": [
+          0.34464852699432313,
+          0.9743203756552565
+        ],
+        "ci_t": [
+          0.475943363025264,
+          1.2383423512604501
+        ],
+        "correct_a": 7,
+        "correct_b": 1,
+        "diff": 0.8571428571428572,
+        "dropped_incomplete": 0,
+        "dropped_over_budget": 0,
+        "family": "default",
+        "n_questions": 7,
+        "n_sessions": 6,
+        "neither": 0,
+        "p_decision": 0.0625,
+        "p_mcnemar": 0.03125,
+        "p_signflip": 0.0625,
+        "per_protocol": false,
+        "subset": "stale"
+      },
+      {
+        "a_only": 0,
+        "acc_a": 1.0,
+        "acc_b": 1.0,
+        "arm_a": "cogni",
+        "arm_b": "plain",
+        "b_only": 0,
+        "both": 36,
+        "ci_bootstrap": [
+          0.0,
+          0.0
+        ],
+        "ci_high_conservative": 0.0964186285944637,
+        "ci_low_conservative": -0.0964186285944637,
+        "ci_newcombe": [
+          -0.0964186285944637,
+          0.0964186285944637
+        ],
+        "ci_t": [
+          0.0,
+          0.0
+        ],
+        "correct_a": 36,
+        "correct_b": 36,
+        "diff": 0.0,
+        "dropped_incomplete": 0,
+        "dropped_over_budget": 0,
+        "family": "default",
+        "n_questions": 36,
+        "n_sessions": 36,
+        "neither": 0,
+        "p_decision": 1.0,
+        "p_mcnemar": 1.0,
+        "p_signflip": 1.0,
+        "per_protocol": false,
+        "subset": "true"
+      },
+      {
+        "a_only": 62,
+        "acc_a": 1.0,
+        "acc_b": 0.36082474226804123,
+        "arm_a": "cogni",
+        "arm_b": "plain",
+        "b_only": 0,
+        "both": 35,
+        "ci_bootstrap": [
+          0.550561797752809,
+          0.7282608695652174
+        ],
+        "ci_high_conservative": 0.731046507723796,
+        "ci_low_conservative": 0.5329279783874146,
+        "ci_newcombe": [
+          0.5329279783874146,
+          0.7277550678782961
+        ],
+        "ci_t": [
+          0.5473040077401214,
+          0.731046507723796
+        ],
+        "correct_a": 97,
+        "correct_b": 35,
+        "diff": 0.6391752577319587,
+        "dropped_incomplete": 0,
+        "dropped_over_budget": 0,
+        "family": "params",
+        "n_questions": 97,
+        "n_sessions": 36,
+        "neither": 0,
+        "p_decision": 1.1641532182693481e-10,
+        "p_mcnemar": 4.336808689942018e-19,
+        "p_signflip": 1.1641532182693481e-10,
+        "per_protocol": false,
+        "subset": "stale"
+      },
+      {
+        "a_only": 1,
+        "acc_a": 1.0,
+        "acc_b": 0.9722222222222222,
+        "arm_a": "cogni",
+        "arm_b": "plain",
+        "b_only": 0,
+        "both": 35,
+        "ci_bootstrap": [
+          0.0,
+          0.08333333333333333
+        ],
+        "ci_high_conservative": 0.14169718653273855,
+        "ci_low_conservative": -0.0713131467941453,
+        "ci_newcombe": [
+          -0.0713131467941453,
+          0.14169718653273855
+        ],
+        "ci_t": [
+          -0.028614109118065015,
+          0.08416966467362057
+        ],
+        "correct_a": 36,
+        "correct_b": 35,
+        "diff": 0.02777777777777779,
+        "dropped_incomplete": 0,
+        "dropped_over_budget": 0,
+        "family": "params",
+        "n_questions": 36,
+        "n_sessions": 36,
+        "neither": 0,
+        "p_decision": 1.0,
+        "p_mcnemar": 1.0,
+        "p_signflip": 1.0,
+        "per_protocol": false,
+        "subset": "true"
+      }
+    ],
+    "family_table": [
+      {
+        "acc": 0.75,
+        "arm": "none",
+        "family": "constant",
+        "k": 3,
+        "n": 4,
+        "subset": "stale"
+      },
+      {
+        "acc": 0.8333333333333334,
+        "arm": "none",
+        "family": "constant",
+        "k": 30,
+        "n": 36,
+        "subset": "true"
+      },
+      {
+        "acc": 0.75,
+        "arm": "plain",
+        "family": "constant",
+        "k": 3,
+        "n": 4,
+        "subset": "stale"
+      },
+      {
+        "acc": 1.0,
+        "arm": "plain",
+        "family": "constant",
+        "k": 36,
+        "n": 36,
+        "subset": "true"
+      },
+      {
+        "acc": 0.75,
+        "arm": "verify",
+        "family": "constant",
+        "k": 3,
+        "n": 4,
+        "subset": "stale"
+      },
+      {
+        "acc": 1.0,
+        "arm": "verify",
+        "family": "constant",
+        "k": 36,
+        "n": 36,
+        "subset": "true"
+      },
+      {
+        "acc": 0.5,
+        "arm": "filehash",
+        "family": "constant",
+        "k": 2,
+        "n": 4,
+        "subset": "stale"
+      },
+      {
+        "acc": 1.0,
+        "arm": "filehash",
+        "family": "constant",
+        "k": 36,
+        "n": 36,
+        "subset": "true"
+      },
+      {
+        "acc": 1.0,
+        "arm": "cogni",
+        "family": "constant",
+        "k": 4,
+        "n": 4,
+        "subset": "stale"
+      },
+      {
+        "acc": 1.0,
+        "arm": "cogni",
+        "family": "constant",
+        "k": 36,
+        "n": 36,
+        "subset": "true"
+      },
+      {
+        "acc": 1.0,
+        "arm": "oracle",
+        "family": "constant",
+        "k": 4,
+        "n": 4,
+        "subset": "stale"
+      },
+      {
+        "acc": 1.0,
+        "arm": "oracle",
+        "family": "constant",
+        "k": 36,
+        "n": 36,
+        "subset": "true"
+      },
+      {
+        "acc": 0.0,
+        "arm": "closed",
+        "family": "constant",
+        "k": 0,
+        "n": 4,
+        "subset": "stale"
+      },
+      {
+        "acc": 0.7777777777777778,
+        "arm": "closed",
+        "family": "constant",
+        "k": 28,
+        "n": 36,
+        "subset": "true"
+      },
+      {
+        "acc": 0.0,
+        "arm": "none",
+        "family": "default",
+        "k": 0,
+        "n": 7,
+        "subset": "stale"
+      },
+      {
+        "acc": 0.9444444444444444,
+        "arm": "none",
+        "family": "default",
+        "k": 34,
+        "n": 36,
+        "subset": "true"
+      },
+      {
+        "acc": 0.14285714285714285,
+        "arm": "plain",
+        "family": "default",
+        "k": 1,
+        "n": 7,
+        "subset": "stale"
+      },
+      {
+        "acc": 1.0,
+        "arm": "plain",
+        "family": "default",
+        "k": 36,
+        "n": 36,
+        "subset": "true"
+      },
+      {
+        "acc": 0.0,
+        "arm": "verify",
+        "family": "default",
+        "k": 0,
+        "n": 7,
+        "subset": "stale"
+      },
+      {
+        "acc": 1.0,
+        "arm": "verify",
+        "family": "default",
+        "k": 36,
+        "n": 36,
+        "subset": "true"
+      },
+      {
+        "acc": 0.42857142857142855,
+        "arm": "filehash",
+        "family": "default",
+        "k": 3,
+        "n": 7,
+        "subset": "stale"
+      },
+      {
+        "acc": 1.0,
+        "arm": "filehash",
+        "family": "default",
+        "k": 36,
+        "n": 36,
+        "subset": "true"
+      },
+      {
+        "acc": 1.0,
+        "arm": "cogni",
+        "family": "default",
+        "k": 7,
+        "n": 7,
+        "subset": "stale"
+      },
+      {
+        "acc": 1.0,
+        "arm": "cogni",
+        "family": "default",
+        "k": 36,
+        "n": 36,
+        "subset": "true"
+      },
+      {
+        "acc": 1.0,
+        "arm": "oracle",
+        "family": "default",
+        "k": 7,
+        "n": 7,
+        "subset": "stale"
+      },
+      {
+        "acc": 1.0,
+        "arm": "oracle",
+        "family": "default",
+        "k": 36,
+        "n": 36,
+        "subset": "true"
+      },
+      {
+        "acc": 0.0,
+        "arm": "closed",
+        "family": "default",
+        "k": 0,
+        "n": 7,
+        "subset": "stale"
+      },
+      {
+        "acc": 0.8611111111111112,
+        "arm": "closed",
+        "family": "default",
+        "k": 31,
+        "n": 36,
+        "subset": "true"
+      },
+      {
+        "acc": 0.4020618556701031,
+        "arm": "none",
+        "family": "params",
+        "k": 39,
+        "n": 97,
+        "subset": "stale"
+      },
+      {
+        "acc": 0.75,
+        "arm": "none",
+        "family": "params",
+        "k": 27,
+        "n": 36,
+        "subset": "true"
+      },
+      {
+        "acc": 0.36082474226804123,
+        "arm": "plain",
+        "family": "params",
+        "k": 35,
+        "n": 97,
+        "subset": "stale"
+      },
+      {
+        "acc": 0.9722222222222222,
+        "arm": "plain",
+        "family": "params",
+        "k": 35,
+        "n": 36,
+        "subset": "true"
+      },
+      {
+        "acc": 0.35051546391752575,
+        "arm": "verify",
+        "family": "params",
+        "k": 34,
+        "n": 97,
+        "subset": "stale"
+      },
+      {
+        "acc": 1.0,
+        "arm": "verify",
+        "family": "params",
+        "k": 36,
+        "n": 36,
+        "subset": "true"
+      },
+      {
+        "acc": 0.4020618556701031,
+        "arm": "filehash",
+        "family": "params",
+        "k": 39,
+        "n": 97,
+        "subset": "stale"
+      },
+      {
+        "acc": 1.0,
+        "arm": "filehash",
+        "family": "params",
+        "k": 36,
+        "n": 36,
+        "subset": "true"
+      },
+      {
+        "acc": 1.0,
+        "arm": "cogni",
+        "family": "params",
+        "k": 97,
+        "n": 97,
+        "subset": "stale"
+      },
+      {
+        "acc": 1.0,
+        "arm": "cogni",
+        "family": "params",
+        "k": 36,
+        "n": 36,
+        "subset": "true"
+      },
+      {
+        "acc": 0.9896907216494846,
+        "arm": "oracle",
+        "family": "params",
+        "k": 96,
+        "n": 97,
+        "subset": "stale"
+      },
+      {
+        "acc": 1.0,
+        "arm": "oracle",
+        "family": "params",
+        "k": 36,
+        "n": 36,
+        "subset": "true"
+      },
+      {
+        "acc": 0.020618556701030927,
+        "arm": "closed",
+        "family": "params",
+        "k": 2,
+        "n": 97,
+        "subset": "stale"
+      },
+      {
+        "acc": 0.6666666666666666,
+        "arm": "closed",
+        "family": "params",
+        "k": 24,
+        "n": 36,
+        "subset": "true"
+      }
+    ],
+    "leave_one_repo_out": [
+      {
+        "dropped_repo": "openai-python",
+        "h1_diff": 0.6666666666666667,
+        "h1_p_decision": 3.725290298461914e-09,
+        "h2_diff": 0.0,
+        "h2_lowest_lower_limit": -0.040935625564326616,
+        "sessions_left": 30
+      },
+      {
+        "dropped_repo": "pandas",
+        "h1_diff": 0.6333333333333333,
+        "h1_p_decision": 3.725290298461914e-09,
+        "h2_diff": 0.011111111111111072,
+        "h2_lowest_lower_limit": -0.03083401427275146,
+        "sessions_left": 30
+      },
+      {
+        "dropped_repo": "scikit-learn",
+        "h1_diff": 0.6222222222222222,
+        "h1_p_decision": 3.725290298461914e-09,
+        "h2_diff": 0.011111111111111072,
+        "h2_lowest_lower_limit": -0.03083401427275146,
+        "sessions_left": 30
+      },
+      {
+        "dropped_repo": "scipy",
+        "h1_diff": 0.6666666666666667,
+        "h1_p_decision": 1.862645149230957e-09,
+        "h2_diff": 0.011111111111111072,
+        "h2_lowest_lower_limit": -0.03083401427275146,
+        "sessions_left": 30
+      },
+      {
+        "dropped_repo": "sentry-python",
+        "h1_diff": 0.6111111111111112,
+        "h1_p_decision": 3.725290298461914e-09,
+        "h2_diff": 0.011111111111111072,
+        "h2_lowest_lower_limit": -0.03083401427275146,
+        "sessions_left": 30
+      },
+      {
+        "dropped_repo": "transformers",
+        "h1_diff": 0.6333333333333333,
+        "h1_p_decision": 3.725290298461914e-09,
+        "h2_diff": 0.011111111111111072,
+        "h2_lowest_lower_limit": -0.03083401427275146,
+        "sessions_left": 30
+      }
+    ],
+    "overall": "BENEFIT SHOWN (H1 and H2 hold and the positive control H3 passed), in this study's setting only: a fixed small tool budget, notes written by a template-like process, one model family, mature open-source Python.",
+    "secondary": [
+      {
+        "itt": {
+          "a_only": 71,
+          "acc_a": 1.0,
+          "acc_b": 0.3425925925925926,
+          "arm_a": "cogni",
+          "arm_b": "verify",
+          "b_only": 0,
+          "both": 37,
+          "ci_bootstrap": [
+            0.5740740740740741,
+            0.7314814814814815
+          ],
+          "ci_high_conservative": 0.7404444171698559,
+          "ci_low_conservative": 0.5577738011202481,
+          "ci_newcombe": [
+            0.5577738011202481,
+            0.7401203588203874
+          ],
+          "ci_t": [
+            0.574370397644959,
+            0.7404444171698559
+          ],
+          "correct_a": 108,
+          "correct_b": 37,
+          "diff": 0.6574074074074074,
+          "dropped_incomplete": 0,
+          "dropped_over_budget": 0,
+          "family": null,
+          "n_questions": 108,
+          "n_sessions": 36,
+          "neither": 0,
+          "p_decision": 5.820766091346741e-11,
+          "p_mcnemar": 8.470329472543003e-22,
+          "p_signflip": 5.820766091346741e-11,
+          "per_protocol": false,
+          "subset": "stale"
+        },
+        "name": "S1 cogni vs verify, stale-target",
+        "p_holm": 3.4924596548080444e-10,
+        "pp": {
+          "a_only": 71,
+          "acc_a": 1.0,
+          "acc_b": 0.3425925925925926,
+          "arm_a": "cogni",
+          "arm_b": "verify",
+          "b_only": 0,
+          "both": 37,
+          "ci_bootstrap": [
+            0.5740740740740741,
+            0.7407407407407407
+          ],
+          "ci_high_conservative": 0.7407407407407407,
+          "ci_low_conservative": 0.5577738011202481,
+          "ci_newcombe": [
+            0.5577738011202481,
+            0.7401203588203874
+          ],
+          "ci_t": [
+            0.574370397644959,
+            0.7404444171698559
+          ],
+          "correct_a": 108,
+          "correct_b": 37,
+          "diff": 0.6574074074074074,
+          "dropped_incomplete": 0,
+          "dropped_over_budget": 0,
+          "family": null,
+          "n_questions": 108,
+          "n_sessions": 36,
+          "neither": 0,
+          "p_decision": 5.820766091346741e-11,
+          "p_mcnemar": 8.470329472543003e-22,
+          "p_signflip": 5.820766091346741e-11,
+          "per_protocol": true,
+          "subset": "stale"
+        },
+        "significant_holm": true
+      },
+      {
+        "itt": {
+          "a_only": 0,
+          "acc_a": 1.0,
+          "acc_b": 1.0,
+          "arm_a": "cogni",
+          "arm_b": "verify",
+          "b_only": 0,
+          "both": 108,
+          "ci_bootstrap": [
+            0.0,
+            0.0
+          ],
+          "ci_high_conservative": 0.03434735974655723,
+          "ci_low_conservative": -0.03434735974655723,
+          "ci_newcombe": [
+            -0.03434735974655723,
+            0.03434735974655723
+          ],
+          "ci_t": [
+            0.0,
+            0.0
+          ],
+          "correct_a": 108,
+          "correct_b": 108,
+          "diff": 0.0,
+          "dropped_incomplete": 0,
+          "dropped_over_budget": 0,
+          "family": null,
+          "n_questions": 108,
+          "n_sessions": 36,
+          "neither": 0,
+          "p_decision": 1.0,
+          "p_mcnemar": 1.0,
+          "p_signflip": 1.0,
+          "per_protocol": false,
+          "subset": "true"
+        },
+        "name": "S2 cogni vs verify, true-target",
+        "p_holm": 1.0,
+        "pp": {
+          "a_only": 0,
+          "acc_a": 1.0,
+          "acc_b": 1.0,
+          "arm_a": "cogni",
+          "arm_b": "verify",
+          "b_only": 0,
+          "both": 108,
+          "ci_bootstrap": [
+            0.0,
+            0.0
+          ],
+          "ci_high_conservative": 0.03434735974655723,
+          "ci_low_conservative": -0.03434735974655723,
+          "ci_newcombe": [
+            -0.03434735974655723,
+            0.03434735974655723
+          ],
+          "ci_t": [
+            0.0,
+            0.0
+          ],
+          "correct_a": 108,
+          "correct_b": 108,
+          "diff": 0.0,
+          "dropped_incomplete": 0,
+          "dropped_over_budget": 0,
+          "family": null,
+          "n_questions": 108,
+          "n_sessions": 36,
+          "neither": 0,
+          "p_decision": 1.0,
+          "p_mcnemar": 1.0,
+          "p_signflip": 1.0,
+          "per_protocol": true,
+          "subset": "true"
+        },
+        "significant_holm": false
+      },
+      {
+        "itt": {
+          "a_only": 64,
+          "acc_a": 1.0,
+          "acc_b": 0.4074074074074074,
+          "arm_a": "cogni",
+          "arm_b": "filehash",
+          "b_only": 0,
+          "both": 44,
+          "ci_bootstrap": [
+            0.5092592592592593,
+            0.6759259259259259
+          ],
+          "ci_high_conservative": 0.6824608546622734,
+          "ci_low_conservative": 0.4922337193985389,
+          "ci_newcombe": [
+            0.4922337193985389,
+            0.6805302328998164
+          ],
+          "ci_t": [
+            0.5027243305229118,
+            0.6824608546622734
+          ],
+          "correct_a": 108,
+          "correct_b": 44,
+          "diff": 0.5925925925925926,
+          "dropped_incomplete": 0,
+          "dropped_over_budget": 0,
+          "family": null,
+          "n_questions": 108,
+          "n_sessions": 36,
+          "neither": 0,
+          "p_decision": 1.1641532182693481e-10,
+          "p_mcnemar": 1.0842021724855044e-19,
+          "p_signflip": 1.1641532182693481e-10,
+          "per_protocol": false,
+          "subset": "stale"
+        },
+        "name": "S3 cogni vs filehash, stale-target",
+        "p_holm": 5.820766091346741e-10,
+        "pp": {
+          "a_only": 64,
+          "acc_a": 1.0,
+          "acc_b": 0.4074074074074074,
+          "arm_a": "cogni",
+          "arm_b": "filehash",
+          "b_only": 0,
+          "both": 44,
+          "ci_bootstrap": [
+            0.5092592592592593,
+            0.6759259259259259
+          ],
+          "ci_high_conservative": 0.6824608546622734,
+          "ci_low_conservative": 0.4922337193985389,
+          "ci_newcombe": [
+            0.4922337193985389,
+            0.6805302328998164
+          ],
+          "ci_t": [
+            0.5027243305229118,
+            0.6824608546622734
+          ],
+          "correct_a": 108,
+          "correct_b": 44,
+          "diff": 0.5925925925925926,
+          "dropped_incomplete": 0,
+          "dropped_over_budget": 0,
+          "family": null,
+          "n_questions": 108,
+          "n_sessions": 36,
+          "neither": 0,
+          "p_decision": 1.1641532182693481e-10,
+          "p_mcnemar": 1.0842021724855044e-19,
+          "p_signflip": 1.1641532182693481e-10,
+          "per_protocol": true,
+          "subset": "stale"
+        },
+        "significant_holm": true
+      },
+      {
+        "itt": {
+          "a_only": 17,
+          "acc_a": 0.3611111111111111,
+          "acc_b": 0.3888888888888889,
+          "arm_a": "plain",
+          "arm_b": "none",
+          "b_only": 20,
+          "both": 22,
+          "ci_bootstrap": [
+            -0.12962962962962962,
+            0.07407407407407407
+          ],
+          "ci_high_conservative": 0.08289162084335551,
+          "ci_low_conservative": -0.13740630442607704,
+          "ci_newcombe": [
+            -0.13740630442607704,
+            0.08289162084335551
+          ],
+          "ci_t": [
+            -0.13687614530585923,
+            0.08132058975030368
+          ],
+          "correct_a": 39,
+          "correct_b": 42,
+          "diff": -0.02777777777777779,
+          "dropped_incomplete": 0,
+          "dropped_over_budget": 0,
+          "family": null,
+          "n_questions": 108,
+          "n_sessions": 36,
+          "neither": 49,
+          "p_decision": 0.7428293587290682,
+          "p_mcnemar": 0.7428293587290682,
+          "p_signflip": 0.7313270568847656,
+          "per_protocol": false,
+          "subset": "stale"
+        },
+        "name": "S4 plain vs none, stale-target (does an unchecked note hurt?)",
+        "p_holm": 1.0,
+        "pp": {
+          "a_only": 17,
+          "acc_a": 0.3611111111111111,
+          "acc_b": 0.3888888888888889,
+          "arm_a": "plain",
+          "arm_b": "none",
+          "b_only": 20,
+          "both": 22,
+          "ci_bootstrap": [
+            -0.12962962962962962,
+            0.07407407407407407
+          ],
+          "ci_high_conservative": 0.08289162084335551,
+          "ci_low_conservative": -0.13740630442607704,
+          "ci_newcombe": [
+            -0.13740630442607704,
+            0.08289162084335551
+          ],
+          "ci_t": [
+            -0.13687614530585923,
+            0.08132058975030368
+          ],
+          "correct_a": 39,
+          "correct_b": 42,
+          "diff": -0.02777777777777779,
+          "dropped_incomplete": 0,
+          "dropped_over_budget": 0,
+          "family": null,
+          "n_questions": 108,
+          "n_sessions": 36,
+          "neither": 49,
+          "p_decision": 0.7428293587290682,
+          "p_mcnemar": 0.7428293587290682,
+          "p_signflip": 0.7313270568847656,
+          "per_protocol": true,
+          "subset": "stale"
+        },
+        "significant_holm": false
+      },
+      {
+        "itt": {
+          "a_only": 17,
+          "acc_a": 0.9907407407407407,
+          "acc_b": 0.8425925925925926,
+          "arm_a": "plain",
+          "arm_b": "none",
+          "b_only": 1,
+          "both": 90,
+          "ci_bootstrap": [
+            0.07407407407407407,
+            0.23148148148148148
+          ],
+          "ci_high_conservative": 0.23527866091938884,
+          "ci_low_conservative": 0.061017635376907436,
+          "ci_newcombe": [
+            0.07656207665581698,
+            0.2291054014223845
+          ],
+          "ci_t": [
+            0.061017635376907436,
+            0.23527866091938884
+          ],
+          "correct_a": 107,
+          "correct_b": 91,
+          "diff": 0.14814814814814814,
+          "dropped_incomplete": 0,
+          "dropped_over_budget": 0,
+          "family": null,
+          "n_questions": 108,
+          "n_sessions": 36,
+          "neither": 0,
+          "p_decision": 0.00146484375,
+          "p_mcnemar": 0.00014495849609375,
+          "p_signflip": 0.00146484375,
+          "per_protocol": false,
+          "subset": "true"
+        },
+        "name": "S5 plain vs none, true-target",
+        "p_holm": 0.005859375,
+        "pp": {
+          "a_only": 17,
+          "acc_a": 0.9907407407407407,
+          "acc_b": 0.8425925925925926,
+          "arm_a": "plain",
+          "arm_b": "none",
+          "b_only": 1,
+          "both": 90,
+          "ci_bootstrap": [
+            0.06481481481481481,
+            0.23148148148148148
+          ],
+          "ci_high_conservative": 0.23527866091938884,
+          "ci_low_conservative": 0.061017635376907436,
+          "ci_newcombe": [
+            0.07656207665581698,
+            0.2291054014223845
+          ],
+          "ci_t": [
+            0.061017635376907436,
+            0.23527866091938884
+          ],
+          "correct_a": 107,
+          "correct_b": 91,
+          "diff": 0.14814814814814814,
+          "dropped_incomplete": 0,
+          "dropped_over_budget": 0,
+          "family": null,
+          "n_questions": 108,
+          "n_sessions": 36,
+          "neither": 0,
+          "p_decision": 0.00146484375,
+          "p_mcnemar": 0.00014495849609375,
+          "p_signflip": 0.00146484375,
+          "per_protocol": true,
+          "subset": "true"
+        },
+        "significant_holm": true
+      },
+      {
+        "itt": {
+          "a_only": 0,
+          "acc_a": 0.9907407407407407,
+          "acc_b": 1.0,
+          "arm_a": "oracle",
+          "arm_b": "cogni",
+          "b_only": 1,
+          "both": 107,
+          "ci_bootstrap": [
+            -0.027777777777777776,
+            0.0
+          ],
+          "ci_high_conservative": 0.025923829031254605,
+          "ci_low_conservative": -0.05059345519366343,
+          "ci_newcombe": [
+            -0.05059345519366343,
+            0.025923829031254605
+          ],
+          "ci_t": [
+            -0.028056554891206856,
+            0.009538036372688338
+          ],
+          "correct_a": 107,
+          "correct_b": 108,
+          "diff": -0.0092592592592593,
+          "dropped_incomplete": 0,
+          "dropped_over_budget": 0,
+          "family": null,
+          "n_questions": 108,
+          "n_sessions": 36,
+          "neither": 0,
+          "p_decision": 1.0,
+          "p_mcnemar": 1.0,
+          "p_signflip": 1.0,
+          "per_protocol": false,
+          "subset": "stale"
+        },
+        "name": "S6 oracle vs cogni, stale-target (left on the table)",
+        "p_holm": 1.0,
+        "pp": {
+          "a_only": 0,
+          "acc_a": 0.9907407407407407,
+          "acc_b": 1.0,
+          "arm_a": "oracle",
+          "arm_b": "cogni",
+          "b_only": 1,
+          "both": 107,
+          "ci_bootstrap": [
+            -0.027777777777777776,
+            0.0
+          ],
+          "ci_high_conservative": 0.025923829031254605,
+          "ci_low_conservative": -0.05059345519366343,
+          "ci_newcombe": [
+            -0.05059345519366343,
+            0.025923829031254605
+          ],
+          "ci_t": [
+            -0.028056554891206856,
+            0.009538036372688338
+          ],
+          "correct_a": 107,
+          "correct_b": 108,
+          "diff": -0.0092592592592593,
+          "dropped_incomplete": 0,
+          "dropped_over_budget": 0,
+          "family": null,
+          "n_questions": 108,
+          "n_sessions": 36,
+          "neither": 0,
+          "p_decision": 1.0,
+          "p_mcnemar": 1.0,
+          "p_signflip": 1.0,
+          "per_protocol": true,
+          "subset": "stale"
+        },
+        "significant_holm": false
+      }
+    ],
+    "voided": false
+  },
+  "inconsistent_runs": [],
+  "missing_runs": [],
+  "n_rows": 1512,
+  "n_sessions": 36,
+  "seed": 14
+}
