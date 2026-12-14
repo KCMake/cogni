@@ -537,10 +537,12 @@ def main(argv: list[str] | None = None) -> int:
         q_true=args.q_true,
     )
     if args.out:
-        Path(args.out).write_text(json.dumps(res, indent=1, sort_keys=True) + "\n")
+        Path(args.out).write_text(
+            json.dumps(res, indent=1, sort_keys=True) + "\n", encoding="utf-8", newline="\n"
+        )
     md = to_markdown(res)
     if args.md:
-        Path(args.md).write_text(md)
+        Path(args.md).write_text(md, encoding="utf-8", newline="\n")
     else:
         sys.stdout.write(md)
     return 0

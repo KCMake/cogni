@@ -35,7 +35,11 @@ jobs:
         include:
           - os: macos-latest
             python: "3.12"
-          # Windows has not been run by the maintainer yet, so it reports but does not block.
+          # Windows reports but does not block. Its last full run (Dec 2026) failed in the test
+          # setup (changed since, not yet re-run on Windows) and in two known product bugs, which
+          # are marked xfail in tests/test_robustness.py until they are fixed: CRLF in saved
+          # memories and a spurious "points outside" error when threads start together. Remove
+          # `experimental` once a run is green. macOS is not experimental: it must be green.
           - os: windows-latest
             python: "3.12"
             experimental: true
@@ -48,6 +52,24 @@ jobs:
       - run: pip install -e ".[dev]"
       # No Node needed: TypeScript is parsed with tree-sitter. Node is only used by the
       # benchmark's answer key in bench/, which CI does not run.
+      - run: pytest
+      - run: cogni demo
+
+  # The lowest versions that pyproject.toml allows for the two dependencies that have moved most:
+  # the MCP SDK (this leg uses its 1.x server, the fallback in src/cogni/server.py, which the other
+  # legs never run because they install the newest SDK) and tree-sitter. Python 3.10 is the lowest
+  # Python. tests/test_ci_config.py fails when these pins and pyproject.toml disagree.
+  minimum-dependencies:
+    name: tests (lowest supported mcp and tree-sitter, Python 3.10)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+      - run: pip install -e ".[dev]"
+      - run: pip install "mcp==1.21.1" "tree-sitter==0.25.0"
+      - run: pip list
       - run: pytest
       - run: cogni demo
 

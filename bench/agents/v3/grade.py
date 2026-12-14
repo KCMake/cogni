@@ -101,7 +101,7 @@ def grade_all(tasks: dict, run_map: dict, results_dir: Path) -> tuple[list[dict]
         if not path.exists():
             missing.append(run_id)
             continue
-        result = json.loads(path.read_text())
+        result = json.loads(path.read_text(encoding="utf-8"))
         if result.get("run_id", run_id) != run_id:
             raise SystemExit(f"{path}: run_id does not match the file name")
         for field in ("session_id", "arm"):
@@ -124,7 +124,9 @@ def main(argv: list[str] | None = None) -> None:
     tasks = sc.load_tasks(Path(args.tasks))
     run_map = sc.load_json(Path(args.map))["runs"]
     rows, info = grade_all(tasks, run_map, Path(args.results))
-    Path(args.out).write_text("".join(json.dumps(r, sort_keys=True) + "\n" for r in rows))
+    Path(args.out).write_text(
+        "".join(json.dumps(r, sort_keys=True) + "\n" for r in rows), encoding="utf-8", newline="\n"
+    )
     verdicts: dict[str, int] = {}
     for r in rows:
         verdicts[r["verdict"]] = verdicts.get(r["verdict"], 0) + 1

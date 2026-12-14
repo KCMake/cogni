@@ -803,7 +803,7 @@ def test_files_are_hard_linked_and_read_only(runs):
     b = root / "runs" / second / "repo" / "pkg" / "m1.py"
     assert os.path.samestat(a.stat(), b.stat())
     assert a.stat().st_nlink >= len(run_map)
-    assert not os.access(a, os.W_OK) or os.geteuid() == 0
+    assert not os.access(a, os.W_OK) or getattr(os, "geteuid", lambda: 1)() == 0
 
 
 def test_a_second_batch_needs_append_and_never_reuses_an_id(runs, repo):

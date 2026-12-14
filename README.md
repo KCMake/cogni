@@ -121,7 +121,9 @@ request; a composite GitHub Action (`uses: KCMake/cogni@main`) and a pre-commit 
 (`cogni-check`) run it for you. `cogni import AGENTS.md` turns bullets such as
 `- Uploads are capped at 10 MB [cite: app/config.py::MAX_UPLOAD]` into memories, so the
 claims in an instructions file are re-verified on every check. Recipes, and what is not
-verified yet: [docs/INTEGRATIONS.md](docs/INTEGRATIONS.md).
+verified yet: [docs/INTEGRATIONS.md](docs/INTEGRATIONS.md). `@main` follows the development
+branch and can change under you; there are no releases or tags yet, so pin a commit SHA, and a
+release tag once one exists.
 
 ## By hand
 

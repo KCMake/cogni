@@ -17,7 +17,7 @@ pip install -e ".[dev]"
 CI runs exactly these; please run them before opening a pull request.
 
 ```bash
-pytest               # the whole suite, about ten seconds
+pytest               # the whole suite: about 2,150 tests, about a minute on two cores
 ruff check .         # lint and import order
 mypy                 # type-checks src/cogni (configured in pyproject.toml)
 cogni demo           # end-to-end tour in a temporary folder

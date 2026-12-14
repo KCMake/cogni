@@ -108,7 +108,9 @@ def main(rows_file, draw=False):
         )
     if draw:
         (ROOT / "docs").mkdir(exist_ok=True)
-        (ROOT / "docs" / "false-alarms.svg").write_text(chart(scores))
+        (ROOT / "docs" / "false-alarms.svg").write_text(
+            chart(scores), encoding="utf-8", newline="\n"
+        )
 
 
 if __name__ == "__main__":

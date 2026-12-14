@@ -85,7 +85,11 @@ class SelfCheckError(Exception):
 
 def git(repo: Path, *args: str) -> str:
     return subprocess.run(
-        ["git", "-C", str(repo), *args], check=True, capture_output=True, text=True
+        ["git", "-C", str(repo), *args],
+        check=True,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
     ).stdout
 
 
@@ -950,7 +954,7 @@ def generate(args: argparse.Namespace) -> None:
         },
         "tasks": tasks,
     }
-    Path(args.out).write_text(json.dumps(out, indent=1) + "\n")
+    Path(args.out).write_text(json.dumps(out, indent=1) + "\n", encoding="utf-8", newline="\n")
     print(json.dumps(out["summary"] | {"self_check": checks}))
 
 
@@ -1020,12 +1024,12 @@ def census(args: argparse.Namespace) -> None:
     out = {"version": 1, "gap": args.gap, "worlds": worlds, "totals": totals}
     text = json.dumps(out, indent=1) + "\n"
     if args.out:
-        Path(args.out).write_text(text)
+        Path(args.out).write_text(text, encoding="utf-8", newline="\n")
     print(text, end="")
 
 
 def check(args: argparse.Namespace) -> None:
-    data = json.loads(Path(args.tasks).read_text())
+    data = json.loads(Path(args.tasks).read_text(encoding="utf-8"))
     repos = {Path(r).name: Path(r) for r in args.repo}
     print(json.dumps(self_check(data["tasks"], repos)))
 
@@ -1192,7 +1196,7 @@ def main(argv: list[str] | None = None) -> None:
     elif args.command == "power":
         print(power_report(args.tasks))
     else:
-        data = json.loads(Path(args.tasks).read_text())
+        data = json.loads(Path(args.tasks).read_text(encoding="utf-8"))
         task = next(t for t in data["tasks"] if t["id"] == args.task_id)
         print(json.dumps(grade(task, args.response)))
 

@@ -1,8 +1,11 @@
 # Test coverage
 
 This file says how much of `src/cogni` the tests exercise, what each group of test files is
-for, and what is still not covered. The numbers were measured on 2026-12-12 with Python 3.13,
-coverage 7.18 and the TypeScript grammar pinned in `pyproject.toml`: 1,445 tests, all passing.
+for, and what is still not covered. The numbers were measured on 2026-12-14 with Python 3.13,
+coverage 7.18, mcp 2.3.0 and the grammars pinned in `pyproject.toml`: 2,158 tests, all passing
+(the full run takes about a minute without coverage and about a minute and a half with it, on
+two cores). They go out of date with every change to `src/cogni`: rerun the commands below
+before quoting them.
 
 ## How to measure
 
@@ -24,24 +27,32 @@ in-process for that reason.
 |---|---|---|
 | `__init__.py`, `__main__.py` | 100% | n/a |
 | `cache.py` | 100% | 88% |
-| `ci.py` | 94% | 91% |
+| `ci.py` | 92% | 88% |
 | `claims.py` | 98% | 97% |
-| `cli.py` | 99% | 92% |
+| `cli.py` | 99% | 94% |
 | `demo.py` | 100% | 100% |
-| `detectors.py` | 99% | 98% |
-| `evidence.py` | 99% | 99% |
-| `render.py` | 98% | 96% |
+| `detectors.py` | 99% | 96% |
+| `evidence.py` | 100% | 99% |
+| `golang.py` | 87% | 77% |
+| `hooks.py` | 69% | 47% |
+| `init_cmd.py` | 95% | 92% |
+| `renames.py` | 95% | 86% |
+| `render.py` | 98% | 95% |
 | `server.py` | 100% | 100% |
-| `store.py` | 98% | 99% |
+| `store.py` | 98% | 98% |
 | `textfacts.py` | 92% | 85% |
-| `typescript.py` | 99% | 94% |
-| `worktree.py` | 98% | 100% |
-| **total** | **97.4%** (3,532 of 3,625 statements) | **94.2%** (1,440 of 1,528 branches) |
+| `typescript.py` | 96% | 89% |
+| `worktree.py` | 98% | 98% |
+| **total** | **94.2%** (5,285 of 5,613 statements) | **88.6%** (2,150 of 2,426 branches) |
+
+`hooks.py` is low because most hook tests run `python -m cogni hook` as a child process, which
+this measurement does not follow (see "How to measure"); it is not a sign that the hook is
+untested. `golang.py` is the Go reader and is the least covered of the readers.
 
 Coverage says the code ran, not that a wrong answer would be caught. `textfacts.py`, the
-reader for YAML, JSON, TOML and INI, is the least covered module: most of the lines that
-are missed are the rarer syntax forms it deliberately gives up on (it then falls back to
-text).
+reader for YAML, JSON, TOML and INI, and `golang.py` are the least covered readers: most of
+the lines that are missed are the rarer syntax forms they deliberately give up on (they then
+fall back to text).
 
 ## What the test files cover
 
@@ -95,22 +106,23 @@ were fixed (detector level 5) and the tests now sit with false-positive controls
 
 ## Known gaps
 
-Not covered by tests (from `coverage report -m`):
+Not covered by tests (from `coverage report -m` on 2026-12-14; line numbers move with every edit):
 
-- `store.py` 366-370 and 381-383: the Windows file-locking branch cannot run on Linux.
-  Line 620 is a file that vanishes between two reads inside `confirm`, and line 644 is
+- `store.py` 379-383 and 394-396: the Windows file-locking branch (`msvcrt`) cannot run on
+  Linux. Lines 635 and 659 are a file that vanishes between two reads inside `confirm`, and
   re-anchoring that finds the cited text but not all of its facts.
-- `typescript.py`: eight lines (61, 91, 222, 354, 501, 602, 735 and 880), early returns for a
-  syntax-tree child that the pinned grammar always supplies. No input that reaches them
-  has been found.
-- `evidence.py` 98-99: the `RecursionError` and `ValueError` branches of `syntax_problem`;
+- `typescript.py`: about thirty lines, mostly early returns for a syntax-tree child that the
+  pinned grammar always supplies. No input that reaches them has been found.
+- `evidence.py` 112-113: the `RecursionError` and `ValueError` branches of `syntax_problem`;
   Python 3.13 reports those cases as `SyntaxError`, other versions may not. (The guard that
   keeps Python before 3.11 from parsing very large sources is tested by making the code
-  believe it runs on an older Python.) `Parsed.keys` (line 192) is never called and may be
+  believe it runs on an older Python.) `Parsed.keys` (line 231) is never called and may be
   dead code.
-- `ci.py` 82-83 (a workspace path that cannot be resolved), `cli.py` 286 (the
+- `ci.py` 83-84 (a workspace path that cannot be resolved), `cli.py` 323 (the
   `if __name__ == "__main__"` call, which only runs as a script) and the rarer parser
-  branches of `textfacts.py`.
+  branches of `textfacts.py` and `golang.py`.
+- `hooks.py`: the child-process tests are not counted (see above), so what is not covered
+  here is not necessarily untested.
 
 Behaviour the tests pin but which is a limit of the design (also in the README):
 
@@ -125,8 +137,14 @@ Behaviour the tests pin but which is a limit of the design (also in the README):
 
 Not tested at all:
 
-- MCP SDK 1.x for real (only a stand-in that mimics its constructor and names).
-- Windows paths and consoles. The numbers above are from Python 3.13; the CI matrix runs
-  3.10, 3.12, 3.13 and 3.14, and the suite was also run by hand on CPython 3.10.20.
+- Windows paths and consoles. Windows is run in CI as an experimental leg and is not green
+  yet (two product bugs, listed in `.github/workflows/ci.yml`, are marked as expected failures
+  in `tests/test_robustness.py`). The numbers above are from Python 3.13 on Linux; the CI
+  matrix runs 3.10, 3.12, 3.13 and 3.14 on Linux and 3.12 on macOS.
+- MCP SDK 1.x is run for real only by the CI job "minimum-dependencies" (mcp 1.21.1,
+  tree-sitter 0.25.0, Python 3.10); it passed by hand on 2026-12-14 and has not yet run on
+  GitHub. In the coverage numbers above `server.py` ran against SDK 2.3.0, and the old-SDK
+  tests in `test_coverage_server.py` use a stand-in that mimics its constructor and names.
+- mcp 1.2.0 to 1.21.0 do not import with the current pydantic, so they are not supported.
 - Real repositories: the benchmark in `bench/` is the only check against history, and it is
   deliberately not run by the tests.

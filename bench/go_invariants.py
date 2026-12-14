@@ -76,7 +76,11 @@ def go_files(args: list[str]) -> dict[str, str]:
 
 def relayout(source: str, style: str, binary: Path) -> str | None:
     done = subprocess.run(
-        [str(binary), "-reformat", style], input=source, capture_output=True, text=True
+        [str(binary), "-reformat", style],
+        input=source,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
     )
     return done.stdout if done.returncode == 0 and golang.parse(done.stdout) else None
 

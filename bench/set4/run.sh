@@ -16,6 +16,9 @@
 #
 # Files in $WORK: pins.txt (slug sha commits size), env.txt, log.txt, attempted.txt, skipped.txt,
 # results/NAME.{json,rows.jsonl,txt} with NAME = OWNER__NAME, results/NAME.done once finished.
+#
+# Portable to bash 3.2 and BSD tools (macOS): no mapfile, nproc, free or GNU timeout is needed. The
+# commands are the same; only the way the machine is described and the time limit is applied differ.
 set -u
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 WORK=${WORK:-$HOME/set4}
@@ -31,6 +34,28 @@ TOOLS=$ROOT/bench/set4/set4_tools.py
 mkdir -p "$WORK/results" "$WORK/repos"
 LOG=$WORK/log.txt
 say() { echo "$(date -u +%FT%TZ) $*" | tee -a "$LOG"; }
+
+# Number of CPUs and memory in MB, for env.txt only. GNU nproc/free do not exist on macOS.
+ncpu() { getconf _NPROCESSORS_ONLN 2> /dev/null || sysctl -n hw.ncpu 2> /dev/null || nproc 2> /dev/null || echo unknown; }
+mem_mb() {
+  local bytes
+  if [ -r /proc/meminfo ]; then
+    awk '/^MemTotal:/ {printf "%d\n", $2 / 1024; exit}' /proc/meminfo
+  elif bytes=$(sysctl -n hw.memsize 2> /dev/null) && [ -n "$bytes" ]; then
+    echo $((bytes / 1048576))
+  else
+    echo unknown
+  fi
+}
+
+# with_timeout SECONDS COMMAND...: GNU timeout, or gtimeout (coreutils on macOS), or no limit.
+with_timeout() {
+  local seconds=$1; shift
+  if command -v timeout > /dev/null; then timeout "$seconds" "$@"
+  elif command -v gtimeout > /dev/null; then gtimeout "$seconds" "$@"
+  else "$@"
+  fi
+}
 
 preflight() {
   [ -n "${FREEZE:-}" ] || { echo "FREEZE is not set (the freeze commit of the pre-registration)"; return 1; }
@@ -60,7 +85,7 @@ PY
     echo "git $(git --version)"
     echo "tree-sitter $($PYTHON -c "import importlib.metadata as m; print(m.version('tree-sitter'))" 2>&1 | tail -1)"
     echo "tree-sitter-go $($PYTHON -c "import importlib.metadata as m; print(m.version('tree-sitter-go'))" 2>&1 | tail -1)"
-    echo "machine $(uname -sr) cpus=$(nproc) mem_mb=$(free -m | awk '/Mem:/ {print $2}')"
+    echo "machine $(uname -sr) cpus=$(ncpu) mem_mb=$(mem_mb)"
   } > "$WORK/env.txt"
   ( cd "$ROOT" && PYTHONPATH=$ROOT/src $PYTHON -c "import cogni.golang as g, sys; sys.exit(0 if g.available() else 1)" ) \
     || echo "note: the Go grammar is not installed: Go projects will fail (pip install 'cogni-memory[go]')"
@@ -74,7 +99,7 @@ role_of() { awk -v s="$1" '$2 == s {print $3; exit}' "$REPOS"; }
 harness() { # lang dir out
   local lang=$1 dir=$2 out=$3 script
   case $lang in py) script=stalebench.py;; ts) script=stalebench_ts.py;; js) script=stalebench_js.py;; go) script=stalebench_go.py;; esac
-  ( cd "$ROOT" && PYTHONPATH=$ROOT/src timeout 21600 $PYTHON bench/$script "$dir" \
+  ( cd "$ROOT" && export PYTHONPATH=$ROOT/src && with_timeout 21600 $PYTHON bench/$script "$dir" \
       --bases 8 --horizons 25 100 400 --per-kind 25 --seed 0 --out "$out" )
 }
 
@@ -126,6 +151,11 @@ if [ "${1:-}" = "--reserve" ]; then
   run_one "$pick"; exit $?
 fi
 
-if [ $# -gt 0 ]; then list=("$@"); else mapfile -t list < <(awk '$3 == "drawn" {print $2}' "$REPOS"); fi
-for slug in "${list[@]}"; do run_one "$slug"; done
+if [ $# -gt 0 ]; then
+  list=("$@")
+else
+  list=()
+  while IFS= read -r slug; do list+=("$slug"); done < <(awk '$3 == "drawn" {print $2}' "$REPOS")
+fi
+for slug in ${list[@]+"${list[@]}"}; do run_one "$slug"; done
 say "ALL DONE"

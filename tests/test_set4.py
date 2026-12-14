@@ -424,6 +424,12 @@ def test_a_reserve_is_allowed_only_for_a_filter_failure_and_only_once_each():
 
 # ----------------------------------------------------------------- run.sh smoke ---
 
+needs_bash = pytest.mark.skipif(
+    sys.platform == "win32",
+    reason="runs bench/set4/run.sh, which needs a POSIX shell and tools (on a Windows runner `bash` "
+    "is the WSL launcher, which has no distribution installed)",
+)
+
 GIT = ["git", "-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false"]
 
 
@@ -461,6 +467,7 @@ def fake_gh(bin_dir: Path, answers: dict[str, dict]) -> None:
     (bin_dir / "gh").chmod(0o755)
 
 
+@needs_bash
 def test_run_sh_smoke(tmp_path):
     remote = tmp_path / "remote"
     make_remote(remote / "o" / "good")
@@ -478,7 +485,7 @@ def test_run_sh_smoke(tmp_path):
     work = tmp_path / "work"
     env = {
         **os.environ,
-        "PATH": f"{tmp_path / 'bin'}:{os.environ['PATH']}",
+        "PATH": f"{tmp_path / 'bin'}{os.pathsep}{os.environ['PATH']}",
         "WORK": str(work),
         "REPOS": str(repos),
         "FREEZE": "TEST",
@@ -491,7 +498,12 @@ def test_run_sh_smoke(tmp_path):
         "GIT_CONFIG_VALUE_0": "https://github.com/",
     }
     run = lambda *args: subprocess.run(  # noqa: E731
-        ["bash", str(SET4 / "run.sh"), *args], env=env, capture_output=True, text=True, timeout=600
+        ["bash", str(SET4 / "run.sh"), *args],
+        env=env,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        timeout=600,
     )
     first = run()
     assert first.returncode == 0, first.stdout + first.stderr
@@ -523,6 +535,7 @@ def test_run_sh_smoke(tmp_path):
     assert second.returncode == 1 and "no reserve of py may be used now" in second.stdout
 
 
+@needs_bash
 def test_run_sh_refuses_a_wrong_checkout(tmp_path):
     env = {**os.environ, "WORK": str(tmp_path / "w"), "FREEZE": "0000000", "PYTHON": sys.executable}
     out = subprocess.run(["bash", str(SET4 / "run.sh")], env=env, capture_output=True, text=True)
@@ -532,6 +545,7 @@ def test_run_sh_refuses_a_wrong_checkout(tmp_path):
     assert out.returncode == 1 and "FREEZE is not set" in out.stdout
 
 
+@needs_bash
 def test_run_sh_refuses_a_harness_without_the_controls(tmp_path):
     env = {
         **os.environ,

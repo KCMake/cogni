@@ -55,8 +55,9 @@ DEFAULT_ROOT = Path("study")
 
 
 def free_bytes(path: Path) -> int:
-    stats = os.statvfs(path)
-    return stats.f_bavail * stats.f_frsize
+    # shutil.disk_usage works on Windows too (os.statvfs does not exist there); on POSIX it reports
+    # the space available to an ordinary user, which is what statvfs's f_bavail * f_frsize was.
+    return shutil.disk_usage(path).free
 
 
 def tree_size(path: Path) -> int:
@@ -163,11 +164,13 @@ def build(
             run_dir = study_root / "runs" / run_id
             if closed_book:
                 run_dir.mkdir(parents=True)
-                text = template.read_text()
+                text = template.read_text(encoding="utf-8")
             else:
                 link_tree(exported[key], run_dir / "repo", copy)
-                text = template.read_text().replace(ra.REPO_PLACEHOLDER, str(run_dir / "repo"))
-            (run_dir / "prompt.txt").write_text(text)
+                text = template.read_text(encoding="utf-8").replace(
+                    ra.REPO_PLACEHOLDER, str(run_dir / "repo")
+                )
+            (run_dir / "prompt.txt").write_text(text, encoding="utf-8", newline="\n")
             run_map[run_id] = {
                 "session_id": s["session_id"],
                 "arm": arm,

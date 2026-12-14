@@ -2,6 +2,7 @@
 
 import gzip
 import json
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -436,7 +437,7 @@ def test_script_results_mode_uses_the_reserve_for_a_missing_drawn_project(tmp_pa
     assert "drawn project a/two has no finished run" in text
     assert "a/two FILTER 4 first-parent commits 120" in text
     assert Path(f"{out}-py.rows.jsonl.gz").exists()
-    with gzip.open(f"{out}-py.rows.jsonl.gz", "rt") as f:
+    with gzip.open(f"{out}-py.rows.jsonl.gz", "rt", encoding="utf-8") as f:
         rows = [json.loads(x) for x in f]
     assert len(rows) == 460 and "_i" not in rows[0]
 
@@ -602,6 +603,6 @@ def test_explain_rows_cli(tmp_path):
     assert [e["row_id"] for e in lines] == ["o__lib#0"]
     other = tmp_path / "other__name"
     other.mkdir()
-    subprocess.run(["cp", "-r", str(clone / ".git"), str(other / ".git")], check=True)
+    shutil.copytree(clone / ".git", other / ".git")
     with pytest.raises(SystemExit, match="the clone is"):
         er.main(["py", str(other), str(stored), "--all", "--out", str(out)])

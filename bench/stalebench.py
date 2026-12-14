@@ -55,7 +55,11 @@ class Repo:
 
     def git(self, *args: str) -> str:
         return subprocess.run(
-            ["git", "-C", str(self.path), *args], check=True, capture_output=True, text=True
+            ["git", "-C", str(self.path), *args],
+            check=True,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
         ).stdout
 
     def history(self) -> list[str]:
@@ -769,8 +773,10 @@ def report(rows: list[dict], args, heads: dict) -> None:
             },
         }
         args.out.parent.mkdir(parents=True, exist_ok=True)
-        args.out.write_text(json.dumps(summary, indent=2) + "\n")
-        args.out.with_suffix(".rows.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+        args.out.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8", newline="\n")
+        args.out.with_suffix(".rows.jsonl").write_text(
+            "".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8", newline="\n"
+        )
 
 
 def main() -> None:

@@ -215,11 +215,15 @@ def check_answer(family: str, raw: str, salt: str, gold_sha256: str) -> str:
 def dump_json(data: object, path: Path) -> None:
     """Deterministic JSON (sorted keys, fixed indent, trailing newline)."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(data, indent=1, sort_keys=True, ensure_ascii=True) + "\n")
+    path.write_text(
+        json.dumps(data, indent=1, sort_keys=True, ensure_ascii=True) + "\n",
+        encoding="utf-8",
+        newline="\n",
+    )
 
 
 def load_json(path: Path) -> dict:
-    return json.loads(Path(path).read_text())
+    return json.loads(Path(path).read_text(encoding="utf-8"))
 
 
 def load_tasks(path: Path) -> dict:

@@ -7,6 +7,7 @@ start another, a pull request could plant fake errors, hide real ones, or (with
 
 import json
 import re
+import sys
 
 import pytest
 
@@ -136,6 +137,9 @@ def test_hostile_stored_paths_and_facts_cannot_inject_annotations(repo, capsys):
     assert set(found[0][1]) <= {"file", "line", "endLine", "title"}
 
 
+@pytest.mark.skipif(
+    sys.platform == "win32", reason="Windows cannot create a file name with a newline or colons"
+)
 def test_a_hostile_file_name_in_the_damaged_list_is_escaped(repo, capsys):
     store = Store()
     store.remember("x", ["pool.py:1"])

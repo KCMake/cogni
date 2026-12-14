@@ -512,6 +512,7 @@ def test_symlink_leading_outside_the_project_is_refused(project, tmp_path, capsy
     assert "outside the project" in capsys.readouterr().out
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows has no POSIX permission bits")
 def test_file_mode_is_kept(project):
     path = project / ".mcp.json"
     path.write_text("{}", encoding="utf-8")

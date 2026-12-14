@@ -126,9 +126,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--out", required=True)
     parser.add_argument("--budgets", type=int, nargs="+", default=list(BUDGETS))
     args = parser.parse_args(argv)
-    rows = [json.loads(line) for line in Path(args.graded).read_text().splitlines() if line]
+    rows = [
+        json.loads(line)
+        for line in Path(args.graded).read_text(encoding="utf-8").splitlines()
+        if line
+    ]
     result = choose(rows, tuple(args.budgets))
-    Path(args.out).write_text(json.dumps(result, indent=1) + "\n")
+    Path(args.out).write_text(json.dumps(result, indent=1) + "\n", encoding="utf-8", newline="\n")
     print(json.dumps(result))
     if result["void"]:
         print(f"DESIGN VOID: {result['void_reason']}", file=sys.stderr)
