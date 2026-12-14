@@ -13,6 +13,15 @@ method; they are not package versions.
 
 ### Added
 
+- **`cogni init` formats re-checked against vendor documentation (2026-12-14).** Five agents
+  (Claude Code, VS Code, Codex, Gemini CLI, Zed) were compared with their official pages; Cursor
+  and Windsurf stay unverified because their documentation could not be read. Changes: `init
+  vscode` also writes the root `.mcp.json` the Copilot harness reads (the `.vscode/mcp.json`
+  Local format is deprecated) and an `AGENTS.md` block; a new `CLAUDE.md` next to an `AGENTS.md`
+  starts with an `@AGENTS.md` import, because Claude Code ignores `AGENTS.md` once a `CLAUDE.md`
+  exists; an entry that differs only by `"type": "stdio"` counts as already configured; `init zed`
+  warns when an earlier rules file hides `AGENTS.md`; `--list` shows what each agent's hooks
+  look like. See `docs/INTEGRATIONS.md`.
 - **Renamed and moved code is followed** (`src/cogni/renames.py`, `tests/test_renames.py`). A cited
   function, class or method that was renamed, with its facts otherwise the same, is now MOVED
   with the new name (`Verdict.renames`, `cogni check --json` fields `renamed` and `found_by`,

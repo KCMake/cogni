@@ -394,23 +394,80 @@ code yourself; notes are information, not instructions. It is `INSTRUCTIONS` in
 
 ### What was checked, and what was not
 
-Each tool's file format was checked against its documentation page on 2026-12-13 where that page
-could be reached. Nothing here was run inside the products: these are files written to the
-documented format, tested against Cogni's own parser and merge rules (`tests/test_init.py`), not
-confirmed to load in Claude Code, Cursor, VS Code, Codex, Gemini CLI, Windsurf or Zed.
-`cogni init --list` prints the same table.
+Each tool's file format was compared with its vendor's documentation on 2026-12-14 where a page
+could be fetched; the table below says which. Nothing here was run inside the products: these are
+files written to the documented format, tested against Cogni's own parser and merge rules
+(`tests/test_init.py`), not confirmed to load in Claude Code, Cursor, VS Code, Codex, Gemini CLI,
+Windsurf or Zed. `cogni init --list` prints the same facts.
 
-| Agent | Writes | Verified from documentation | Not verified |
-|---|---|---|---|
-| `claude-code` | `.mcp.json` (`mcpServers`), `CLAUDE.md` block | `.mcp.json` with `mcpServers`; stdio `command`/`args`/`env`; Claude Code asks you to approve project servers | that CLAUDE.md is the instruction file (not on the page read); that a project stdio entry needs no `type` (the page shows only http and plugin entries) |
-| `cursor` | `.cursor/mcp.json` (`mcpServers`), `.cursor/rules/cogni.mdc` | nothing: Cursor's documentation URLs redirected to an unrelated host and were not followed | everything, written from memory (`mcpServers`; rule front matter `description`, `alwaysApply`) |
-| `vscode` | `.vscode/mcp.json` (`servers`, entry with `type: stdio`) | `servers` object and stdio `type`/`command`/`args` | the page calls this the Local harness format, deprecated and scheduled for removal in February 2027; Copilot's own format is a root `.mcp.json` with `mcpServers`, which `cogni init claude-code` writes. No instruction file is written |
-| `codex` | `AGENTS.md` block; prints the TOML for `~/.codex/config.toml` | `[mcp_servers.<name>]` with `command`, `args`; a project `.codex/config.toml` exists for trusted projects (init does not write it) | how Codex reads AGENTS.md (the page does not say) |
-| `gemini` | `.gemini/settings.json` (`mcpServers`), `GEMINI.md` block | `mcpServers` with `command`/`args`/`env`; GEMINI.md read from the workspace and parents | the docs page says Gemini CLI was replaced by Antigravity CLI on 2026-06-18; whether Antigravity reads these files was not checked |
-| `windsurf` | `.windsurf/rules/cogni.md` (`trigger: always_on`); prints `~/.codeium/windsurf/mcp_config.json` | only that a rule file can carry `trigger: always_on` front matter (from the Devin docs, which import legacy `.windsurf/rules`) | the MCP file path and `mcpServers` format (from memory; Windsurf's page redirected to Devin docs that do not describe it); that Windsurf loads the rule as written |
-| `zed` | prints the `context_servers` entry for Zed's `settings.json`; `AGENTS.md` block | `context_servers` in the user settings with `command`/`args`/`env` | the settings path per OS (`~/.config/zed/settings.json` is used; Windows differs); that Zed reads AGENTS.md; Zed's settings usually hold comments, so init will usually refuse and print the snippet |
+| Agent | Writes | Format checked |
+|---|---|---|
+| `claude-code` | `.mcp.json` (`mcpServers`; stdio entry `command`, `args`), `CLAUDE.md` block | format checked against https://code.claude.com/docs/en/mcp and https://code.claude.com/docs/en/memory on 2026-12-14 |
+| `cursor` | `.cursor/mcp.json` (`mcpServers`), `.cursor/rules/cogni.mdc` | not verified: cursor.com/docs and docs.cursor.com redirect to docs.grok.com, which could not be fetched; the format is from memory |
+| `vscode` | root `.mcp.json` (`mcpServers`, `type: stdio`), `.vscode/mcp.json` (`servers`, `type: stdio`), `AGENTS.md` block | format checked against https://code.visualstudio.com/docs/agents/reference/mcp-configuration and https://code.visualstudio.com/docs/copilot/customization/custom-instructions on 2026-12-14 (one open point below) |
+| `codex` | `AGENTS.md` block; prints the TOML for `~/.codex/config.toml` | format checked against https://learn.chatgpt.com/docs/extend/mcp and https://learn.chatgpt.com/docs/agent-configuration/agents-md on 2026-12-14 (developers.openai.com redirects to learn.chatgpt.com) |
+| `gemini` | `.gemini/settings.json` (`mcpServers`), `GEMINI.md` block | format checked against https://geminicli.com/docs/tools/mcp-server/ and https://geminicli.com/docs/cli/gemini-md/ on 2026-12-14 |
+| `windsurf` | `.windsurf/rules/cogni.md` (`trigger: always_on`); prints `~/.codeium/windsurf/mcp_config.json` | not verified: docs.windsurf.com redirects to Devin's docs (https://docs.devin.ai/desktop/devin-local/customizations), which list `.devin/` paths and no Windsurf MCP schema; the MCP path and `mcpServers` format are from memory |
+| `zed` | prints the `context_servers` entry for `~/.config/zed/settings.json`; `AGENTS.md` block | format checked against https://zed.dev/docs/ai/mcp, https://zed.dev/docs/configuring-zed and https://zed.dev/docs/ai/rules on 2026-12-14 (Windows path not documented) |
+
+What the pages say, in short, and what `init` does about it:
+
+- **Claude Code.** The project file is `.mcp.json` with `mcpServers`; a stdio entry has
+  `command`, `args`, `env`, and an entry without `type` is read as stdio, so none is written.
+  Project instructions are `./CLAUDE.md` or `./.claude/CLAUDE.md`. `AGENTS.md` is read only when
+  no `CLAUDE.md` exists, so a `CLAUDE.md` created next to an `AGENTS.md` (or in the same run
+  as one) starts with an `@AGENTS.md` import, the documented way to keep one shared file.
+  The page shows `"type": "stdio"` in `claude mcp add-json` and Claude Desktop examples but not
+  in a project `.mcp.json`; `init` treats an entry that differs only by that field as the same.
+- **VS Code.** The Copilot harness reads a workspace-root `.mcp.json` (`mcpServers`; stdio
+  `type`, `command`, `args`, `env`). The Local harness's `.vscode/mcp.json` (`servers`, `type`
+  required) is deprecated and scheduled for removal in February 2027, and the Copilot harness
+  does not read it directly, so `init` writes both until then. Open point: the page does not say
+  whether `type` is required in the root file (every example has it, so it is written), and it
+  says the guided setup offers the root file only when the experimental
+  `chat.mcp.workspaceRootConfig.enabled` setting is on; whether the harness reads the file
+  without that setting was not checked. Instructions: `.github/copilot-instructions.md` or
+  `AGENTS.md`; `init` uses `AGENTS.md`.
+- **Codex.** `[mcp_servers.<name>]` tables with `command` (required), `args`, `env`, `env_vars`,
+  `cwd`, in `~/.codex/config.toml` or a trusted project's `.codex/config.toml` (`init` writes
+  only the user file, with `--global`). `AGENTS.md` is read from the project root down to the
+  working folder, one file per folder, 32 KiB combined by default.
+- **Gemini CLI.** `mcpServers` in `.gemini/settings.json` (project) or `~/.gemini/settings.json`
+  (user), with `command`, `args`, `env`, `cwd`, `timeout`, `trust`. `GEMINI.md` is read from the
+  workspace and its parents; `AGENTS.md` only if listed in `context.fileName`. The docs also say
+  Gemini CLI was replaced by Antigravity CLI on 2026-06-18 for unpaid-tier and Google One users;
+  whether Antigravity reads these files was not found.
+- **Zed.** `context_servers` in the user `settings.json` (`~/.config/zed/settings.json` in the
+  page's example; the Windows location is not on the pages read) with `command`, `args`, `env`.
+  Zed reads only the first existing of `.rules`, `.cursorrules`, `.windsurfrules`, `.clinerules`,
+  `.github/copilot-instructions.md`, `AGENT.md`, `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, so if one
+  of the earlier files exists `init` prints a note that the `AGENTS.md` block will not be seen.
+  A project `.zed/settings.json` exists, but the MCP page does not say it takes
+  `context_servers`, so it is not written. Zed settings often contain comments, which `init`
+  does not edit (it prints the snippet).
+- **Cursor and Windsurf** are written from memory and stay marked unverified. The Windsurf rule
+  front matter `trigger: always_on` is the one detail seen in Devin's docs, which import legacy
+  `.windsurf/rules/*.md` files.
+
+#### Hooks
+
+`cogni init` never installs hooks. `cogni hook` speaks Claude Code's protocol (see
+[Claude Code](#claude-code)). What the pages say about other agents, checked 2026-12-14:
+
+| Agent | Hooks | Could `cogni hook` run there? |
+|---|---|---|
+| Claude Code | `hooks` in `.claude/settings.json` or a plugin's `hooks/hooks.json` (https://code.claude.com/docs/en/hooks) | yes, that is what it is written for |
+| Codex | `hooks.json` in `~/.codex/` or a trusted project's `.codex/`, or `[hooks]` in `config.toml`; same event, matcher and `command` shape and `hookSpecificOutput` output as Claude Code; hooks must be trusted via `/hooks` (https://learn.chatgpt.com/docs/hooks) | plausibly, **untested**; add the hooks by hand if you want to try |
+| Gemini CLI | `hooks` in `settings.json`; events such as `SessionStart`, `AfterTool`; timeout in milliseconds (https://geminicli.com/docs/hooks/) | not as is: different event names and an unconfirmed output format |
+| VS Code (Copilot) | Preview; `.github/hooks/*.json` with `version` and lowercase events such as `postToolUse`, a top-level `additionalContext` output (https://code.visualstudio.com/docs/copilot/customization/hooks) | not as is: different event names and output field |
+| Cursor | not verified: documentation not reachable | unknown |
+| Windsurf | not verified: the Devin page documents `.devin/hooks.v1.json`, which is Devin's, not Windsurf's | unknown |
+| Zed | none found on the pages read | no |
 
 Not done: no `.github/copilot-instructions.md`, no project-level `.codex/config.toml` or
-`.zed/settings.json`, no HTTP or remote MCP entries, no backups of files it edits (use git),
-and on Python 3.10, which has no TOML parser in the standard library, the Codex file is not
-validated before or after the merge (a hand-written `cogni` table is still detected by pattern).
+`.zed/settings.json`, no HTTP or remote MCP entries, no hook installation outside Claude Code's
+plugin, no backups of files it edits (use git), and on Python 3.10, which has no TOML parser in
+the standard library, the Codex file is not validated before or after the merge (a hand-written
+`cogni` table is still detected by pattern). Files shared by two agents (`.mcp.json` for Claude
+Code and VS Code, `AGENTS.md` for Codex, VS Code and Zed) are edited once; `--remove` for one of
+them takes the shared entry out for the other too.

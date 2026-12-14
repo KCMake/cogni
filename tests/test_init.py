@@ -16,10 +16,13 @@ JSON_AGENTS = {
     "vscode": (".vscode/mcp.json", "servers"),
     "gemini": (".gemini/settings.json", "mcpServers"),
 }
+# files an agent writes besides the one in JSON_AGENTS
+EXTRA_JSON = {"vscode": (".mcp.json", "mcpServers")}
 MARKDOWN = {
     "claude-code": "CLAUDE.md",
     "cursor": ".cursor/rules/cogni.mdc",
     "codex": "AGENTS.md",
+    "vscode": "AGENTS.md",
     "gemini": "GEMINI.md",
     "windsurf": ".windsurf/rules/cogni.md",
     "zed": "AGENTS.md",
@@ -79,12 +82,17 @@ def test_fresh_project_write(project, agent, capsys):
         entry = data[key]["cogni"]
         assert entry["command"] == "cogni" and entry["args"] == ["mcp"]
         assert (entry.get("type") == "stdio") == (agent == "vscode")
+    if agent in EXTRA_JSON:
+        extra_path, extra_key = EXTRA_JSON[agent]
+        extra = json.loads(files[extra_path])[extra_key]["cogni"]
+        assert extra == {"type": "stdio", "command": "cogni", "args": ["mcp"]}
     if agent in MARKDOWN:
         text = files[MARKDOWN[agent]].decode()
         assert init_cmd.BEGIN in text and init_cmd.END in text
         assert "re-read the code" in text and "does not mean the" in text
     assert set(files) == {
         *([JSON_AGENTS[agent][0]] if agent in JSON_AGENTS else []),
+        *([EXTRA_JSON[agent][0]] if agent in EXTRA_JSON else []),
         *([MARKDOWN[agent]] if agent in MARKDOWN else []),
     }
     assert not any(n.startswith(".cogni-init-") for n in tree(project))
@@ -553,3 +561,98 @@ def test_toml_without_a_parser_round_trip(project, monkeypatch):
     assert "[mcp_servers.cogni]" in config.read_text(encoding="utf-8")
     assert run("codex", "--write", "--global", "--remove") == 0
     assert config.read_text(encoding="utf-8") == original
+
+
+# -- formats checked against the vendors' documentation (2026-12-14) ---------------------------
+
+
+def test_documented_key_names_per_agent(project):
+    """Root keys and stdio fields as the vendors' pages give them (see docs/INTEGRATIONS.md)."""
+    assert run("--all", "--write", "--global") == 0
+    home = project.parent / "home"
+    plain = {"command": "cogni", "args": ["mcp"]}
+    typed = {"type": "stdio", **plain}
+
+    def entry(path: Path, key: str) -> dict:
+        return json.loads(path.read_text(encoding="utf-8"))[key]["cogni"]
+
+    assert entry(project / ".mcp.json", "mcpServers") == plain  # Claude Code: no type
+    assert entry(project / ".cursor/mcp.json", "mcpServers") == plain
+    assert entry(project / ".vscode/mcp.json", "servers") == typed  # Local harness: type
+    assert entry(project / ".gemini/settings.json", "mcpServers") == plain
+    assert entry(home / ".codeium/windsurf/mcp_config.json", "mcpServers") == plain
+    assert entry(home / ".config/zed/settings.json", "context_servers") == {**plain, "env": {}}
+    toml = (home / ".codex/config.toml").read_text(encoding="utf-8")
+    assert '[mcp_servers.cogni]\ncommand = "cogni"\nargs = ["mcp"]' in toml
+
+
+@pytest.mark.parametrize("first", [["claude-code", "vscode"], ["vscode", "claude-code"]])
+def test_claude_code_and_vscode_share_the_root_mcp_json(project, first, capsys):
+    assert run(*first, "--write") == 0
+    data = json.loads((project / ".mcp.json").read_text(encoding="utf-8"))
+    assert list(data["mcpServers"]) == ["cogni"]
+    assert "different 'cogni' entry" not in capsys.readouterr().out
+    assert run(*first, "--write") == 0
+    assert run(*first, "--write", "--remove") == 0
+    assert not (project / ".mcp.json").exists()
+
+
+def test_vscode_keeps_an_existing_untyped_root_entry(project, capsys):
+    assert run("claude-code", "--write") == 0
+    before = snapshot(project)
+    capsys.readouterr()
+    assert run("vscode", "--write") == 0
+    assert snapshot(project)[".mcp.json"] == before[".mcp.json"]
+    assert "already configured" in capsys.readouterr().out
+
+
+def test_new_claude_md_imports_an_existing_agents_md(project):
+    (project / "AGENTS.md").write_text("# Team rules\n\nUse tabs.\n", encoding="utf-8")
+    assert run("claude-code", "--write") == 0
+    text = (project / "CLAUDE.md").read_text(encoding="utf-8")
+    assert text.startswith("@AGENTS.md\n\n" + init_cmd.BEGIN)
+    assert run("claude-code", "--write") == 0  # idempotent
+    assert (project / "CLAUDE.md").read_text(encoding="utf-8") == text
+    assert run("claude-code", "--write", "--remove") == 0
+    assert not (project / "CLAUDE.md").exists()
+    assert (project / "AGENTS.md").read_text(encoding="utf-8") == "# Team rules\n\nUse tabs.\n"
+
+
+def test_claude_md_imports_the_agents_md_that_the_same_run_creates(project):
+    before = tree(project)
+    assert run("codex", "claude-code", "--write") == 0
+    assert (project / "CLAUDE.md").read_text(encoding="utf-8").startswith("@AGENTS.md\n\n")
+    assert run("codex", "claude-code", "--write", "--remove") == 0
+    assert tree(project) == before
+
+
+def test_existing_claude_md_gets_no_import(project):
+    (project / "AGENTS.md").write_text("rules\n", encoding="utf-8")
+    (project / "CLAUDE.md").write_text("# Mine\n", encoding="utf-8")
+    assert run("claude-code", "--write") == 0
+    assert "@AGENTS.md" not in (project / "CLAUDE.md").read_text(encoding="utf-8")
+
+
+def test_claude_md_without_agents_md_has_no_import(project):
+    assert run("claude-code", "--write") == 0
+    assert "@AGENTS.md" not in (project / "CLAUDE.md").read_text(encoding="utf-8")
+
+
+def test_zed_warns_when_an_earlier_rules_file_hides_agents_md(project, capsys):
+    (project / ".rules").write_text("be brief\n", encoding="utf-8")
+    assert run("zed") == 0
+    out = capsys.readouterr().out
+    assert "note: Zed reads .rules and ignores AGENTS.md" in out
+    capsys.readouterr()
+    (project / ".rules").unlink()
+    assert run("zed") == 0
+    assert "note:" not in capsys.readouterr().out
+
+
+def test_levels_and_hooks_are_listed(project, capsys):
+    levels = {name: agent.level for name, agent in init_cmd.AGENTS.items()}
+    assert {n for n, v in levels.items() if v == "unverified"} == {"cursor", "windsurf"}
+    assert run("--list") == 0
+    out = capsys.readouterr().out
+    assert out.count("hooks:") == len(ALL_AGENTS)
+    assert "never installs hooks" in out

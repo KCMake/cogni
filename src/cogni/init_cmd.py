@@ -17,7 +17,7 @@ import re
 import shutil
 import sys
 import tempfile
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
@@ -60,6 +60,19 @@ CURSOR_HEADER = (
     "alwaysApply: true\n---\n\n"
 )
 WINDSURF_HEADER = "---\ntrigger: always_on\n---\n\n"
+# Claude Code reads AGENTS.md only when no CLAUDE.md exists (code.claude.com/docs/en/memory), so
+# a CLAUDE.md that init creates next to an AGENTS.md imports it instead of hiding it.
+CLAUDE_IMPORT = "@AGENTS.md\n\n"
+# Zed uses the first of these that exists at the top of the project (zed.dev/docs/ai/rules);
+# AGENTS.md is only read when none of the earlier ones is there.
+ZED_RULE_FILES = (
+    ".rules",
+    ".cursorrules",
+    ".windsurfrules",
+    ".clinerules",
+    ".github/copilot-instructions.md",
+    "AGENT.md",
+)
 
 
 class Refused(Exception):
@@ -162,6 +175,17 @@ def entry_for(style: str, command: str, args: list[str]) -> dict[str, Any]:
     return entry
 
 
+def same_entry(a: Any, b: Any) -> bool:
+    """Equal, except that a `"type": "stdio"` field may be there or not (it is the default)."""
+
+    def plain(entry: Any) -> Any:
+        if isinstance(entry, dict) and entry.get("type") == "stdio":
+            return {k: v for k, v in entry.items() if k != "type"}
+        return entry
+
+    return bool(plain(a) == plain(b))
+
+
 @dataclass(frozen=True)
 class JsonServer:
     """A `cogni` entry under one key of a JSON settings file."""
@@ -181,7 +205,7 @@ class JsonServer:
             raise Refused(f"has a {self.key!r} entry that is not an object")
         entry = entry_for(self.style, command, args)
         if section is not None and "cogni" in section:
-            if section["cogni"] == entry:
+            if same_entry(section["cogni"], entry):
                 return Outcome(text, "already configured")
             return Outcome(text, "has a different 'cogni' entry; left as it is")
         data.setdefault(self.key, {})["cogni"] = entry
@@ -267,6 +291,8 @@ class MarkdownBlock:
             before = before[: -len(eol)]
         new = before + after
         if not new.strip() or new.strip() == self.header.strip():
+            return Outcome(None, "removed the instructions; the file was empty after that")
+        if self.path == "CLAUDE.md" and new.strip() == CLAUDE_IMPORT.strip():
             return Outcome(None, "removed the instructions; the file was empty after that")
         return Outcome(new, "removed the instructions")
 
@@ -374,8 +400,11 @@ class Agent:
     ops: tuple[Op, ...]
     verified: str  # what was checked against the tool's documentation
     unverified: str  # what was not
-    level: str = "partly verified"
+    level: str = "verified from docs"
+    hooks: str = "not checked"  # whether `cogni hook` could run there; init never installs hooks
 
+
+CHECKED = "2026-12-14"
 
 AGENTS: dict[str, Agent] = {
     a.name: a
@@ -385,11 +414,14 @@ AGENTS: dict[str, Agent] = {
             "Claude Code",
             (JsonServer(".mcp.json", "mcpServers"), MarkdownBlock("CLAUDE.md")),
             "project .mcp.json with a top-level `mcpServers` object; a stdio entry has "
-            "`command`, `args`, `env` (code.claude.com/docs/en/mcp, read 2026-12-13); Claude "
-            "Code asks you to approve project servers",
-            "that CLAUDE.md is where Claude Code reads project instructions (not on the page "
-            "read); that a project stdio entry needs no `type` field (the page shows only an "
-            "http entry and a plugin stdio entry)",
+            "`command`, `args`, `env`, and an entry without `type` is read as stdio "
+            "(code.claude.com/docs/en/mcp); project instructions in ./CLAUDE.md or "
+            "./.claude/CLAUDE.md, and AGENTS.md is read only when no CLAUDE.md exists, so a "
+            "new CLAUDE.md next to an AGENTS.md starts with an `@AGENTS.md` import "
+            "(code.claude.com/docs/en/memory); Claude Code asks you to approve project servers",
+            "that Claude Code runs the written entry (nothing was run inside the product)",
+            hooks="yes, `cogni hook` is built for it: hooks in .claude/settings.json or the "
+            "plugin (see docs/INTEGRATIONS.md); init does not install them",
         ),
         Agent(
             "cursor",
@@ -398,43 +430,68 @@ AGENTS: dict[str, Agent] = {
                 JsonServer(".cursor/mcp.json", "mcpServers"),
                 MarkdownBlock(".cursor/rules/cogni.mdc", CURSOR_HEADER),
             ),
-            "nothing: Cursor's documentation URLs redirected to an unrelated host and were "
-            "not followed",
+            "nothing: cursor.com/docs and docs.cursor.com redirect to another vendor's host "
+            "(docs.grok.com), which could not be fetched, so no Cursor page was read",
             "everything, from memory: .cursor/mcp.json with `mcpServers`; "
-            ".cursor/rules/*.mdc with `description` and `alwaysApply` front matter",
+            ".cursor/rules/*.mdc with `description` and `alwaysApply` front matter; whether "
+            "Cursor hooks exist and what they look like",
             "unverified",
+            hooks="not checked (no documentation page could be read)",
         ),
         Agent(
             "vscode",
             "VS Code (Copilot Chat / MCP)",
-            (JsonServer(".vscode/mcp.json", "servers", "typed"),),
-            ".vscode/mcp.json with a top-level `servers` object; a stdio entry has `type`, "
-            "`command`, `args` (code.visualstudio.com/docs/agents/reference/mcp-configuration, "
-            "read 2026-12-13)",
-            "that page calls this the Local harness format, deprecated and scheduled for "
-            "removal in February 2027; Copilot's own format is a root .mcp.json with "
-            "`mcpServers` (the file `init claude-code` writes). No instruction file is "
-            "written for VS Code",
+            (
+                JsonServer(".mcp.json", "mcpServers", "typed"),
+                JsonServer(".vscode/mcp.json", "servers", "typed"),
+                MarkdownBlock("AGENTS.md"),
+            ),
+            "the Copilot harness reads a workspace-root .mcp.json with `mcpServers` (stdio: "
+            "`type`, `command`, `args`, `env`); the Local harness reads .vscode/mcp.json with "
+            "`servers` and a required `type`, is deprecated and scheduled for removal in "
+            "February 2027 (code.visualstudio.com/docs/agents/reference/mcp-configuration); "
+            "project instructions in .github/copilot-instructions.md or AGENTS.md "
+            "(code.visualstudio.com/docs/copilot/customization/custom-instructions)",
+            "whether `type` is required in the root .mcp.json (every example has it, the page "
+            "does not say); the page says the guided setup offers the root file only with the "
+            "experimental `chat.mcp.workspaceRootConfig.enabled` setting, and whether the "
+            "Copilot harness reads it without that was not checked; both files are written "
+            "until the Local format is removed",
+            "partly verified",
+            hooks="exist (Preview) in .github/hooks/*.json with lowercase events such as "
+            "postToolUse and a different output field; `cogni hook` does not speak that "
+            "protocol, so nothing is installed",
         ),
         Agent(
             "codex",
             "Codex CLI",
             (MarkdownBlock("AGENTS.md"), TomlServer("~/.codex/config.toml", "global")),
-            "[mcp_servers.<name>] tables with `command` and `args` in ~/.codex/config.toml; "
-            "project .codex/config.toml exists for trusted projects (learn.chatgpt.com/docs/"
-            "extend/mcp, read 2026-12-13). init prints the TOML and edits the file only "
-            "with --global",
-            "how Codex reads AGENTS.md (the page does not describe it); init does not write "
-            "the project-level .codex/config.toml",
+            "[mcp_servers.<name>] tables with `command`, `args`, `env` in ~/.codex/config.toml, "
+            "and .codex/config.toml for trusted projects (learn.chatgpt.com/docs/extend/mcp, "
+            "reached by redirect from developers.openai.com); AGENTS.md read from the project "
+            "root down to the working folder, size cap 32 KiB by default "
+            "(learn.chatgpt.com/docs/agent-configuration/agents-md). init prints the TOML and "
+            "edits the file only with --global",
+            "that Codex runs the written entry; init does not write the project-level "
+            ".codex/config.toml",
+            hooks="exist: .codex/hooks.json or ~/.codex/hooks.json, same event/matcher/command "
+            "shape as Claude Code (learn.chatgpt.com/docs/hooks); not tested with `cogni hook`, "
+            "so nothing is installed",
         ),
         Agent(
             "gemini",
             "Gemini CLI",
             (JsonServer(".gemini/settings.json", "mcpServers"), MarkdownBlock("GEMINI.md")),
-            "`mcpServers` with `command`, `args`, `env` in .gemini/settings.json; GEMINI.md "
-            "loaded from the workspace and its parents (Gemini CLI docs, read 2026-12-13)",
-            "that docs page says Gemini CLI was replaced by Antigravity CLI on 2026-06-18; "
-            "whether Antigravity reads these files was not checked",
+            "`mcpServers` with `command`, `args`, `env` in .gemini/settings.json (project) or "
+            "~/.gemini/settings.json (user) (geminicli.com/docs/tools/mcp-server/); GEMINI.md "
+            "read from the workspace and its parents, AGENTS.md only if added to "
+            "`context.fileName` (geminicli.com/docs/cli/gemini-md/)",
+            "the docs say Gemini CLI was replaced by Antigravity CLI on 2026-06-18, only for "
+            "unpaid-tier and Google One users; whether Antigravity reads these files was not "
+            "found",
+            hooks="exist: a `hooks` key in settings.json with events such as AfterTool "
+            "(geminicli.com/docs/hooks/); different event names from `cogni hook`, so nothing "
+            "is installed",
         ),
         Agent(
             "windsurf",
@@ -443,12 +500,16 @@ AGENTS: dict[str, Agent] = {
                 JsonServer("~/.codeium/windsurf/mcp_config.json", "mcpServers", scope="global"),
                 MarkdownBlock(".windsurf/rules/cogni.md", WINDSURF_HEADER),
             ),
-            "only that a rule file can start with `trigger: always_on` front matter (seen in "
-            "the Devin docs, which import legacy .windsurf/rules files)",
+            "only that docs.windsurf.com now redirects to Devin's docs "
+            "(docs.devin.ai/desktop/devin-local/customizations), which list `trigger: "
+            "always_on` rule front matter and say legacy .windsurf/rules/*.md files are imported",
             "the MCP config path ~/.codeium/windsurf/mcp_config.json and its `mcpServers` "
-            "format (from memory; Windsurf's own page redirected to Devin docs that do not "
-            "describe it); whether Windsurf reads .windsurf/rules/cogni.md as written",
+            "format (from memory: the Devin page lists .devin/mcp_config.json and "
+            "~/.config/devin/mcp_config.json instead, without a schema); whether Windsurf "
+            "reads .windsurf/rules/cogni.md as written; Windsurf's own hooks (the Devin page "
+            "documents .devin/hooks.v1.json, not Windsurf's)",
             "unverified",
+            hooks="not checked for Windsurf itself",
         ),
         Agent(
             "zed",
@@ -457,11 +518,16 @@ AGENTS: dict[str, Agent] = {
                 JsonServer("~/.config/zed/settings.json", "context_servers", "zed", scope="global"),
                 MarkdownBlock("AGENTS.md"),
             ),
-            "`context_servers` in the user settings.json, local servers with `command`, "
-            "`args`, `env` (zed.dev/docs/ai/mcp, read 2026-12-13)",
-            "the settings file's location on your OS (Windows uses %APPDATA%\\Zed); that "
-            "Zed's agent reads AGENTS.md; project-level .zed/settings.json is not used. Zed "
-            "settings usually contain comments, so init will usually print the snippet",
+            "`context_servers` in settings.json, local servers with `command`, `args`, `env` "
+            "(zed.dev/docs/ai/mcp); the user file is ~/.config/zed/settings.json "
+            "(zed.dev/docs/configuring-zed); project rules come from the first existing of "
+            ".rules, .cursorrules, .windsurfrules, .clinerules, .github/copilot-instructions.md, "
+            "AGENT.md, AGENTS.md, CLAUDE.md, GEMINI.md (zed.dev/docs/ai/rules)",
+            "the settings file's location on Windows; a project-level .zed/settings.json exists "
+            "but the MCP page does not say it takes context_servers, so it is not used. Zed "
+            "settings often contain comments, so init will usually print the snippet",
+            "partly verified",
+            hooks="none found in the Zed pages read",
         ),
     )
 }
@@ -492,6 +558,7 @@ class Plan:
     changes: list[Change] = field(default_factory=list)
     manual: list[tuple[str, str, str]] = field(default_factory=list)  # label, reason, snippet
     refused: list[tuple[str, str, str]] = field(default_factory=list)  # label, reason, snippet
+    warnings: list[str] = field(default_factory=list)
 
 
 def find_project(root: str | None) -> Path:
@@ -550,8 +617,21 @@ def make_plan(
     original: dict[Path, str | None] = {}
     labels: dict[Path, str] = {}
     notes: dict[Path, list[str]] = {}
+    shares_agents_md = (project / "AGENTS.md").exists() or any(
+        op.path == "AGENTS.md" for name in names for op in AGENTS[name].ops
+    )
+    has_claude_md = any(
+        (project / p).exists() for p in ("CLAUDE.md", ".claude/CLAUDE.md", "CLAUDE.local.md")
+    )
     for name in names:
         for op in AGENTS[name].ops:
+            if (
+                isinstance(op, MarkdownBlock)
+                and op.path == "CLAUDE.md"
+                and not op.header
+                and (remove or (shares_agents_md and not has_claude_md))
+            ):
+                op = replace(op, header=CLAUDE_IMPORT)
             path = resolve(op, project)
             label = op.path
             snippet = op.snippet(command, args)
@@ -579,6 +659,14 @@ def make_plan(
                 continue
             state[path] = outcome.text
             notes.setdefault(path, []).append(f"{AGENTS[name].name}: {outcome.note}")
+    if "zed" in names and not remove:
+        for rules in ZED_RULE_FILES:
+            if (project / rules).is_file():
+                plan.warnings.append(
+                    f"Zed reads {rules} and ignores AGENTS.md while it exists; "
+                    f"put the cogni block in {rules} if you use Zed"
+                )
+                break
     for path, after in state.items():
         plan.changes.append(Change(labels[path], path, original[path], after, notes.get(path, [])))
     return plan
@@ -630,10 +718,11 @@ def listing() -> str:
         out.append(f"{agent.name:<12} {agent.title}: {files} [{agent.level}]")
         out.append(f"{'':<12} verified:   {agent.verified}")
         out.append(f"{'':<12} unverified: {agent.unverified}")
+        out.append(f"{'':<12} hooks:      {agent.hooks}")
         out.append("")
     out.append(
-        "Verification means a documentation page was read on 2026-12-13; nothing here was "
-        "run inside the products themselves."
+        f"Verification means a documentation page was read on {CHECKED}; nothing here was "
+        "run inside the products themselves. `cogni init` never installs hooks."
     )
     return "\n".join(out)
 
@@ -713,6 +802,8 @@ def run(args: argparse.Namespace) -> int:
     for label, reason, snippet in plan.manual:
         print(f"not applied {label}: {reason}")
         print("\n".join("    " + line for line in snippet.splitlines()))
+    for warning in plan.warnings:
+        print(f"note: {warning}")
     for label, reason, snippet in plan.refused:
         failed = True
         print(f"refused   {label}: {reason}")
