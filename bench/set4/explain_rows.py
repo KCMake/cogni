@@ -126,7 +126,11 @@ def main(argv: list[str] | None = None) -> int:
     check(stored, rows, claims)
     wanted = None
     if args.ids:
-        wanted = {json.loads(x)["row_id"] for x in args.ids.read_text().splitlines() if x.strip()}
+        wanted = {
+            json.loads(x)["row_id"]
+            for x in args.ids.read_text(encoding="utf-8").splitlines()
+            if x.strip()
+        }
     result = explain(stored, claims, wanted)
     args.out.write_text(
         "".join(json.dumps(r, default=list) + "\n" for r in result), encoding="utf-8"

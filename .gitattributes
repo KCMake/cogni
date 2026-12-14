@@ -1,0 +1,5 @@
+# Check files out with LF line endings on every system, Windows included. Test fixtures, the
+# memories under tests/data (which cite files by their hash) and shell scripts depend on it;
+# without this, Git for Windows with core.autocrlf=true would turn them into CRLF.
+* text=auto eol=lf
+*.sh text eol=lf

@@ -90,7 +90,11 @@ rest of the job, and installs Cogni into it. If later steps need another Python,
 Action in its own job (or set `python-version` to the one they use).
 
 The action installs Cogni from its own checkout, so the version that runs is the one named
-after `@` in `uses:`. Without the action, the same job is:
+after `@` in `uses:`. `@main` is the development branch: it moves with every push and can break
+your job. There are no releases or tags yet, so pin a full commit SHA (`KCMake/cogni@<sha>`)
+after trying one; once a release tag exists, pin that tag (or its commit) instead. The same
+applies to `pip install git+https://github.com/KCMake/cogni@main` below and to `rev:` in the
+pre-commit configuration. Without the action, the same job is:
 
 ```yaml
       - uses: actions/checkout@v4

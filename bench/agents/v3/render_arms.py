@@ -401,7 +401,7 @@ def main(argv: list[str] | None = None) -> None:
         for sid, text in by_session.items():
             path = out / "arms" / arm / f"{sid}.prompt.txt"
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(text)
+            path.write_text(text, encoding="utf-8", newline="\n")
     sc.dump_json(
         {"version": sc.VERSION, "budget": args.budget, "arms": sorted(prompts)},
         out / "render.json",

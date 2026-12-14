@@ -590,7 +590,7 @@ def census(args: argparse.Namespace) -> None:
             print(json.dumps(row), file=sys.stderr)
     text = json.dumps(rows, indent=1) + "\n"
     if args.out:
-        Path(args.out).write_text(text)
+        Path(args.out).write_text(text, encoding="utf-8", newline="\n")
     print(census_table(rows))
 
 

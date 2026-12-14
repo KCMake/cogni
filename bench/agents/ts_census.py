@@ -125,7 +125,7 @@ def main(argv: list[str] | None = None) -> None:
     totals = {"default": {k: sum(w["families"]["default"][k] for w in worlds) for k in keys}}
     text = json.dumps({"version": 1, "gap": args.gap, "worlds": worlds, "totals": totals}, indent=1)
     if args.out:
-        Path(args.out).write_text(text + "\n")
+        Path(args.out).write_text(text + "\n", encoding="utf-8", newline="\n")
     print(text)
 
 

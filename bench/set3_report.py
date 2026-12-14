@@ -22,7 +22,7 @@ STYLES = ["exact", "padded", "whole"]
 
 def load(res: Path, name: str, version: str) -> list[dict]:
     path = res / f"{name}.{version}.rows.jsonl"
-    return [json.loads(x) for x in path.read_text().splitlines()]
+    return [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines()]
 
 
 def pct(x: float) -> str:
@@ -171,7 +171,7 @@ def main(res: Path, prefix: Path) -> None:
             ok7,
             f"{ex} of {n} checks differ ({pct(ex / n)})",
         )
-    Path(f"{prefix}.md").write_text("\n".join(out) + "\n")
+    Path(f"{prefix}.md").write_text("\n".join(out) + "\n", encoding="utf-8", newline="\n")
     print("\n".join(out))
 
 

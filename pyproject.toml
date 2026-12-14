@@ -26,7 +26,10 @@ classifiers = [
     "Development Status :: 3 - Alpha",
     "Environment :: Console",
     "Intended Audience :: Developers",
-    "Operating System :: OS Independent",
+    # Only what CI runs and passes. Windows is run but not yet green (see .github/workflows/ci.yml),
+    # so it is not listed.
+    "Operating System :: MacOS",
+    "Operating System :: POSIX :: Linux",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3 :: Only",
     "Programming Language :: Python :: 3.10",
@@ -40,7 +43,17 @@ classifiers = [
 ]
 # The grammar version is pinned: a new one could name nodes differently, which
 # would make saved TypeScript facts look changed.
-dependencies = ["mcp>=1.2", "tree-sitter>=0.25", "tree-sitter-typescript>=0.23.2,<0.24"]
+# mcp: 1.21.1 is the oldest SDK that imports and passes the tests with the current pydantic (2.14).
+# Every older one tried (1.2.0, 1.2.1, 1.3.0, 1.6.0, 1.9.0, 1.10.1, 1.12.4, 1.15.0, 1.17.0, 1.19.0,
+# 1.20.0, 1.21.0) fails at import: they need `eval_type_backport`, which pydantic no longer has.
+# Older SDKs may work with an older pydantic; that was not tried. Both the 1.x server and the 2.x
+# server (2.3.0, the newest) pass the tests. tree-sitter: only 0.25.0 and 0.27.0 were tried, so
+# the upper bound is the newest one tried. CI job "minimum-dependencies" runs the lowest of each.
+dependencies = [
+    "mcp>=1.21.1,<3",
+    "tree-sitter>=0.25,<0.28",
+    "tree-sitter-typescript>=0.23.2,<0.24",
+]
 
 [project.urls]
 Homepage = "https://github.com/KCMake/cogni"

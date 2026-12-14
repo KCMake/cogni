@@ -126,14 +126,14 @@ def candidates(language: str, repo: Path, out: Path) -> None:
     out.mkdir(parents=True, exist_ok=True)
     export(repo, new_sha, out / "new")
     meta = {"repo": str(repo), "old": old_sha, "new": new_sha, "items": items}
-    (out / "candidates.json").write_text(json.dumps(meta, indent=1))
+    (out / "candidates.json").write_text(json.dumps(meta, indent=1), encoding="utf-8", newline="\n")
     counts = f"{len(groups[True])} true, {len(groups[False])} stale"
     print(f"{out.name}: {counts}, {old_sha[:10]}..{new_sha[:10]}")
 
 
 def finalize(out: Path, verdicts_file: Path) -> None:
-    meta = json.loads((out / "candidates.json").read_text())
-    verdicts = {v["n"]: v["verdict"] for v in json.loads(verdicts_file.read_text())}
+    meta = json.loads((out / "candidates.json").read_text(encoding="utf-8"))
+    verdicts = {v["n"]: v["verdict"] for v in json.loads(verdicts_file.read_text(encoding="utf-8"))}
     repo = Path(meta["repo"])
     kept = {True: [], False: []}
     for item in meta["items"]:
@@ -164,13 +164,19 @@ def finalize(out: Path, verdicts_file: Path) -> None:
     for number, (item, result) in enumerate(zip(claims, recalled), 1):
         item["n"], item["cogni"] = number, result.status
     (out / "plain.md").write_text(
-        "".join(f"- {i['note']} (evidence: {i['cited']})\n" for i in claims)
+        "".join(f"- {i['note']} (evidence: {i['cited']})\n" for i in claims),
+        encoding="utf-8",
+        newline="\n",
     )
-    (out / "cogni.md").write_text(cogni + "\n")
+    (out / "cogni.md").write_text(cogni + "\n", encoding="utf-8", newline="\n")
     (out / "questions.md").write_text(
-        "".join(f"{i['n']}. {i['question']} (File at the time: {i['path']})\n" for i in claims)
+        "".join(f"{i['n']}. {i['question']} (File at the time: {i['path']})\n" for i in claims),
+        encoding="utf-8",
+        newline="\n",
     )
-    (out / "items.json").write_text(json.dumps({**meta, "items": claims}, indent=1))
+    (out / "items.json").write_text(
+        json.dumps({**meta, "items": claims}, indent=1), encoding="utf-8", newline="\n"
+    )
     print(f"{out.name}: kept {len(kept[True])} true, {len(kept[False])} stale")
 
 

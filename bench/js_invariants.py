@@ -42,6 +42,7 @@ def main() -> None:
             ["git", "-C", clone, "ls-files", "*.js", "*.mjs", "*.cjs", "*.jsx"],
             capture_output=True,
             text=True,
+            encoding="utf-8",
             check=True,
         ).stdout.split()
         paths += [str(Path(clone, p)) for p in out if not p.endswith(".min.js")]
@@ -51,9 +52,10 @@ def main() -> None:
             ["node", str(Path(__file__).with_name("js_reprint.js")), "strip", str(target)],
             input=json.dumps(paths),
             text=True,
+            encoding="utf-8",
             check=True,
         )
-        printed = json.loads(target.read_text())
+        printed = json.loads(target.read_text(encoding="utf-8"))
     rng = random.Random(1)
     total = flagged = 0
     for path, new in printed.items():
