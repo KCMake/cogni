@@ -650,6 +650,7 @@ def check_dates(session: dict, changed_after: str | None, repo: Path) -> list[st
             problems.append(f"{sid}: changed_commit is not on the path between the commits")
             continue
         stamp, iso = mt.git(repo, "show", "-s", "--format=%ct %cI", commit).split()
+        iso = iso[:-1] + "+00:00" if iso.endswith("Z") else iso  # newer git prints UTC as Z
         if iso != n["changed_date"]:
             problems.append(f"{sid}: changed_date differs from the committer date")
         if n["note_id"] in targets and int(stamp) < cutoff:
