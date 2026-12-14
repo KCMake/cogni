@@ -226,9 +226,9 @@ def test_generated_json_layout():
 # -- the command that is written ---------------------------------------------------------------
 
 
-def test_command_falls_back_to_python_module(project, monkeypatch):
+def test_this_python_flag_writes_the_interpreter(project, monkeypatch):
     monkeypatch.setattr(init_cmd.shutil, "which", lambda name: None)
-    assert run("claude-code", "--write") == 0
+    assert run("claude-code", "--write", "--this-python") == 0
     entry = json.loads((project / ".mcp.json").read_text(encoding="utf-8"))["mcpServers"]["cogni"]
     assert entry == {"command": sys.executable, "args": ["-m", "cogni", "mcp"]}
     assert run("claude-code", "--write", "--remove") == 0

@@ -366,9 +366,11 @@ with `--root DIR`. What it guarantees:
 - **Idempotent.** A second `--write` changes nothing and says so.
 - **Merges, never overwrites.** A JSON file is parsed and only the `cogni` entry is added;
   other servers and other keys are kept, in the same order, with the file's own indent, line
-  endings and byte order mark. Other formatting is normalised (for example `1e5` becomes
-  `100000.0`). A file that is not plain JSON (comments, trailing commas, duplicate keys, a
-  syntax error) is **refused**: init prints the snippet and exits 1, and the other files are
+  endings and byte order mark. Numbers are written back as they were (`1.0E5` stays `1.0E5`).
+  Other formatting is normalised (an object written on one line is expanded, `\u` escapes
+  become characters); when that changes the file, the line for it says "layout was normalised".
+  A file that is not plain JSON (comments, trailing commas, duplicate keys, a syntax error,
+  `NaN`, `Infinity`, a number too large for a float) is **refused**: init prints the snippet and exits 1, and the other files are
   still processed. An existing `cogni` entry that differs from the one init would write is left
   as it is.
 - **Marked blocks.** Markdown gets one block between `<!-- cogni:begin -->` and
@@ -381,8 +383,13 @@ with `--root DIR`. What it guarantees:
 - **Files outside the project** (`~/.codex/config.toml`, Windsurf's `mcp_config.json`, Zed's
   `settings.json`) are only printed. `--global` edits them, with the same rules. A path that
   resolves outside the project through a symlink is refused.
-- **The command** written is `cogni mcp` when `cogni` is on the `PATH`, otherwise
-  `<this Python> -m cogni mcp`; `--command EXE` writes `EXE mcp` instead. The server finds the
+- **The command** written is always `cogni mcp`, because these files are usually committed;
+  when `cogni` is not on the `PATH` here, init says so in a note. `--this-python` writes this
+  Python's absolute path with `-m cogni mcp` (it belongs to this machine: do not commit it),
+  and `--command EXE` writes `EXE mcp`.
+- **Permissions.** A new file gets the permissions the umask gives any file; an existing file
+  keeps its own. Everything is computed first and written after, so a closed output pipe
+  (`cogni init ... | head`) does not stop a `--write` part-way. The server finds the
   repository from the folder the agent runs it in, or from `COGNI_ROOT`; if an agent starts it
   elsewhere, give it `--root`.
 
