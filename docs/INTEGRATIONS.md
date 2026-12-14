@@ -39,6 +39,7 @@ that variable, or for a file outside it, the path is relative to the folder Cogn
 | A cited file cannot be parsed | `warning`; `error` with `--strict` |
 | Verified, but the code around it changed (a caution) | `warning` |
 | A memory file is damaged (a merge conflict?) | `error`, on that file |
+| There are no memories at all (wrong `working-directory`, `.cogni/` not committed) | `warning`; `error` with `--strict`, and the step fails |
 
 GitHub limits how many annotations it shows per step (about 10 errors and 10 warnings); the
 step's log holds every line, and `cogni check` without `--format github` prints the full report.
@@ -80,7 +81,7 @@ Inputs, all optional:
 | Input | Default | Meaning |
 |---|---|---|
 | `python-version` | `3.12` | Python used to run Cogni (3.10 or newer) |
-| `strict` | `true` | `true`, `1` or `yes` (any capitals) pass `--strict`: a cited file that cannot be parsed also fails the job; anything else does not |
+| `strict` | `true` | `true`, `1` or `yes` (any capitals) pass `--strict`: a cited file that cannot be parsed, or a store with no memories at all, also fails the job; anything else does not |
 | `format` | `github` | `github`, `text` or `json` |
 | `working-directory` | `.` | where the project is, if not at the top of the checkout |
 

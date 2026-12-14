@@ -14,8 +14,9 @@ inputs:
     default: "3.12"
   strict:
     description: >-
-      Also fail when a cited file cannot be parsed (cogni check --strict). true, 1 or yes,
-      in any capitals, turn it on; anything else turns it off.
+      Also fail when a cited file cannot be parsed, or when there are no memories to check
+      at all (cogni check --strict). true, 1 or yes, in any capitals, turn it on; anything
+      else turns it off (with it off, an empty store only prints a warning).
     required: false
     default: "true"
   format:

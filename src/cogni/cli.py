@@ -94,8 +94,9 @@ def parser() -> argparse.ArgumentParser:
         help="verify every memory; exit 1 if any is outdated",
         description="Check every memory against the code and print the outdated ones and "
         "any with a caution, then a one-line count. Exits 1 if any memory is outdated or a "
-        "memory file is damaged (with --strict, also if a cited file cannot be parsed), "
-        "so it can fail a CI job.",
+        "memory file is damaged (with --strict, also if a cited file cannot be parsed or there "
+        "are no memories at all), so it can fail a CI job. With no memories it prints a "
+        "notice and, without --strict, still exits 0.",
     )
     check.add_argument(
         "--format",
@@ -114,7 +115,8 @@ def parser() -> argparse.ArgumentParser:
     check.add_argument(
         "--strict",
         action="store_true",
-        help="also exit 1 when a cited file cannot be parsed (UNCHECKED), for CI gates",
+        help="also exit 1 when a cited file cannot be parsed (UNCHECKED) or when there are no "
+        "memories to check, for CI gates",
     )
 
     for name, help_text, long_text in (
@@ -278,7 +280,20 @@ def run_check(store: Store, output: str = "text", strict: bool = False) -> int:
             f"{count}: {verified} verified{note}, {len(outdated)} outdated, "
             f"{unchecked} cite no code{cannot}."
         )
-    return 1 if outdated or damaged or (strict and unparsed) else 0
+    empty = not results
+    if empty:  # a gate that checks nothing must not look like a gate that passed
+        notice = (
+            f"no memories found in {store.folder}: nothing was checked. If memories are "
+            "expected, check the folder Cogni runs in (--root, working-directory) and that "
+            ".cogni/ is committed."
+        )
+        if output == "github":
+            print(
+                ci.annotation("error" if strict else "warning", notice, title="Cogni no memories")
+            )
+        else:
+            print(f"cogni: {'error' if strict else 'warning'}: {notice}", file=sys.stderr)
+    return 1 if outdated or damaged or (strict and (unparsed or empty)) else 0
 
 
 def run_hook(args: list[str]) -> int:

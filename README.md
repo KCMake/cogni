@@ -156,7 +156,9 @@ memory pass again, so after the change above it would wrongly keep saying "10 MB
 A memory added without `-c` is stored but never checked (UNCHECKED). Exit codes: 0 fine,
 1 `check` found outdated memories or damaged memory files, 2 a mistake in the command (the
 message says how to fix it). A cited file that cannot be parsed is UNCHECKED and does not
-make `check` exit 1 unless you pass `--strict`.
+make `check` exit 1 unless you pass `--strict`. With no memories at all, `check` prints a
+visible notice and exits 0; with `--strict` it exits 1, so a CI gate pointed at the wrong
+folder does not pass for ever.
 
 What you can cite with `-c` (the same strings work in the agent's `remember` tool):
 
