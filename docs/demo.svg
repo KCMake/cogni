@@ -18,8 +18,8 @@
 <text x="24" y="222"><tspan fill="#8b949e">  evidence: client.py:7</tspan></text>
 <text x="24" y="242"><tspan fill="#c9d1d9"></tspan></text>
 <text x="24" y="262"><tspan fill="#f0f6fc" font-weight="700">2. The file is edited: comments, type hints, a docstring, lines move,</tspan></text>
-<text x="24" y="282"><tspan fill="#c9d1d9">   and DEFAULT_TIMEOUT changes. The `timeout=DEFAULT_TIMEOUT` code is</tspan></text>
-<text x="24" y="302"><tspan fill="#c9d1d9">   untouched, yet one of the two memories is now false.</tspan></text>
+<text x="24" y="282"><tspan fill="#c9d1d9">   and DEFAULT_TIMEOUT changes. The `timeout=DEFAULT_TIMEOUT` default is</tspan></text>
+<text x="24" y="302"><tspan fill="#c9d1d9">   itself unchanged, yet one of the two memories is now false.</tspan></text>
 <text x="24" y="322"><tspan fill="#c9d1d9"></tspan></text>
 <text x="24" y="342"><tspan fill="#8b949e">[73a999e7] </tspan><tspan fill="#3fb950" font-weight="700">VERIFIED</tspan><tspan fill="#c9d1d9"> against the current code</tspan></text>
 <text x="24" y="362"><tspan fill="#c9d1d9">  Client retries 3 times</tspan></text>
