@@ -11,6 +11,36 @@ method; they are not package versions.
 
 ## [Unreleased] - 0.1.0, not yet published
 
+### Fixed (after an independent review, 2026-12-14)
+
+- **A pathological source file no longer breaks checking.** A parser stack overflow
+  (`MemoryError`) is now a clean "too deeply nested" refusal, and one bad anchor no longer hides
+  the other memories in `check`, the hooks, `recall` or the MCP server.
+- **`cogni hook` really always exits 0**, including when an import fails (the store and
+  tree-sitter are imported lazily).
+- **Stored memories are written as UTF-8 bytes with no newline translation** (the same file on
+  every OS; the size cap measures what is stored). The folder-creation check retries briefly to
+  avoid a spurious "points outside" error seen on Windows CI (reasoned and simulated, not
+  reproduced on Windows).
+- **The secret scanner** also refuses unquoted `password: x` / `password = x` / `export X=...`
+  lines (outside source code), tokens in URL query strings, and `Authorization` / `Bearer`
+  values. A plain-word password is still not found; see SECURITY.md.
+- **`cogni check` with no memories** prints a notice and exits 1 under `--strict`.
+- **`cogni init`** keeps the umask for new files, keeps numeric spelling and key order, refuses
+  NaN/Infinity, writes `cogni mcp` rather than an absolute interpreter path (new
+  `--this-python`), plans before writing, and survives a closed pipe. It now also writes the
+  files each agent's documentation says it reads (VS Code `.mcp.json` and `AGENTS.md`; a
+  `@AGENTS.md` import in a new `CLAUDE.md`), with a per-agent "checked against" table in
+  docs/INTEGRATIONS.md; Cursor and Windsurf remain unverified.
+- **Hooks matcher** includes `NotebookEdit`.
+- **CI:** macOS no longer fails on GNU-only tools in the set-4 runner; Windows remains
+  experimental; a job tests the minimum supported `mcp` (1.21.1) and tree-sitter (0.25.0);
+  dependency bounds are `mcp>=1.21.1,<3` and `tree-sitter>=0.25,<0.28`; the trove classifiers
+  name macOS and Linux instead of "OS Independent".
+- **Known and not changed:** a deleted function whose identical twin already exists can be
+  reported as "renamed" (the anchor does not record its sibling functions). Fixing it changes
+  verdicts, so it waits until after the set-4 measurement.
+
 ### Documentation
 
 - **README and docs corrected after an independent review (2026-12-14).** The README now says
