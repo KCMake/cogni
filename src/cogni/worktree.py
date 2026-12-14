@@ -76,7 +76,7 @@ SECRET_PATTERNS = (
 )
 
 # Well-known token shapes. This catches the obvious cases, not every secret.
-SECRET_VALUES = (
+SECRET_VALUES: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("a private key", re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----")),
     ("an AWS access key", re.compile(r"\b(AKIA|ASIA)[0-9A-Z]{16}\b")),
     ("a Stripe key", re.compile(r"\b[sr]k_live_[0-9A-Za-z]{16,}")),
@@ -102,12 +102,92 @@ SECRET_VALUES = (
     ),
 )
 
+# Token shapes inside URLs and headers, which the named-secret rule does not see.
+SECRET_VALUES += (
+    (
+        "a token in a URL",  # https://host/hook?access_token=..., needs a digit or 24+ characters
+        re.compile(
+            r"(?i)\b[a-z][a-z0-9+.-]{0,20}://[^\s'\"<>]{0,300}?[?&;#]"
+            r"(?:access_?token|auth_?token|private_?token|api_?key|token|secret|client_?secret"
+            r"|password|passwd|signature|sig|x-amz-signature)="
+            r"(?=[^&\s'\"<>]*\d|[A-Za-z0-9._~%+/=-]{24})[A-Za-z0-9._~%+/=-]{8,}"
+        ),
+    ),
+    (
+        "an authorization header value",
+        re.compile(
+            r"(?i)\bauthorization[\"']?\s*[:=]\s*[\"']?(?:bearer|basic|token)[ \t]+"
+            r"(?=[A-Za-z0-9._~+/=-]*\d)[A-Za-z0-9._~+/=-]{16,}"
+        ),
+    ),
+    (
+        "a bearer token",
+        re.compile(r"\bBearer[ \t]+(?=[A-Za-z0-9._~+/-]*\d)[A-Za-z0-9._~+/=-]{20,}"),
+    ),
+)
+
+# `password: hunter2hunter2` (YAML), `password = hunter2hunter2` (INI, .cfg, .conf),
+# `DB_PASSWORD=hunter2hunter2` and `export DB_PASSWORD=...` (.env and shell, Dockerfile ENV):
+# a name that says it is secret, then a value without quotes. Only whole lines of this shape
+# count, and the value must look made up of more than a word: at least 8 characters with a
+# digit or a symbol. Source code is left to the quoted-value rule above, because in code an
+# unquoted value is a variable.
+UNQUOTED_ASSIGNMENT = re.compile(
+    r"^[ \t]*(?:-[ \t]+)?(?:(?:export|set|ENV|ARG)[ \t]+)?[\"']?([\w.-]{1,80})[\"']?"
+    r"[ \t]*[:=][ \t]*"
+    r"([^\s\"'`#;,<>(){}\[\]$\\|]{8,}?)[ \t]*;?[ \t]*(?:#.*)?$",
+    re.MULTILINE,
+)
+SECRET_NAME = re.compile(
+    r"(?i)secret|passw|token(?!iz)|api[_-]?key|private[_-]?key|credential|access[_-]?key"
+)
+# `token_url`, `secret_name`, `password_file`: the name says what the value is about
+NOT_A_SECRET_NAME = re.compile(
+    r"(?i)[_.-](url|uri|path|file|name|type|header|ttl|expires?|expiry|endpoint|length|len|count"
+    r"|prefix|suffix|env|var|field|id|cmd|command|policy|dir|regex|pattern|key_id|required"
+    r"|enabled|min|max|limit|label|hint|placeholder)$"
+)
+LOOKS_MADE_UP = re.compile(r"[\d!@%^&*+=~]")
+PLACEHOLDER = re.compile(
+    r"(?i)(your|change|example|dummy|placeholder|sample|redacted|todo|none|null|true|false"
+    r"|env\.|process\.|os\.|secrets?\.|config\.|vault|xxx|\*\*\*|\.\.\.)"
+)
+VERSION_OR_NUMBER = re.compile(r"^[\d._-]+$")
+# Whole files of these kinds are read as code: an unquoted value there is a variable.
+CODE_SUFFIXES = (".py", ".pyi", ".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs", ".go")
+
 SCAN_LINE = 4000  # longer lines are cut before matching, so a hostile one cannot stall us
 
 
-def find_secret(text: str) -> str | None:
+def _unquoted_secret(text: str) -> bool:
+    for match in UNQUOTED_ASSIGNMENT.finditer(text):
+        name, value = match.group(1), match.group(2)
+        if not SECRET_NAME.search(name) or NOT_A_SECRET_NAME.search(name):
+            continue
+        if value[0] in "/.~" or VERSION_OR_NUMBER.match(value) or PLACEHOLDER.match(value):
+            continue
+        if LOOKS_MADE_UP.search(value):
+            return True
+    return False
+
+
+def find_secret(text: str, path: str = "") -> str | None:
+    """What kind of secret `text` seems to hold, or None.
+
+    This knows a list of shapes, nothing more: well-known token formats, a password in a URL,
+    a token in a URL or an authorization header, and a value assigned to a name that says it is
+    secret (quoted anywhere, or unquoted in files that are not source code, which is where
+    `password: x`, `password = x` and `export DB_PASSWORD=x` live). A secret without such a
+    shape, for example a plain word or a quoted value in a name it does not recognise, is not
+    found. `path` is the file the text came from, when there is one.
+    """
     text = "\n".join(line[:SCAN_LINE] for line in text.split("\n"))
-    return next((kind for kind, pattern in SECRET_VALUES if pattern.search(text)), None)
+    found = next((kind for kind, pattern in SECRET_VALUES if pattern.search(text)), None)
+    if found:
+        return found
+    if not path.lower().endswith(CODE_SUFFIXES) and _unquoted_secret(text):
+        return "a secret assigned to a name"
+    return None
 
 
 def _suffixes(like: str) -> tuple[str, ...]:

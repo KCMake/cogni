@@ -360,8 +360,9 @@ says VERIFIED when:
   before JavaScript was parsed, are in that group too
 
 Cogni refuses to store text that looks like a secret, but it recognises known token
-shapes and names such as `SECRET_KEY = "..."`, not every secret. Do not cite files that
-hold real credentials.
+shapes and names (`SECRET_KEY = "..."`, `password: x` in a config file,
+`export DB_PASSWORD=x`, tokens in URLs), not every secret: a plain-word password is not
+found. Do not cite files that hold real credentials.
 
 **Cautions.** If you cite `db.delete(user.id)` and someone removes the
 `if not user.is_admin: raise` above it, the answer is

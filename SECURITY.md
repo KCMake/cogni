@@ -9,11 +9,15 @@ lines. People commit and share that folder, so Cogni refuses to cite or store:
 - files that usually hold secrets, such as `.env*`, `*.pem`, `*.key`, SSH keys,
   `.npmrc`, `.pypirc`, `.netrc`, `*.tfstate`, `*.tfvars`, and `*credentials*.json`;
 - lines that contain well-known secret formats: private keys, AWS, GitHub, Slack,
-  Stripe, Google and npm tokens, signed tokens, `sk-` API keys, passwords inside URLs,
-  and secrets assigned to names such as `SECRET_KEY = "..."`.
+  Stripe, Google and npm tokens, signed tokens, `sk-` API keys, passwords and tokens
+  inside URLs, bearer tokens, and secrets assigned to names such as `SECRET_KEY = "..."`
+  (quoted anywhere), or `password: x`, `password = x` and `export DB_PASSWORD=x` (unquoted,
+  in files that are not source code, when the value is at least 8 characters with a digit
+  or a symbol).
 
 This is a safety net, not a guarantee. It recognises known shapes and names, not every
-secret. Do not cite files that hold real credentials, and look through `.cogni/` before
+secret: a plain-word password, a value in a name it does not recognise, or a secret in an
+unusual format is saved. Do not cite files that hold real credentials, and look through `.cogni/` before
 committing it to a public repository.
 
 Memory text from a repository you did not write can try to instruct your agent. Cogni

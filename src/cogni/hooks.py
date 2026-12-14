@@ -197,7 +197,7 @@ def now_value(tree: Any, anchor: Any, verdict: Any, scope: str, key: str) -> str
     if today is None and anchor.tkind in textfacts.STRUCTURED:
         text = tree.read(verdict.path) or ""
         today = textfacts.now_value(anchor, text, key.split(" = ")[0])
-    if today and find_secret(today):  # this text goes into the model's context
+    if today and find_secret(today, verdict.path):  # this text goes into the model's context
         return None
     return today
 

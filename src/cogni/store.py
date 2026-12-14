@@ -191,7 +191,7 @@ def _text_note(anchor: Anchor, citation: str) -> str:
 def _refuse_secrets(anchor: Anchor, citation: str) -> None:
     """Cited lines and referenced constants are written to disk and often committed."""
     stored = [*anchor.readable.values(), *(f"{k} {v}" for k, v in anchor.tfacts)]
-    kind = find_secret("\n".join([anchor.text, *stored]))
+    kind = find_secret("\n".join([anchor.text, *stored]), anchor.path)
     if kind:
         raise CogniError(f"{citation} would copy what looks like {kind} into .cogni/")
 
@@ -583,7 +583,7 @@ class Store:
         self._prepare()
         # A file made with the default permissions, so the umask decides who can read it (a
         # mkstemp file is private to its owner). The name is random; O_EXCL never reuses one.
-        temp = self.folder / f"{memory.id}.{secrets.token_hex(4)}.tmp"
+        temp = self.folder / f"{memory.id}.{os.urandom(4).hex()}.tmp"
         flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0)
         try:
             handle = os.open(temp, flags, 0o666)
