@@ -298,3 +298,16 @@ Written after the first calibration run on the development repositories (arms `n
   the calibration was repeated on pip, mypy and mlflow (click and requests had too few post-cutoff changes; the census found pip 22 sessions at gap 150, mypy 9 at gap 150 and mlflow 15 at gap 400; 4 sessions of each were made). It passed: closed-book stale-target accuracy 0.028; at T=2 `none` 0.569 and `oracle` 1.000 (`CALIBRATION-v3.1.md`). T = 2 is the budget of the study.
 - **Unchanged:** hypotheses, tests, arms, exclusion and stopping rules. The power analysis
   was written for the earlier design and is an assumption, not a result.
+
+## 11. Addendum 2026-12-14 (before the pilot): how answers are collected
+
+The harness shows the person running the study each agent's final report as a message, and
+nothing else; transcribing 250 reports by hand would add copying errors to the data. The
+launch message (section 0) therefore gains one sentence, the same for every arm and every
+run: "Also save the same six ANSWER lines, and nothing else, with the Write tool to
+`<raw folder>/<run id>.txt`." The prompt files (`render_arms.py`, sha256 in section 0) do
+not change. The answer file is what is graded. Because the Write is one more tool call,
+`tool_calls` is the harness's count of tool uses minus 2 (the free read of the instruction
+file and the Write). The hand-back text is kept and compared with the file on the pilot;
+any difference is reported. A run with no answer file falls back to the hand-back text, and
+is listed. Nothing else in the design changes.
