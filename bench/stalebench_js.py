@@ -87,6 +87,9 @@ class CommitTree(sb.CommitTree):
             if kind == "blob" and mode != "120000" and path.endswith(SUFFIXES):
                 self.files[path] = sha
         self._library = [p for p in sorted(self.files) if is_library(p)]
+        # No git move list is given to the detector for this language (as before rename following);
+        # the base class reads the attribute.
+        self.moves: dict[str, str] = {}
 
 
 def resolve(tree, from_path: str, specifier: str) -> str | None:
