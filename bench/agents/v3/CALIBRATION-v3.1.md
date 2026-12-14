@@ -91,5 +91,7 @@ Notes for reading the main study:
 - Protocol events in the pilot (agents have all tools, the instruction says Read only):
   run `cae6f70ab8b8` created and then deleted a scheduled reminder (verified: no scheduled
   task remained), and run `8bd7217320e2` made one `get_device_info` call. Neither touched the
-  repositories; their tool counts were taken from Read calls. One run in `filehash` and the
-  closed-book run `1c88e79088e2` (see above) are the over-budget or off-protocol cases.
+  repositories; their tool counts were taken from Read calls. Two runs are over budget:
+  `1df968da9cb2` (filehash, 3 Reads against a budget of 2) and the closed-book run
+  `b08357d9b092` (1 reported call against 0). Both are kept in the tables above; the main
+  analysis decides over-budget handling as registered.
