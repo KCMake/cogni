@@ -55,3 +55,41 @@ What to keep in mind when reading the main study:
 - 35 of 36 closed-book stale-target answers were wrong. The single correct one was a
   parameter list in an mlflow session (`C-S010-Q3`), a name list short enough to guess. The
   date filter does what it was built for on these sessions.
+
+## Pilot of the arms under test (T = 2, 12 sessions, 48 runs)
+
+Run before the main study to check the plumbing, not to estimate effects. All six arms ran on
+the 12 calibration sessions (`none` and `oracle` came from the calibration, `plain`, `verify`,
+`filehash` and `cogni` are the pilot). Graded rows, with no answers or salts, are in
+`records/calibration-v3.1-cal3-all-with-pilot.jsonl`.
+
+Pilot rule (registered): at least 95% of answer lines parse, at most 5% of runs need a rerun,
+at most 20% of runs per arm go over budget, oracle stale-target accuracy at least 0.80.
+
+| arm | questions | accuracy | stale-target | over-budget runs |
+|---|---|---|---|---|
+| closed book (none, T=0) | 72 | 0.375 | 1/36 | 1 of 12 |
+| none | 72 | 0.569 | 13/36 | 0 of 12 |
+| plain | 72 | 0.639 | 10/36 | 0 of 12 |
+| verify | 72 | 0.569 | 5/36 | 0 of 12 |
+| filehash | 72 | 0.639 | 10/36 | 1 of 12 |
+| cogni | 72 | 1.000 | 36/36 | 0 of 12 |
+| oracle | 72 | 1.000 | 36/36 | 0 of 12 |
+
+All 504 answer lines parsed (4 were UNSURE, none missing); no run was rerun; the oracle
+stale-target accuracy is 1.0. The pilot rule is met.
+
+Notes for reading the main study:
+
+- The `cogni` arm reaches the oracle on the pilot because its briefing states the current
+  parameter list for the stale notes, so the agent needs no reads to answer. This is what the
+  tool is built to do, and the main study measures it on 36 sessions with held-out repos. The
+  pilot differences between arms are not used for any decision.
+- Pilot agents often spent their two Reads on a file range that had shifted since the notes
+  were written, so `plain` and `verify` rarely located the changed definition. That is the
+  situation the study is meant to measure.
+- Protocol events in the pilot (agents have all tools, the instruction says Read only):
+  run `cae6f70ab8b8` created and then deleted a scheduled reminder (verified: no scheduled
+  task remained), and run `8bd7217320e2` made one `get_device_info` call. Neither touched the
+  repositories; their tool counts were taken from Read calls. One run in `filehash` and the
+  closed-book run `1c88e79088e2` (see above) are the over-budget or off-protocol cases.
