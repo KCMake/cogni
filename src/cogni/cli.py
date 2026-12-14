@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import os
 import re
@@ -17,6 +18,17 @@ from . import __version__
 # import what they need when they run.
 if TYPE_CHECKING:
     from .store import Store
+
+
+def positive(text: str) -> int:
+    """An argparse type: a whole number of at least 1."""
+    try:
+        number = int(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"{text!r} is not a whole number") from None
+    if number < 1:
+        raise argparse.ArgumentTypeError("must be at least 1")
+    return number
 
 
 def parser() -> argparse.ArgumentParser:
@@ -69,7 +81,11 @@ def parser() -> argparse.ArgumentParser:
     )
     recall.add_argument("query", nargs="*", help="keywords; quotes are not needed")
     recall.add_argument(
-        "-n", "--limit", type=int, default=5, help="most results to show (default 5)"
+        "-n",
+        "--limit",
+        type=positive,
+        default=5,
+        help="most results to show, at least 1 (default 5)",
     )
 
     check = commands.add_parser(
@@ -273,10 +289,8 @@ def run_hook(args: list[str]) -> int:
 
         return hook_main(args)
     except BaseException as error:  # noqa: BLE001 - a hook must never break the session
-        try:
+        with contextlib.suppress(Exception):  # even a closed standard error is no reason
             print(f"cogni hook: unexpected {type(error).__name__}: {error}", file=sys.stderr)
-        except Exception:  # noqa: BLE001 - even a closed standard error is not a reason
-            pass
         return 0
 
 

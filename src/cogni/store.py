@@ -15,7 +15,6 @@ import os
 import re
 import secrets
 import stat
-import tempfile
 import time
 import unicodedata
 from collections import Counter
@@ -51,6 +50,8 @@ MAX_LINE = 2000  # characters in one cited line
 MAX_LINE_NUMBER = 10_000_000  # a stored citation beyond this cannot be real
 LOCK_WAIT = 30.0  # seconds to wait for another Cogni process before giving up
 LOCK_POLL = 0.05
+RESOLVE_TRIES = 6  # looks at a store folder that might be half created, 0.31 s of waiting in all
+RESOLVE_WAIT = 0.01
 # What a lock that someone else holds looks like: POSIX says EAGAIN or EACCES, Windows
 # says EACCES, or EDEADLK after msvcrt has retried for about ten seconds.
 LOCK_BUSY = {errno.EAGAIN, errno.EACCES, errno.EDEADLK, getattr(errno, "EDEADLOCK", errno.EDEADLK)}
@@ -498,6 +499,8 @@ class Store:
             return [self.verify(m, tree) for m in self.all()]
 
     def recall(self, query: str = "", limit: int = 5) -> list[Checked]:
+        if limit < 1:
+            return []
         memories = self.all()
         if query.strip():
             documents = [
@@ -510,14 +513,27 @@ class Store:
             memories = memories[::-1]
         tree = self.tree()
         with tree.snapshot():
-            return [self.verify(m, tree) for m in memories[: max(1, limit)]]
+            return [self.verify(m, tree) for m in memories[:limit]]
 
     # -- writing -------------------------------------------------------------
 
     def _inside_root(self) -> None:
-        """A symlinked store would read and write some other project's notes."""
-        if not self.folder.resolve().is_relative_to(self.root):
-            raise CogniError(f"{self.folder} points outside {self.root}; remove that link")
+        """A symlinked store would read and write some other project's notes.
+
+        While another thread or process is creating `.cogni/memories` for the first time,
+        resolving the folder can briefly give a different answer (on Windows the path comes
+        back unresolved when the folder is half created or locked), which is not a link.
+        Only a path that stays outside after a few short waits, or that goes through a
+        link, is refused.
+        """
+        links = self.folder.is_symlink() or self.folder.parent.is_symlink()
+        for attempt in range(RESOLVE_TRIES):
+            if self.folder.resolve().is_relative_to(self.root):
+                return
+            if links or attempt == RESOLVE_TRIES - 1:
+                break
+            time.sleep(RESOLVE_WAIT * 2**attempt)
+        raise CogniError(f"{self.folder} points outside {self.root}; remove that link")
 
     def _unsuitable(self) -> str | None:
         """Why Cogni should not start a store in a guessed root, if it should not."""
@@ -538,6 +554,7 @@ class Store:
                 "(or set COGNI_ROOT)."
             )
         self.folder.mkdir(parents=True, exist_ok=True)
+        self._inside_root()  # again: something may have replaced the folder with a link
         ignore = self.folder.parent / ".gitignore"
         if not ignore.exists():
             ignore.write_text("*.tmp\nlock\n", encoding="utf-8")
@@ -560,16 +577,23 @@ class Store:
         for anchor in memory.anchors:
             _refuse_secrets(anchor, anchor.path)
         body = _dump(memory.to_dict()) + "\n"
-        if len(body.encode("utf-8")) > MAX_FILE // 2:
+        data = body.encode("utf-8")  # exactly what is stored: LF line ends on every system
+        if len(data) > MAX_FILE // 2:
             raise CogniError("that memory would be too large to store; cite fewer or shorter lines")
         self._prepare()
-        handle, temp = tempfile.mkstemp(dir=self.folder, suffix=".tmp")
-        with os.fdopen(handle, "w", encoding="utf-8") as out:
-            out.write(body)
-        mask = os.umask(0)
-        os.umask(mask)
-        os.chmod(temp, 0o666 & ~mask)  # mkstemp makes files only the owner can read
-        os.replace(temp, self.folder / f"{memory.id}.json")
+        # A file made with the default permissions, so the umask decides who can read it (a
+        # mkstemp file is private to its owner). The name is random; O_EXCL never reuses one.
+        temp = self.folder / f"{memory.id}.{secrets.token_hex(4)}.tmp"
+        flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0)
+        try:
+            handle = os.open(temp, flags, 0o666)
+            with os.fdopen(handle, "wb") as out:  # bytes: no newline translation
+                out.write(data)
+            os.replace(temp, self.folder / f"{memory.id}.json")
+        except BaseException:
+            with contextlib.suppress(OSError):
+                temp.unlink()  # a failed write must not leave a .tmp behind
+            raise
 
     @staticmethod
     def _clean(text: str) -> str:
