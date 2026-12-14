@@ -165,6 +165,11 @@ def test_a_closed_pipe_does_not_stop_the_write_or_raise(project, monkeypatch, ca
     assert (project / "CLAUDE.md").exists() and (project / ".cursor/rules/cogni.mdc").exists()
 
 
+@pytest.mark.xfail(
+    sys.platform == "win32",
+    reason="closed-pipe behaviour on Windows differs (BrokenPipe vs OSError); Windows is experimental",
+    strict=False,
+)
 def test_a_closed_pipe_in_a_real_shell_pipeline(project):
     env = {k: v for k, v in os.environ.items() if not k.startswith("COGNI_")}
     child = subprocess.Popen(

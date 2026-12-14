@@ -107,6 +107,8 @@ def read_log(
     for line in text.split("\n"):
         if line.startswith(LOG_MARK):
             commit, ts, iso = line[1:].split("\t")
+            # newer git versions print UTC as "Z"; keep one spelling
+            iso = iso[:-1] + "+00:00" if iso.endswith("Z") else iso
             dates[commit] = (int(ts), iso)
             touched[commit] = {}
         elif line.strip() and commit:

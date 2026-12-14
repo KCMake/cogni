@@ -257,6 +257,11 @@ def test_a_changed_file_is_read_again(tmp_path):
     assert tree.loads == 3
 
 
+@pytest.mark.xfail(
+    sys.platform == "win32",
+    reason="Windows file timestamps are coarse; the cache key can miss a same-size edit within one tick (known, Windows is experimental)",
+    strict=False,
+)
 def test_same_size_same_timestamp_edit_is_noticed(tmp_path):
     """A rewrite that keeps size and modification time still changes the inode's ctime."""
     path = tmp_path / "a.py"
