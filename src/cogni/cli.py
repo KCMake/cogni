@@ -3,14 +3,32 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import os
 import re
 import sys
 from pathlib import Path
+from typing import TYPE_CHECKING
 
-from . import __version__, ci, render
-from .store import UNCITED, CogniError, Store
+from . import __version__
+
+# Nothing heavy is imported here: `cogni hook ...` must reach its own error handling even if
+# the syntax-tree libraries behind `store` cannot be imported. The command functions below
+# import what they need when they run.
+if TYPE_CHECKING:
+    from .store import Store
+
+
+def positive(text: str) -> int:
+    """An argparse type: a whole number of at least 1."""
+    try:
+        number = int(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"{text!r} is not a whole number") from None
+    if number < 1:
+        raise argparse.ArgumentTypeError("must be at least 1")
+    return number
 
 
 def parser() -> argparse.ArgumentParser:
@@ -63,7 +81,11 @@ def parser() -> argparse.ArgumentParser:
     )
     recall.add_argument("query", nargs="*", help="keywords; quotes are not needed")
     recall.add_argument(
-        "-n", "--limit", type=int, default=5, help="most results to show (default 5)"
+        "-n",
+        "--limit",
+        type=positive,
+        default=5,
+        help="most results to show, at least 1 (default 5)",
     )
 
     check = commands.add_parser(
@@ -72,8 +94,9 @@ def parser() -> argparse.ArgumentParser:
         help="verify every memory; exit 1 if any is outdated",
         description="Check every memory against the code and print the outdated ones and "
         "any with a caution, then a one-line count. Exits 1 if any memory is outdated or a "
-        "memory file is damaged (with --strict, also if a cited file cannot be parsed), "
-        "so it can fail a CI job.",
+        "memory file is damaged (with --strict, also if a cited file cannot be parsed or there "
+        "are no memories at all), so it can fail a CI job. With no memories it prints a "
+        "notice and, without --strict, still exits 0.",
     )
     check.add_argument(
         "--format",
@@ -92,7 +115,8 @@ def parser() -> argparse.ArgumentParser:
     check.add_argument(
         "--strict",
         action="store_true",
-        help="also exit 1 when a cited file cannot be parsed (UNCHECKED), for CI gates",
+        help="also exit 1 when a cited file cannot be parsed (UNCHECKED) or when there are no "
+        "memories to check, for CI gates",
     )
 
     for name, help_text, long_text in (
@@ -200,6 +224,9 @@ def from_here(store: Store, citations: list[str] | None) -> list[str] | None:
 
 
 def run_check(store: Store, output: str = "text", strict: bool = False) -> int:
+    from . import ci, render
+    from .store import UNCITED
+
     results = store.verify_all()
     outdated = [r for r in results if r.outdated]
     unchecked = sum(r.status == UNCITED for r in results)
@@ -253,7 +280,33 @@ def run_check(store: Store, output: str = "text", strict: bool = False) -> int:
             f"{count}: {verified} verified{note}, {len(outdated)} outdated, "
             f"{unchecked} cite no code{cannot}."
         )
-    return 1 if outdated or damaged or (strict and unparsed) else 0
+    empty = not results
+    if empty:  # a gate that checks nothing must not look like a gate that passed
+        notice = (
+            f"no memories found in {store.folder}: nothing was checked. If memories are "
+            "expected, check the folder Cogni runs in (--root, working-directory) and that "
+            ".cogni/ is committed."
+        )
+        if output == "github":
+            print(
+                ci.annotation("error" if strict else "warning", notice, title="Cogni no memories")
+            )
+        else:
+            print(f"cogni: {'error' if strict else 'warning'}: {notice}", file=sys.stderr)
+    return 1 if outdated or damaged or (strict and (unparsed or empty)) else 0
+
+
+def run_hook(args: list[str]) -> int:
+    """`cogni hook`: exit code 0 and nothing but valid JSON (or nothing) on standard output,
+    whatever goes wrong, including a failure to import the hook code itself."""
+    try:
+        from .hooks import main as hook_main
+
+        return hook_main(args)
+    except BaseException as error:  # noqa: BLE001 - a hook must never break the session
+        with contextlib.suppress(Exception):  # even a closed standard error is no reason
+            print(f"cogni hook: unexpected {type(error).__name__}: {error}", file=sys.stderr)
+        return 0
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -262,9 +315,7 @@ def main(argv: list[str] | None = None) -> int:
             stream.reconfigure(errors="replace")
     given = list(sys.argv[1:] if argv is None else argv)
     if given[:1] == ["hook"]:  # a hook never exits non-zero, so it skips argparse
-        from .hooks import main as hook_main
-
-        return hook_main(given[1:])
+        return run_hook(given[1:])
     args = parser().parse_args(argv)
     if args.command == "init":
         from . import init_cmd
@@ -283,6 +334,9 @@ def main(argv: list[str] | None = None) -> int:
 
         serve()
         return 0
+    from . import render
+    from .store import CogniError, Store
+
     try:
         store = Store(Path(args.root) if args.root else None)
         if args.command == "add":

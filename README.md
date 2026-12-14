@@ -202,7 +202,9 @@ memory pass again, so after the change above it would wrongly keep saying "10 MB
 A memory added without `-c` is stored but never checked (UNCHECKED). Exit codes: 0 fine,
 1 `check` found outdated memories or damaged memory files, 2 a mistake in the command (the
 message says how to fix it). A cited file that cannot be parsed is UNCHECKED and does not
-make `check` exit 1 unless you pass `--strict`.
+make `check` exit 1 unless you pass `--strict`. With no memories at all, `check` prints a
+visible notice and exits 0; with `--strict` it exits 1, so a CI gate pointed at the wrong
+folder does not pass for ever.
 
 What you can cite with `-c` (the same strings work in the agent's `remember` tool):
 
@@ -416,8 +418,9 @@ says VERIFIED when:
   before JavaScript was parsed, are in that group too
 
 Cogni refuses to store text that looks like a secret, but it recognises known token
-shapes and names such as `SECRET_KEY = "..."`, not every secret. Do not cite files that
-hold real credentials.
+shapes and names (`SECRET_KEY = "..."`, `password: x` in a config file,
+`export DB_PASSWORD=x`, tokens in URLs), not every secret: a plain-word password is not
+found. Do not cite files that hold real credentials.
 
 **Cautions.** If you cite `db.delete(user.id)` and someone removes the
 `if not user.is_admin: raise` above it, the answer is

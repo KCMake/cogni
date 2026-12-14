@@ -12,11 +12,11 @@ import argparse
 import contextlib
 import difflib
 import json
+import math
 import os
 import re
 import shutil
 import sys
-import tempfile
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
@@ -88,13 +88,29 @@ class Outcome:
 # -- the server command ---------------------------------------------------------------
 
 
-def server_command(override: str | None = None) -> tuple[str, list[str]]:
-    """`cogni mcp` if `cogni` is on the PATH, else `python -m cogni mcp`."""
+def server_command(
+    override: str | None = None, this_python: bool = False
+) -> tuple[str, list[str], str]:
+    """(command, arguments, warning) for the server entry.
+
+    Always `cogni mcp` unless the user says otherwise: the files init writes are usually
+    committed, so a path that belongs to this machine (this Python's location) is written
+    only when asked for, with `--command EXE` or `--this-python`. When `cogni` is not on the
+    PATH, the entry is still `cogni mcp` and a warning says it will not start until it is.
+    """
     if override:
-        return override, ["mcp"]
-    if shutil.which("cogni"):
-        return "cogni", ["mcp"]
-    return sys.executable, ["-m", "cogni", "mcp"]
+        return override, ["mcp"], ""
+    if this_python:
+        return sys.executable, ["-m", "cogni", "mcp"], ""
+    warning = ""
+    if not shutil.which("cogni"):
+        warning = (
+            "`cogni` is not on the PATH here, so the agent cannot start the server yet. The "
+            "entry says `cogni mcp` on purpose (a path to this machine's Python would be "
+            "committed with the file): put `cogni` on the PATH (pipx or uv tool install), or "
+            "re-run with --this-python to write this interpreter's path, or --command EXE."
+        )
+    return "cogni", ["mcp"], warning
 
 
 def looks_like_ours(command: Any, args: Any) -> bool:
@@ -121,6 +137,36 @@ def _no_duplicates(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
     return result
 
 
+class RawInt(int):
+    """An integer that remembers how it was written (`-0`, `1`), so it is written back so."""
+
+    raw: str
+
+
+class RawFloat(float):
+    """A number with a fraction or exponent that remembers how it was written (`1.0E5`)."""
+
+    raw: str
+
+
+def _raw_int(text: str) -> int:
+    value = RawInt(text)
+    value.raw = text
+    return value
+
+
+def _raw_float(text: str) -> float:
+    value = RawFloat(text)
+    if not math.isfinite(value):
+        raise ValueError(f"the number {text} does not fit in a float, so it cannot be kept")
+    value.raw = text
+    return value
+
+
+def _no_constant(name: str) -> Any:
+    raise ValueError(f"{name} is not valid JSON")
+
+
 def parse_json_object(text: str | None) -> tuple[dict[str, Any], str, bool, str]:
     """(data, indent, trailing newline, byte order mark) of an existing JSON file."""
     if text is None or not text.strip():
@@ -128,7 +174,13 @@ def parse_json_object(text: str | None) -> tuple[dict[str, Any], str, bool, str]
     bom = "﻿" if text.startswith("﻿") else ""
     body = text[len(bom) :]
     try:
-        data = json.loads(body, object_pairs_hook=_no_duplicates)
+        data = json.loads(
+            body,
+            object_pairs_hook=_no_duplicates,
+            parse_int=_raw_int,
+            parse_float=_raw_float,
+            parse_constant=_no_constant,
+        )
     except (ValueError, RecursionError) as error:
         raise Refused(
             f"is not plain JSON ({error}); JSON with comments or trailing commas is not edited"
@@ -138,6 +190,14 @@ def parse_json_object(text: str | None) -> tuple[dict[str, Any], str, bool, str]
     match = re.search(r"^([ \t]+)\S", body, re.MULTILINE)
     indent = match.group(1) if match else "  "
     return data, indent, body.endswith("\n") or not body.strip(), bom
+
+
+def _scalar(value: Any) -> str:
+    """One JSON value that is not a list or an object. Numbers keep their original spelling,
+    and a value JSON cannot hold (NaN, infinity) is an error, never invalid output."""
+    if isinstance(value, (RawInt, RawFloat)):
+        return value.raw
+    return json.dumps(value, ensure_ascii=False, allow_nan=False)
 
 
 def _render(value: Any, indent: str, level: int) -> str:
@@ -150,13 +210,14 @@ def _render(value: Any, indent: str, level: int) -> str:
         ]
         return "{\n" + ",\n".join(items) + "\n" + indent * level + "}"
     if isinstance(value, list) and value:
-        flat = json.dumps(value, ensure_ascii=False)
-        if len(flat) <= 80 and not any(isinstance(v, (dict, list)) for v in value):
-            return flat
+        if not any(isinstance(v, (dict, list)) for v in value):
+            flat = "[" + ", ".join(_scalar(v) for v in value) + "]"
+            if len(flat) <= 80:
+                return flat
         pad = indent * (level + 1)
         items = [pad + _render(v, indent, level + 1) for v in value]
         return "[\n" + ",\n".join(items) + "\n" + indent * level + "]"
-    return json.dumps(value, ensure_ascii=False)
+    return _scalar(value)
 
 
 def dump_json(data: dict[str, Any], indent: str, newline: bool, bom: str, eol: str) -> str:
@@ -164,6 +225,14 @@ def dump_json(data: dict[str, Any], indent: str, newline: bool, bom: str, eol: s
     if eol != "\n":
         text = text.replace("\n", eol)
     return bom + text + (eol if newline else "")
+
+
+def _layout_note(text: str | None, as_written_by_init: str) -> str:
+    """Said when the file is rewritten in init's layout: values and key order are kept, but
+    spacing, line breaks inside objects and `\\u` escapes may differ from the original."""
+    if text and text.strip() and text != as_written_by_init:
+        return " (the file's layout was normalised: values and key order are unchanged)"
+    return ""
 
 
 def entry_for(style: str, command: str, args: list[str]) -> dict[str, Any]:
@@ -208,9 +277,13 @@ class JsonServer:
             if same_entry(section["cogni"], entry):
                 return Outcome(text, "already configured")
             return Outcome(text, "has a different 'cogni' entry; left as it is")
-        data.setdefault(self.key, {})["cogni"] = entry
         eol = "\r\n" if text and "\r\n" in text else "\n"
-        return Outcome(dump_json(data, indent, newline, bom, eol), "added the cogni server")
+        unchanged = dump_json(data, indent, newline, bom, eol)  # the file as init would write it
+        data.setdefault(self.key, {})["cogni"] = entry
+        return Outcome(
+            dump_json(data, indent, newline, bom, eol),
+            "added the cogni server" + _layout_note(text, unchanged),
+        )
 
     def remove(self, text: str | None) -> Outcome:
         if text is None:
@@ -224,13 +297,17 @@ class JsonServer:
             isinstance(entry, dict) and looks_like_ours(entry.get("command"), entry.get("args"))
         ):
             return Outcome(text, "the 'cogni' entry does not start `cogni mcp`; left as it is")
+        eol = "\r\n" if "\r\n" in text else "\n"
+        unchanged = dump_json(data, indent, newline, bom, eol)
         del section["cogni"]
         if not section:
             del data[self.key]
         if not data:
             return Outcome(None, "removed the cogni server; the file was empty after that")
-        eol = "\r\n" if "\r\n" in text else "\n"
-        return Outcome(dump_json(data, indent, newline, bom, eol), "removed the cogni server")
+        return Outcome(
+            dump_json(data, indent, newline, bom, eol),
+            "removed the cogni server" + _layout_note(text, unchanged),
+        )
 
 
 # -- Markdown (and .mdc) ------------------------------------------------------------------
@@ -686,8 +763,13 @@ def apply(change: Change, project: Path) -> None:
         return
     path.parent.mkdir(parents=True, exist_ok=True)
     target = path.resolve()
-    handle, temporary = tempfile.mkstemp(dir=target.parent, prefix=".cogni-init-")
+    # A new file gets the permissions the umask gives any file (not mkstemp's owner-only 0600,
+    # which would make a committed .mcp.json unreadable to others in a shared checkout).
+    # An existing file keeps its own.
+    temporary = str(target.parent / f".cogni-init-{os.urandom(6).hex()}")
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0)
     try:
+        handle = os.open(temporary, flags, 0o666)
         with os.fdopen(handle, "w", encoding="utf-8", newline="") as stream:
             stream.write(change.after)
         if target.exists():
@@ -758,8 +840,14 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
         "--command",
         dest="exe",
         metavar="EXE",
-        help="the cogni executable to write (default: `cogni` if it is on the PATH, "
-        "else this Python with -m cogni)",
+        help="the cogni executable to write (default: `cogni`, with a warning if it is not "
+        "on the PATH)",
+    )
+    parser.add_argument(
+        "--this-python",
+        action="store_true",
+        help="write this Python's absolute path with -m cogni; the path belongs to this "
+        "machine, so use it only for files you do not commit",
     )
 
 
@@ -781,39 +869,68 @@ def run(args: argparse.Namespace) -> int:
     except Refused as error:
         print(f"cogni init: {error}", file=sys.stderr)
         return 2
-    command, server_args = server_command(args.exe)
+    command, server_args, command_warning = server_command(args.exe, args.this_python)
     plan = make_plan(names, project, command, server_args, args.remove, args.include_global)
+    if command_warning and not args.remove:
+        plan.warnings.insert(0, command_warning)
 
+    # Everything is worked out first, then written, then reported: a closed output pipe
+    # (`cogni init ... | head`) must not stop a --write after some of the files.
+    failed = bool(plan.refused)
+    problems: dict[int, str] = {}
+    if args.write:
+        for index, change in enumerate(plan.changes):
+            if change.action == "unchanged":
+                continue
+            try:
+                apply(change, project)
+            except OSError as error:
+                failed = True
+                problems[index] = str(error)
+    report, errors = describe(plan, names, project, args, problems)
+    try:
+        print(report)
+        sys.stdout.flush()
+    except BrokenPipeError:
+        # The reader went away. Quietly point the rest of the output at nowhere, so that the
+        # flush at exit does not complain, and still report success or failure by exit code.
+        with contextlib.suppress(OSError, ValueError):
+            os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+    for line in errors:
+        print(line, file=sys.stderr)
+    return 1 if failed else 0
+
+
+def describe(
+    plan: Plan, names: list[str], project: Path, args: argparse.Namespace, problems: dict[int, str]
+) -> tuple[str, list[str]]:
+    """The text `init` prints (to standard output) and the lines for standard error."""
+    out: list[str] = []
+    errors: list[str] = []
     verb = "Removing" if args.remove else "Setting up"
     mode = "writing" if args.write else "dry run, nothing is changed; add --write to apply"
-    print(f"{verb} {', '.join(names)} in {project} ({mode})\n")
-    failed = False
-    for change in plan.changes:
+    out.append(f"{verb} {', '.join(names)} in {project} ({mode})\n")
+    for index, change in enumerate(plan.changes):
         action = change.action
-        print(f"{action:<9} {change.label}  [{'; '.join(change.notes)}]")
+        out.append(f"{action:<9} {change.label}  [{'; '.join(change.notes)}]")
         if action != "unchanged":
-            print("\n".join(show_diff(change)))
-            if args.write:
-                try:
-                    apply(change, project)
-                except OSError as error:
-                    failed = True
-                    print(f"    could not write: {error}", file=sys.stderr)
+            out.extend(show_diff(change))
+            if index in problems:
+                errors.append(f"    could not write: {problems[index]}")
     for label, reason, snippet in plan.manual:
-        print(f"not applied {label}: {reason}")
-        print("\n".join("    " + line for line in snippet.splitlines()))
+        out.append(f"not applied {label}: {reason}")
+        out.extend("    " + line for line in snippet.splitlines())
     for warning in plan.warnings:
-        print(f"note: {warning}")
+        out.append(f"note: {warning}")
     for label, reason, snippet in plan.refused:
-        failed = True
-        print(f"refused   {label}: {reason}")
-        print("  Merge this in by hand:")
-        print("\n".join("    " + line for line in snippet.splitlines()))
+        out.append(f"refused   {label}: {reason}")
+        out.append("  Merge this in by hand:")
+        out.extend("    " + line for line in snippet.splitlines())
     changed = sum(c.action != "unchanged" for c in plan.changes)
     done = "applied" if args.write else "would change"
-    print(
+    out.append(
         f"\n{changed} file{'s' if changed != 1 else ''} {done}, "
         f"{len(plan.changes) - changed} unchanged, {len(plan.manual)} not applied, "
         f"{len(plan.refused)} refused."
     )
-    return 1 if failed else 0
+    return "\n".join(out), errors

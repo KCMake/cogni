@@ -91,6 +91,26 @@ def _before_3_11() -> bool:
     return sys.version_info < (3, 11)
 
 
+class TooComplex(RecursionError):
+    """`ast.parse` gave up on a file in a way that is not a syntax error.
+
+    CPython 3.13 raises `MemoryError: Parser stack overflowed` for a very long `elif`
+    chain, and other versions or builds can raise other classes. Whatever the class, the
+    file is "too deeply nested" to read, never a reason to crash the check."""
+
+
+def parse_tree(source: str) -> ast.Module:
+    """`ast.parse` of Python source. Raises SyntaxError, ValueError or RecursionError only."""
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", SyntaxWarning)
+            return ast.parse(source.removeprefix("\ufeff"))
+    except (SyntaxError, ValueError, RecursionError):
+        raise
+    except Exception as error:  # noqa: BLE001 - MemoryError, OverflowError, anything else
+        raise TooComplex(type(error).__name__) from error
+
+
 def too_big_for_this_python(source: str) -> bool:
     """True when parsing `source` could crash this (pre-3.11) Python."""
     return len(source) > OLD_PYTHON_PARSE_LIMIT and _before_3_11()
@@ -101,9 +121,7 @@ def syntax_problem(source: str) -> str:
     if too_big_for_this_python(source):
         return TOO_BIG
     try:
-        with warnings.catch_warnings():
-            warnings.simplefilter("ignore", SyntaxWarning)
-            tree = ast.parse(source.removeprefix("\ufeff"))
+        tree = parse_tree(source)
         _Collector().body(tree.body, MODULE)  # parse() fails on the same files
     except SyntaxError as error:
         return f"line {error.lineno}: {error.msg}" if error.lineno else str(error.msg)
@@ -720,9 +738,7 @@ def parse(source: str) -> Parsed | None:
     if too_big_for_this_python(source):
         return None
     try:
-        with warnings.catch_warnings():
-            warnings.simplefilter("ignore", SyntaxWarning)
-            tree = ast.parse(source.removeprefix("\ufeff"))
+        tree = parse_tree(source)
         collector = _Collector()
         collector.body(tree.body, MODULE)
     except (SyntaxError, ValueError, RecursionError):

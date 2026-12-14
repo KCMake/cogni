@@ -39,6 +39,7 @@ that variable, or for a file outside it, the path is relative to the folder Cogn
 | A cited file cannot be parsed | `warning`; `error` with `--strict` |
 | Verified, but the code around it changed (a caution) | `warning` |
 | A memory file is damaged (a merge conflict?) | `error`, on that file |
+| There are no memories at all (wrong `working-directory`, `.cogni/` not committed) | `warning`; `error` with `--strict`, and the step fails |
 
 GitHub limits how many annotations it shows per step (about 10 errors and 10 warnings); the
 step's log holds every line, and `cogni check` without `--format github` prints the full report.
@@ -80,7 +81,7 @@ Inputs, all optional:
 | Input | Default | Meaning |
 |---|---|---|
 | `python-version` | `3.12` | Python used to run Cogni (3.10 or newer) |
-| `strict` | `true` | `true`, `1` or `yes` (any capitals) pass `--strict`: a cited file that cannot be parsed also fails the job; anything else does not |
+| `strict` | `true` | `true`, `1` or `yes` (any capitals) pass `--strict`: a cited file that cannot be parsed, or a store with no memories at all, also fails the job; anything else does not |
 | `format` | `github` | `github`, `text` or `json` |
 | `working-directory` | `.` | where the project is, if not at the top of the checkout |
 
@@ -237,7 +238,7 @@ Without the plugin, the same two hooks can go in `.claude/settings.json` (the do
 {
   "hooks": {
     "SessionStart": [{"hooks": [{"type": "command", "command": "cogni hook SessionStart", "timeout": 30}]}],
-    "PostToolUse": [{"matcher": "Edit|Write|MultiEdit",
+    "PostToolUse": [{"matcher": "Edit|Write|MultiEdit|NotebookEdit",
                      "hooks": [{"type": "command", "command": "cogni hook PostToolUse", "timeout": 30}]}]
   }
 }
@@ -248,7 +249,7 @@ Without the plugin, the same two hooks can go in `.claude/settings.json` (the do
 | Event | Output (`additionalContext`) | Silent when |
 |---|---|---|
 | `SessionStart` | How many notes are VERIFIED, OUTDATED (cited code changed) and MISSING (cited code gone), and the OUTDATED and MISSING notes (up to 10) with what changed | there is no `.cogni/memories/`, or it is empty |
-| `PostToolUse`, matcher `Edit\|Write\|MultiEdit` | The notes that cite the edited file, and are OUTDATED now, with what changed and, for a constant or default, what it says now | no note cites the file, or none of them is outdated |
+| `PostToolUse`, matcher `Edit\|Write\|MultiEdit\|NotebookEdit` | The notes that cite the edited file, and are OUTDATED now, with what changed and, for a constant or default, what it says now | no note cites the file, or none of them is outdated |
 | `UserPromptSubmit` (not in the plugin; add it yourself) | Up to three notes that match the prompt by keyword, with their status | the prompt has no matching note |
 
 Example of what Claude receives after an edit (one JSON object on standard output; `additionalContext`
@@ -283,7 +284,7 @@ Cogni: after the change to app/config.py, 1 stored note citing it is OUTDATED ag
 
 - They report; they never change a note, a file or `.cogni/`. Fixing a note is `update_memory`,
   `forget`, `cogni update` or `cogni confirm`.
-- Only edits made through the Edit, Write and MultiEdit tools are seen. A change made by a shell
+- Only edits made through the Edit, Write, MultiEdit and NotebookEdit tools are seen. A change made by a shell
   command (`sed`, `git checkout`, a formatter) is noticed at the next `SessionStart` or `cogni check`.
 - There is no memory between calls: a note that was already outdated before an edit is named again
   after every later edit of a file it cites, until it is fixed or forgotten.
@@ -367,9 +368,11 @@ with `--root DIR`. What it guarantees:
 - **Idempotent.** A second `--write` changes nothing and says so.
 - **Merges, never overwrites.** A JSON file is parsed and only the `cogni` entry is added;
   other servers and other keys are kept, in the same order, with the file's own indent, line
-  endings and byte order mark. Other formatting is normalised (for example `1e5` becomes
-  `100000.0`). A file that is not plain JSON (comments, trailing commas, duplicate keys, a
-  syntax error) is **refused**: init prints the snippet and exits 1, and the other files are
+  endings and byte order mark. Numbers are written back as they were (`1.0E5` stays `1.0E5`).
+  Other formatting is normalised (an object written on one line is expanded, `\u` escapes
+  become characters); when that changes the file, the line for it says "layout was normalised".
+  A file that is not plain JSON (comments, trailing commas, duplicate keys, a syntax error,
+  `NaN`, `Infinity`, a number too large for a float) is **refused**: init prints the snippet and exits 1, and the other files are
   still processed. An existing `cogni` entry that differs from the one init would write is left
   as it is.
 - **Marked blocks.** Markdown gets one block between `<!-- cogni:begin -->` and
@@ -382,8 +385,13 @@ with `--root DIR`. What it guarantees:
 - **Files outside the project** (`~/.codex/config.toml`, Windsurf's `mcp_config.json`, Zed's
   `settings.json`) are only printed. `--global` edits them, with the same rules. A path that
   resolves outside the project through a symlink is refused.
-- **The command** written is `cogni mcp` when `cogni` is on the `PATH`, otherwise
-  `<this Python> -m cogni mcp`; `--command EXE` writes `EXE mcp` instead. The server finds the
+- **The command** written is always `cogni mcp`, because these files are usually committed;
+  when `cogni` is not on the `PATH` here, init says so in a note. `--this-python` writes this
+  Python's absolute path with `-m cogni mcp` (it belongs to this machine: do not commit it),
+  and `--command EXE` writes `EXE mcp`.
+- **Permissions.** A new file gets the permissions the umask gives any file; an existing file
+  keeps its own. Everything is computed first and written after, so a closed output pipe
+  (`cogni init ... | head`) does not stop a `--write` part-way. The server finds the
   repository from the folder the agent runs it in, or from `COGNI_ROOT`; if an agent starts it
   elsewhere, give it `--root`.
 
