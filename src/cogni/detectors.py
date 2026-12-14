@@ -301,7 +301,7 @@ METACLASS_HELPERS = ("with_metaclass", "add_metaclass")  # six, future, Django's
 def _normal(text: str) -> str:
     try:
         return ast.unparse(ast.parse(text.strip(), mode="eval").body)
-    except (SyntaxError, ValueError, RecursionError):
+    except (SyntaxError, ValueError, RecursionError, MemoryError):
         return text.strip()
 
 
@@ -315,7 +315,7 @@ def _metaclasses(shown: list[str]) -> set[str]:
             continue
         try:
             call = ast.parse(text.removeprefix("@"), mode="eval").body
-        except (SyntaxError, ValueError, RecursionError):
+        except (SyntaxError, ValueError, RecursionError, MemoryError):
             continue
         if isinstance(call, ast.Call) and call.args:
             func = call.func

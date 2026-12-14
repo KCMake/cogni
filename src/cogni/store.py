@@ -471,11 +471,24 @@ class Store:
             )
         raise CogniError(f"no memory with id {memory_id!r}")
 
+    @staticmethod
+    def _check_one(anchor: Anchor, tree: WorkTree) -> Verdict:
+        """One anchor's verdict. A failure inside the checker (a file the parser cannot
+        take, a bug) must not take the other memories down: that anchor is unchecked."""
+        try:
+            return check(anchor, tree)
+        except Exception as error:  # noqa: BLE001 - MemoryError and the like, never a crash
+            note = (
+                f"{anchor.path} could not be checked ({type(error).__name__}); "
+                "the cited code is neither confirmed nor ruled out."
+            )
+            return Verdict(UNPARSED, anchor.path, None, note=note)
+
     def verify(self, memory: Memory, tree: WorkTree | None = None) -> Checked:
         tree = tree or self.tree()
         if not memory.anchors:
             return Checked(memory, UNCITED, [])
-        verdicts = [check(anchor, tree) for anchor in memory.anchors]
+        verdicts = [self._check_one(anchor, tree) for anchor in memory.anchors]
         worst = max(verdicts, key=lambda v: SEVERITY[v.status])
         return Checked(memory, worst.status, verdicts)
 
