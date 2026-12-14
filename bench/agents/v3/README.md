@@ -22,14 +22,17 @@ Tests: `tests/test_agents_v3.py` (synthetic repository plus some standard-librar
 V3=bench/agents/v3
 # 1. sessions. G is the gap in first-parent commits; PATH@SHA pins the new commit.
 python $V3/make_sessions.py generate --repo PATH@SHA [--repo ...] --seed 1 --gap 150 \
-       --sessions-per-repo 3 --out OUT/G150
+       --sessions-per-repo 3 --out OUT/G150 [--changed-after 2026-07-01]
 python $V3/make_sessions.py check OUT/G150/tasks.private.json --repo PATH [--repo ...]
 # (how many sessions each repository could give, before choosing: census)
-python $V3/make_sessions.py census --repo PATH@SHA [...] --gap 150 400
+python $V3/make_sessions.py census --repo PATH@SHA [...] --gap 150 400 800 [--changed-after 2026-07-01]
 
 # 2. prompts, for one budget T (tool calls in total); repeat for other T
 python $V3/render_arms.py --tasks OUT/G150/tasks.private.json \
        --oracle OUT/G150/oracle.private.json --out OUT/G150/prompts_T08 --budget 8
+# the closed-book control (v3.1): arm none, no tools, budget 0
+python $V3/render_arms.py --tasks OUT/G150/tasks.private.json \
+       --oracle OUT/G150/oracle.private.json --out OUT/G150/prompts_T00 --budget 0
 
 # 3. run folders (default root study; use another root for a dry run)
 python $V3/make_run_dirs.py --tasks OUT/G150/tasks.private.json --prompts OUT/G150/prompts_T08 \
@@ -153,9 +156,22 @@ the answer invalid. Facts whose answer would depend on quoting (an empty string,
 
 ## Calibration rule (`calibrate.py`)
 
-T is the smallest of 6, 8, 10, 12 with `none` accuracy in [0.15, 0.60] and `oracle` accuracy
-at least 0.90, all questions pooled. `plain` and `cogni` rows are ignored. Exit status 3 and
-`T: null` if none qualifies: then fix the tasks or tools and recalibrate on fresh sessions.
+T is the smallest of 2, 3, 4, 6, 8 (widened after the first calibration, see PLAN-v3.md
+section 12) with `none` accuracy in [0.15, 0.60] and `oracle` accuracy at least 0.90, all
+questions pooled, and only if the closed-book control (arm `none` at budget 0) answers at most
+0.35 of the stale-target questions correctly: above that the stale values are in the model's
+memory and the design is void. `plain` and `cogni` rows are ignored. Exit status 3 and
+`T: null` if none qualifies or the control fails or is missing: then fix the tasks or tools and
+recalibrate on fresh sessions.
+
+## Post-cutoff stale targets (v3.1)
+
+`--changed-after DATE` makes every stale target a fact whose current value first took effect,
+on the first-parent history between A and B, in a commit with committer date on or after DATE
+(`transitions.py` follows the fact back to its last transition; facts whose file path cannot
+be followed are dropped and counted). `changed_commit` and `changed_date` are recorded for
+every stale note. `census` with the option reports how many stale candidates survive and how
+many full sessions can be formed per repository and gap.
 
 ## Disk
 
