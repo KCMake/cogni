@@ -238,7 +238,7 @@ Without the plugin, the same two hooks can go in `.claude/settings.json` (the do
 {
   "hooks": {
     "SessionStart": [{"hooks": [{"type": "command", "command": "cogni hook SessionStart", "timeout": 30}]}],
-    "PostToolUse": [{"matcher": "Edit|Write|MultiEdit",
+    "PostToolUse": [{"matcher": "Edit|Write|MultiEdit|NotebookEdit",
                      "hooks": [{"type": "command", "command": "cogni hook PostToolUse", "timeout": 30}]}]
   }
 }
@@ -249,7 +249,7 @@ Without the plugin, the same two hooks can go in `.claude/settings.json` (the do
 | Event | Output (`additionalContext`) | Silent when |
 |---|---|---|
 | `SessionStart` | How many notes are VERIFIED, OUTDATED (cited code changed) and MISSING (cited code gone), and the OUTDATED and MISSING notes (up to 10) with what changed | there is no `.cogni/memories/`, or it is empty |
-| `PostToolUse`, matcher `Edit\|Write\|MultiEdit` | The notes that cite the edited file, and are OUTDATED now, with what changed and, for a constant or default, what it says now | no note cites the file, or none of them is outdated |
+| `PostToolUse`, matcher `Edit\|Write\|MultiEdit\|NotebookEdit` | The notes that cite the edited file, and are OUTDATED now, with what changed and, for a constant or default, what it says now | no note cites the file, or none of them is outdated |
 | `UserPromptSubmit` (not in the plugin; add it yourself) | Up to three notes that match the prompt by keyword, with their status | the prompt has no matching note |
 
 Example of what Claude receives after an edit (one JSON object on standard output; `additionalContext`
@@ -284,7 +284,7 @@ Cogni: after the change to app/config.py, 1 stored note citing it is OUTDATED ag
 
 - They report; they never change a note, a file or `.cogni/`. Fixing a note is `update_memory`,
   `forget`, `cogni update` or `cogni confirm`.
-- Only edits made through the Edit, Write and MultiEdit tools are seen. A change made by a shell
+- Only edits made through the Edit, Write, MultiEdit and NotebookEdit tools are seen. A change made by a shell
   command (`sed`, `git checkout`, a formatter) is noticed at the next `SessionStart` or `cogni check`.
 - There is no memory between calls: a note that was already outdated before an edit is named again
   after every later edit of a file it cites, until it is fixed or forgotten.

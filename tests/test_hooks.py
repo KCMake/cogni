@@ -553,7 +553,7 @@ def test_plugin_hooks_run_the_cogni_command_for_the_documented_events():
     assert set(events) == {"SessionStart", "PostToolUse"}
     [session] = events["SessionStart"]
     [post] = events["PostToolUse"]
-    assert post["matcher"] == "Edit|Write|MultiEdit" and "matcher" not in session
+    assert post["matcher"] == "Edit|Write|MultiEdit|NotebookEdit" and "matcher" not in session
     for group, event in ((session, "SessionStart"), (post, "PostToolUse")):
         [handler] = group["hooks"]
         assert handler["type"] == "command"
