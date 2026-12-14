@@ -8,9 +8,15 @@ import os
 import re
 import sys
 from pathlib import Path
+from typing import TYPE_CHECKING
 
-from . import __version__, ci, render
-from .store import UNCITED, CogniError, Store
+from . import __version__
+
+# Nothing heavy is imported here: `cogni hook ...` must reach its own error handling even if
+# the syntax-tree libraries behind `store` cannot be imported. The command functions below
+# import what they need when they run.
+if TYPE_CHECKING:
+    from .store import Store
 
 
 def parser() -> argparse.ArgumentParser:
@@ -200,6 +206,9 @@ def from_here(store: Store, citations: list[str] | None) -> list[str] | None:
 
 
 def run_check(store: Store, output: str = "text", strict: bool = False) -> int:
+    from . import ci, render
+    from .store import UNCITED
+
     results = store.verify_all()
     outdated = [r for r in results if r.outdated]
     unchecked = sum(r.status == UNCITED for r in results)
@@ -256,15 +265,28 @@ def run_check(store: Store, output: str = "text", strict: bool = False) -> int:
     return 1 if outdated or damaged or (strict and unparsed) else 0
 
 
+def run_hook(args: list[str]) -> int:
+    """`cogni hook`: exit code 0 and nothing but valid JSON (or nothing) on standard output,
+    whatever goes wrong, including a failure to import the hook code itself."""
+    try:
+        from .hooks import main as hook_main
+
+        return hook_main(args)
+    except BaseException as error:  # noqa: BLE001 - a hook must never break the session
+        try:
+            print(f"cogni hook: unexpected {type(error).__name__}: {error}", file=sys.stderr)
+        except Exception:  # noqa: BLE001 - even a closed standard error is not a reason
+            pass
+        return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     for stream in (sys.stdout, sys.stderr):  # old Windows consoles cannot print everything
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(errors="replace")
     given = list(sys.argv[1:] if argv is None else argv)
     if given[:1] == ["hook"]:  # a hook never exits non-zero, so it skips argparse
-        from .hooks import main as hook_main
-
-        return hook_main(given[1:])
+        return run_hook(given[1:])
     args = parser().parse_args(argv)
     if args.command == "init":
         from . import init_cmd
@@ -283,6 +305,9 @@ def main(argv: list[str] | None = None) -> int:
 
         serve()
         return 0
+    from . import render
+    from .store import CogniError, Store
+
     try:
         store = Store(Path(args.root) if args.root else None)
         if args.command == "add":
