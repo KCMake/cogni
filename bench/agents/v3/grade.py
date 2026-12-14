@@ -27,7 +27,8 @@ there is no final text):
     the stored hash: `correct` or `wrong`.
 
 `over_budget` is true if the run reports more tool calls than its budget; such a run is
-still graded (the analysis decides what to do with it). Tool calls and tokens come from
+still graded (the analysis decides what to do with it). A closed-book run (arm none, budget 0,
+v3.1) has no tools: any reported call makes it over budget. Tool calls and tokens come from
 the hand-back, and are null if the run could not report them.
 """
 

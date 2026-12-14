@@ -336,6 +336,11 @@ class Candidate:
     new: Fact
     stale: bool
     file_changed: bool  # the cited file differs between the two commits (or is gone)
+    # Where the new value of a stale fact first took effect on the first-parent history
+    # (transitions.py); None until looked up, and for facts that are not stale.
+    changed_commit: str | None = None
+    changed_ts: int | None = None
+    changed_date: str | None = None
 
     @property
     def family(self) -> str:

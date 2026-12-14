@@ -3,7 +3,9 @@
 **Status: DRAFT until the lead fills every `<<FILL>>` field and pushes this file. It must
 be pushed (and its commit id recorded in the first line of the study report) BEFORE any
 agent run: calibration, pilot or main.** Nothing in this file was decided after seeing
-any agent output; no agent output exists. Design rationale, power analysis and threats
+any output of the arms under test (`plain`, `verify`, `filehash`, `cogni`), and none
+exists. The first calibration (arms `none` and `oracle`) did fail, and section 10 (v3.1)
+records the design changes made after it. Design rationale, power analysis and threats
 are in [PLAN-v3.md](PLAN-v3.md). Anything not listed here is exploratory and will be
 labelled so.
 
@@ -22,7 +24,9 @@ labelled so.
 | `SEED_RUN_ORDER` (integer, run order and wave assignment) | `<<FILL>>` |
 | `SEED_BOOT` (integer, `analyze.py --seed`) | `<<FILL>>` |
 | `N_MAIN_SESSIONS` (see PLAN-v3.md section 9 for the recommendation) | `<<FILL: 24, 36 or 48>>` |
-| Gap values G (first-parent commits between old and new commit) | 150 and 400, half of the sessions each |
+| Gap values G (first-parent commits between old and new commit) | 150 and 400, half of the sessions each; revisit after the census of section 10: `<<FILL: gaps used>>` |
+| Cutoff date for stale targets (`--changed-after`) | 2026-07-01 |
+| Closed-book control (arm `none`, budget 0): limit on stale-target accuracy | 0.35 (void above it) |
 | Salt for the hashed answer keys | stored privately by the lead; its sha256 is `<<FILL>>` |
 | `tasks.private.json` sha256, after generation and before any run | `<<FILL>>` |
 
@@ -67,7 +71,7 @@ are still true? Section 2 of PLAN-v3.md says why earlier studies could not answe
   git at B); disagreements are dropped and counted; gold answers are stored only as
   salted sha256 of the normalised answer.
 - **Agent.** Repository at B exported without git history; read-only tool (Read only;
-  the agents in this session have no Grep or Glob); at most T tool calls for all 6 questions together; the final lines are
+  the agents in this study have no Grep or Glob); at most T tool calls for all 6 questions together; the final lines are
   `ANSWER 1: ...` to `ANSWER 6: ...`. The prompt differs between arms only in the notes
   block.
 - **Families.** `default` (default value of one parameter), `constant` (value of a
@@ -84,11 +88,12 @@ are still true? Section 2 of PLAN-v3.md says why earlier studies could not answe
 - **Sessions.** `N_MAIN_SESSIONS` main sessions, every arm on every session
   (6 x `N_MAIN_SESSIONS` runs). Pilot: 6 sessions on 3 other repositories, arms `none`,
   `plain`, `cogni`, `oracle` (24 runs). Calibration: development repositories only.
-- **Budget rule (calibration).** T is the smallest value in {6, 8, 10, 12} for which, on
-  the development-repository calibration sessions (about 32 runs, arms `none` and
-  `oracle` only, no `plain`, `verify`, `filehash` or `cogni` run is made or looked at),
-  the `none` accuracy over all questions is in [0.15, 0.60] and the `oracle` accuracy is
-  at least 0.90. If no T qualifies, the study stops; the tasks or tools are fixed and
+- **Budget rule (calibration).** T is the smallest value in {2, 3, 4, 6, 8} (widened
+  after the first calibration, section 10) for which, on the development-repository
+  calibration sessions (arms `none`, `oracle` and the closed-book control only, no
+  `plain`, `verify`, `filehash` or `cogni` run is made or looked at), the `none` accuracy
+  over all questions is in [0.15, 0.60] and the `oracle` accuracy is at least 0.90, and
+  the closed-book accuracy on stale-target questions is at most 0.35. If no T qualifies, the study stops; the tasks or tools are fixed and
   calibration is repeated on fresh development sessions; the main study does not start.
   The chosen T is committed as a dated addendum to this file before the pilot.
 - **Randomisation.** Repositories and gaps: `choose_repos.py` with `SEED_REPOS`. Notes,
@@ -241,6 +246,52 @@ are assumptions, not results.
 Same author for Cogni and the study; tool restrictions are instructed, not enforced;
 shared budget across the six questions; one model family; mature open-source Python only;
 notes generated from real history by a process, not written by real agents; possible
-answer leakage through the model's familiarity with public repositories (`none` accuracy
-shows its size); sessions from the same repository are not independent (leave-one-
+answer leakage through the model's familiarity with public repositories (for stale targets
+the date filter and the closed-book control address it, section 10; true-target answers may
+be memorised); sessions from the same repository are not independent (leave-one-
 repository-out reported). See PLAN-v3.md section 10.
+
+## 10. v3.1: changes after the first calibration
+
+Written after the first calibration run on the development repositories (arms `none` and
+`oracle` only; no `plain`, `verify`, `filehash` or `cogni` run exists). Sections 0, 2 and
+9 are updated to match. PLAN-v3.md section 12 has the reasoning.
+
+- **What failed.** The first calibration did not pass the budget rule. The `none` arm
+  answered 92% of the questions correctly at T=6 and 90% at T=2 (rule: at most 60%), and
+  the agents reported answering from memory: the repositories are famous and the model
+  remembers their code. Record: `<<FILL: location or commit of the calibration record>>`.
+  The study did not go on.
+- **Post-cutoff stale targets.** Sessions are generated with `--changed-after 2026-07-01`.
+  Every stale-target fact must have first taken its value at B in a first-parent commit
+  whose committer date is on or after 2026-07-01, found by following the fact back from B to
+  its last transition (a fact that changed back and forth is judged by its last change; a
+  fact whose file path cannot be followed is dropped and counted). `changed_commit` and
+  `changed_date` are recorded for every stale note. Rationale: this date is after the agent
+  model's stated knowledge cutoff (`<<FILL: stated cutoff and its source>>`), so the model
+  cannot know the value at B. The new commit B of every repository must be dated after it.
+  Census of stale targets that survive, per repository and gap:
+  `<<FILL: census table>>`.
+- **True-target facts are not filtered and may be memorised.** They support only the
+  non-inferiority hypothesis H2 and H4. A memorised answer raises accuracy in every arm, so
+  H2 is easier to show than for facts the model does not know; this is stated with the
+  H2 result.
+- **Closed-book control.** The arm `none` at budget 0 (no tools; the agent answers from
+  memory; rendered by `render_arms.py --budget 0`, reported as the arm `closed`). Void
+  rule: if its accuracy on stale-target questions is above 0.35, the stale values are in
+  the model's memory and the design is VOID. In calibration, `calibrate.py` then chooses no
+  T and exits with status 3; in the main study, `analyze.py` marks the whole analysis VOID
+  like a failed H3. The closed-book control is run on the calibration sessions and on
+  `<<FILL: every main session, or a stated subset>>`. The limit 0.35 is a judgement made
+  before the data, not derived.
+- **Budget grid.** T is chosen from (2, 3, 4, 6, 8), widened from (6, 8, 10, 12) after
+  the first calibration because `none` was already at about 90% at T=2. The rule is
+  otherwise as in section 2: the smallest T with `none` accuracy in [0.15, 0.60] and
+  `oracle` accuracy at least 0.90, and now also the closed-book rule above.
+- **Tools.** Read only (no Grep, no Glob, no shell), as the prompt says.
+- **Calibration is repeated** on fresh development sessions made with the new options.
+  Only click and requests have a new commit after the cutoff date. If they supply too
+  few sessions to calibrate, that is reported and no T is chosen from them:
+  `<<FILL: census result>>`.
+- **Unchanged:** hypotheses, tests, arms, exclusion and stopping rules. The power analysis
+  was written for the earlier design and is an assumption, not a result.

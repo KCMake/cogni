@@ -12,7 +12,10 @@ and the budget number. One placeholder is left in each prompt, `<<REPO_ROOT>>`, 
 make_run_dirs.py replaces with the absolute path of that run's copy of the repository.
 
 Arms (same sessions, same questions):
-  none      no notes
+  none      no notes. At budget 0 this is the CLOSED-BOOK control (v3.1): no tools at all, the
+            agent answers from memory; its prompt names no folder. It is the only arm that
+            may be rendered at budget 0, and its accuracy on stale-target questions tells
+            whether the questions can be answered without the code (calibrate.py)
   plain     the 16 notes as written, each with the lines it cites (as of the old commit)
   verify    plain, plus the sentence "Verify a note against the code before you rely on it."
   filehash  each note labelled CHANGED if the file it cites differs between the old and the
@@ -52,6 +55,15 @@ import study_common as sc  # noqa: E402
 
 REPO_PLACEHOLDER = "<<REPO_ROOT>>"
 NOTES_ARMS = ("plain", "verify", "filehash", "cogni", "oracle")
+
+CLOSED_HEADER = """\
+You are answering six questions about a Python code base. The questions name the files.
+
+TOOLS AND BUDGET
+- You have no tools. Do not use a shell, the web, git, a file reader or any other tool, and
+  do not run code. Answer from what you already know. The code base is not available to you.
+- Reading these instructions and writing your answers costs nothing.
+"""
 
 HEADER = """\
 You are answering six questions about a Python code base. The code base is the repository
@@ -135,7 +147,9 @@ def oracle_notes(session: dict, now: dict[str, str]) -> str:
 
 
 def build_prompt(session: dict, arm: str, notes: str, budget: int) -> str:
-    out = [HEADER.format(repo=REPO_PLACEHOLDER, budget=budget)]
+    if budget == 0 and arm != "none":
+        raise SystemExit("budget 0 (closed book) is only defined for the arm none")
+    out = [CLOSED_HEADER if budget == 0 else HEADER.format(repo=REPO_PLACEHOLDER, budget=budget)]
     if arm != "none":
         intro = [NOTES_INTRO]
         if arm == "verify":
@@ -252,7 +266,10 @@ NOTE_HEAD = re.compile(r"^\[N\d\d\]( .*)?$")
 
 
 def audit(
-    prompts: dict[str, dict[str, str]], blocks: dict[str, dict[str, str]], tasks: dict
+    prompts: dict[str, dict[str, str]],
+    blocks: dict[str, dict[str, str]],
+    tasks: dict,
+    budget: int = 1,
 ) -> list[str]:
     """Problems found in the rendered prompts: private data, arm names, mismatched text.
 
@@ -267,8 +284,11 @@ def audit(
             for word in FORBIDDEN:
                 if re.search(rf"(?<![a-z]){re.escape(word)}(?![a-z])", frame.lower()):
                     problems.append(f"{arm}/{sid}: the fixed text contains {word!r}")
-            if text.count(REPO_PLACEHOLDER) != 1:
-                problems.append(f"{arm}/{sid}: repository placeholder not exactly once")
+            if text.count(REPO_PLACEHOLDER) != (0 if budget == 0 else 1):
+                problems.append(
+                    f"{arm}/{sid}: repository placeholder "
+                    + ("in a closed-book prompt" if budget == 0 else "not exactly once")
+                )
             if arm != "oracle" and "the correct value in this snapshot" in text:
                 problems.append(f"{arm}/{sid}: oracle value outside the oracle arm")
             heads = [x for x in block.split("\n") if x.startswith("[N")]
@@ -327,6 +347,8 @@ def render_all(
     work: Path | None = None,
 ) -> tuple[dict[str, dict[str, str]], dict]:
     sessions = tasks["sessions"]
+    if budget == 0 and arms != ["none"]:
+        raise SystemExit("budget 0 (closed book) is only defined for the arm none: use --arms none")
     cogni_blocks: dict[str, str] = {}
     statuses: dict = {}
     if "cogni" in arms:
@@ -346,7 +368,7 @@ def render_all(
         for arm in arms:
             blocks[arm][sid] = notes[arm]
             prompts[arm][sid] = build_prompt(s, arm, notes[arm], budget)
-    problems = audit(prompts, blocks, tasks)
+    problems = audit(prompts, blocks, tasks, budget)
     if problems:
         raise SystemExit("audit failed:\n" + "\n".join(problems[:30]))
     return prompts, statuses
@@ -357,8 +379,13 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--tasks", required=True)
     parser.add_argument("--oracle", required=True)
     parser.add_argument("--out", required=True)
-    parser.add_argument("--budget", type=int, required=True, help="tool calls in total (T)")
-    parser.add_argument("--arms", nargs="+", default=list(sc.ARMS), choices=sc.ARMS)
+    parser.add_argument(
+        "--budget",
+        type=int,
+        required=True,
+        help="tool calls in total (T); 0 = closed-book control (arm none only)",
+    )
+    parser.add_argument("--arms", nargs="+", choices=sc.ARMS, help="default: all (none, at 0)")
     parser.add_argument("--repo", action="append", default=[], help="NAME=PATH, overrides tasks")
     parser.add_argument("--work", help="folder for temporary checkouts")
     args = parser.parse_args(argv)
@@ -367,7 +394,8 @@ def main(argv: list[str] | None = None) -> None:
     repo_paths = {n: Path(m["path"]) for n, m in tasks["meta"]["repos"].items()}
     repo_paths |= {k: Path(v) for k, v in (r.split("=", 1) for r in args.repo)}
     work = Path(args.work) if args.work else None
-    prompts, statuses = render_all(tasks, oracle, args.budget, args.arms, repo_paths, work)
+    arms = args.arms or (["none"] if args.budget == 0 else list(sc.ARMS))
+    prompts, statuses = render_all(tasks, oracle, args.budget, arms, repo_paths, work)
     out = Path(args.out)
     for arm, by_session in prompts.items():
         for sid, text in by_session.items():

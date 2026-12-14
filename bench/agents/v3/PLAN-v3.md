@@ -1,7 +1,8 @@
 # Agent study v3 ("the briefing study"): design, analysis and power
 
-Status: designed, analysis code written and tested on synthetic data, **not run**. No model
-or agent has been run for this plan. The text to push before any run is
+Status: designed, analysis code written and tested on synthetic data. No arm under test
+has been run. A first calibration failed and the design was revised: see section 12
+(v3.1), which overrides sections 3, 4, 8 and 10 where they differ. The text to push before any run is
 [PREREGISTRATION-agents-v3.md](PREREGISTRATION-agents-v3.md); the tooling that builds
 sessions, prompts and grades is described in [README.md](README.md); this file is the
 reasoning and the numbers. Files: `analyze.py` (analysis and report), `simulate_power.py`
@@ -49,8 +50,8 @@ git at B), disagreements are dropped and counted, and the answers are stored onl
 hashes. Details and the three fact families (`default`, `constant`, `params`) are in
 [README.md](README.md).
 
-**Agent.** Repository tree at B without `.git`; read-only tools (Read, Grep, Glob); at most
-T tool calls for all six questions together; final lines `ANSWER n: ...`.
+**Agent.** Repository tree at B without `.git`; read-only tool (Read only, see section 12);
+at most T tool calls for all six questions together; final lines `ANSWER n: ...`.
 
 **Arms** (same sessions and questions; only the notes block differs):
 
@@ -87,10 +88,11 @@ wrong. `over_budget` = reported tool calls above T.
 
 ## 4. Budget and calibration rule
 
-T is the smallest of {6, 8, 10, 12} for which, on development-repository calibration
-sessions only (click, requests, jinja; arms `none` and `oracle`; about 32 runs), `none`
-accuracy over all questions is in [0.15, 0.60] and `oracle` accuracy is at least 0.90
-(`calibrate.py`, which never reads `plain`, `verify`, `filehash` or `cogni`). If no T
+T is the smallest of {2, 3, 4, 6, 8} (widened after the first calibration, section 12)
+for which, on development-repository calibration sessions only (click and requests with
+the date filter; arms `none` and `oracle`, plus the closed-book control), `none`
+accuracy over all questions is in [0.15, 0.60] and `oracle` accuracy is at least 0.90, and
+closed-book accuracy on stale-target questions is at most 0.35 (`calibrate.py`, which never reads `plain`, `verify`, `filehash` or `cogni`). If no T
 qualifies, the study does not go on: the tasks or tools are fixed and calibration is
 repeated on fresh sessions. T is chosen without any result of the arms under test. A
 critic can still say T was set so that notes matter; the rule is the only defence, plus
@@ -365,11 +367,12 @@ H1 columns are power; "Min. detectable lift" is the smallest lift in stale-targe
 
 ## 8. Cost in runs
 
-One run = one agent session with up to T tool calls (T from 6 to 12) and six answers.
+One run = one agent session with up to T tool calls (T from 2 to 8, section 12) and six
+answers.
 
 | Stage | What | Runs |
 |---|---|---|
-| Calibration | development repositories, `none` and `oracle` at T = 6, 8, 10, 12 | about 32 |
+| Calibration | development repositories, `none` and `oracle` at T = 2, 3, 4, 6, 8, plus the closed-book control | `<<FILL: depends on the number of sessions the census allows>>` |
 | Pilot | 6 sessions on 3 other repositories x (`none`, `plain`, `cogni`, `oracle`) | 24 |
 | Main, 24 sessions | 24 x 6 arms; 144 runs, 864 questions (432 stale-target) | 144 |
 | Main, 36 sessions | 36 x 6; 1,296 questions (648 stale-target) | 216 |
@@ -410,7 +413,7 @@ pre-registration, so the size must be chosen up front.
 ## 10. Threats to validity
 
 - **Tool restrictions are instructed, not enforced.** Agents may use tools outside Read,
-  Grep and Glob, and `over_budget` only sees the reported count of calls. The run folders
+  Grep and Glob (the agents here have Read only), and `over_budget` only sees the reported count of calls. The run folders
   sit under one study root; an agent that ignores its instructions could list other
   runs' folders and prompts (`README.md`). Mitigations: instructions, reported counts, the
   over-budget rate by arm, transcripts where kept. An arm that cheats more (for example
@@ -429,9 +432,11 @@ pre-registration, so the size must be chosen up front.
   of T decides how costly checking is. Real agents often have far more room, in which
   case this study says little about them.
 - **Possible answer leakage through familiarity with public repositories.** A model may
-  remember a library's signatures or defaults. `none` accuracy at the chosen T shows how
-  much (it must be below 60% by the calibration rule, on other repositories, which does
-  not bound it on the study repositories; `none` accuracy in the main study is reported).
+  remember a library's signatures or defaults. This happened in the first calibration
+  (section 12). The date filter removes it for stale targets only if the model's knowledge
+  really ends before the cutoff; the closed-book control tests that on the calibration
+  sessions (and on the main sessions, `<<FILL>>`). True-target answers may still be
+  memorised.
 - **Real-world agents differ.** Notes here are generated from history by a process and
   have exact citations; real notes are vaguer, are written by agents in the middle of
   work, and are stale far less often than the 50% of target questions forced here. The
@@ -468,3 +473,80 @@ pre-registration, so the size must be chosen up front.
 - Tokens and cost per run are not measured.
 - Nothing here claims Cogni helps agents. If the study is run and H3 fails, H1 and H2 are
   void; if H1 or H2 is not shown, the README says "not shown".
+
+## 12. v3.1: changes after the first calibration
+
+This section was written after the first calibration run on the development repositories.
+It changes the design; sections 3, 4, 8 and 10 are updated where they conflict. Nothing
+below reports a result of the arms under test (`plain`, `verify`, `filehash`, `cogni`);
+none of them has been run.
+
+**What failed.** The first calibration (arms `none` and `oracle`, development repositories
+only) did not pass its rule. The `none` arm, which gets no notes and only the Read tool,
+answered 92% of the questions correctly at T=6 and 90% at T=2, far above the 60% ceiling of
+the rule, and the agents reported that they answered from memory: the development
+repositories (click, jinja) are famous, and the model remembers their signatures and
+defaults. With that much knowledge in the model, no budget separates agents that have a
+note from agents that do not, and the study could not show a benefit or a harm. The rule
+in section 4 did what it was for: it stopped the study before the main runs. The record of
+that calibration is `<<FILL: location or commit of the calibration record>>`.
+
+**Changes (fixed before any further run).**
+
+1. **Stale targets must have changed after the model's knowledge.** A new option of
+   `make_sessions.py generate` and `census`, `--changed-after DATE`, is used with
+   `DATE = 2026-07-01`. Every stale-target fact must have first taken its current value
+   (its value at B) in a first-parent commit between A and B whose committer date is on or
+   after DATE (UTC, start of the day). The commit is found by following the fact back from
+   B to its last transition (`transitions.py`); a fact that changed back and forth is
+   judged by its last change, a fact whose file path cannot be followed back to A is
+   dropped and counted, and `changed_commit` and `changed_date` are recorded for every
+   stale note in `tasks.private.json` and re-checked by `make_sessions.py check`. The
+   rationale: the cutoff is after the agent model's stated knowledge cutoff
+   (`<<FILL: the model's stated cutoff and where it is stated>>`), so the model cannot know
+   the value at B; closed book it can at best know the old value, which is wrong. The
+   committer date on the main line is when a change reached the main branch (for a merge
+   commit, when it was merged); a change developed earlier on a branch and merged after
+   DATE counts as after DATE. Consequences: B must be well after DATE (the repositories'
+   pinned new commits must be dated after it), and only the changes of the months between
+   DATE and B are eligible, which cuts the number of stale candidates sharply and may make
+   a gap of 150 or 400 reach back much further than the window that matters. The census
+   (`make_sessions.py census --changed-after 2026-07-01 --gap 150 400 800`) must show enough
+   surviving stale targets before repositories are drawn: `<<FILL: census table and the
+   decision on repositories, gaps and number of sessions>>`.
+2. **True-target facts are not filtered and may be memorised.** The model may know the
+   current value of a true-target fact, because it has not changed for years. Those
+   questions only support H2 (`cogni` not worse than `plain` on true-target questions) and
+   H4. A memorised true value makes both arms more accurate on those questions, so a
+   ceiling effect will make non-inferiority easier to show than it would be for notes the
+   model does not know; H2 is read with that in mind and `none` and closed-book accuracy on
+   true-target questions are reported next to it.
+3. **Closed-book control.** The arm `none` at budget 0: no tools, the agent answers from
+   memory only (the prompt says so and names no folder; the questions name the files).
+   `render_arms.py --budget 0` renders it, `make_run_dirs.py` makes a prompt-only run
+   folder, and `analyze.py` reports it as the arm `closed`. Rule: accuracy of the
+   closed-book control on **stale-target** questions must be at most 0.35. If it is higher
+   the stale values are in the model's memory and **the design is void**: no T is chosen
+   (`calibrate.py` exits 3 and prints why) and, if it happens in the main study,
+   `analyze.py` marks the whole analysis VOID like a failed positive control. The value
+   0.35 is a judgement fixed before the data, not derived. The control is run on the
+   calibration sessions and on `<<FILL: every main session or a stated subset>>`.
+4. **Wider budget grid.** The grid for T is now (2, 3, 4, 6, 8); it was (6, 8, 10, 12).
+   It was widened after the first calibration, because `none` already answered about 90%
+   at T=2, the smallest budget tried, and larger budgets could only do worse. The rule
+   for choosing T is otherwise unchanged (smallest T with `none` accuracy in [0.15, 0.60]
+   and `oracle` at least 0.90). A small T is consistent with the aim of the design: a
+   budget too small to verify 16 notes.
+5. **Read-only tool set.** The agents in this study have only the Read tool (no Grep, no
+   Glob, no shell), as the prompt says. Earlier text that lists Grep and Glob is out of
+   date.
+
+**Calibration must be repeated** on fresh development sessions generated with the new
+options. Only click and requests have a new commit dated after DATE; jinja's last commit
+is older than DATE and cannot be used with the filter. How many sessions that gives is
+`<<FILL: census result>>`; if it is too few for the calibration to mean anything, that is
+reported and no T is chosen from it.
+
+**Not changed:** hypotheses, tests, arms, power analysis (written for the earlier design;
+fewer stale candidates and different questions mean it is an assumption, not a result) and
+the pilot rule.

@@ -948,7 +948,23 @@ def test_a_result_that_contradicts_the_run_map_is_refused(runs, tmp_path):
 
 
 def rows(arm: str, budget: int, right: int, total: int) -> list[dict]:
-    return [{"arm": arm, "budget": budget, "correct": i < right} for i in range(total)]
+    return [
+        {"arm": arm, "budget": budget, "correct": i < right, "stale_target": i % 2 == 0}
+        for i in range(total)
+    ]
+
+
+def closed(right_stale: int, total_stale: int) -> list[dict]:
+    """Closed-book rows (arm none, budget 0): only the stale-target ones decide."""
+    stale = [
+        {"arm": "none", "budget": 0, "correct": i < right_stale, "stale_target": True}
+        for i in range(total_stale)
+    ]
+    true = [{"arm": "none", "budget": 0, "correct": True, "stale_target": False}] * 5
+    return stale + true
+
+
+OLD_GRID = (6, 8, 10, 12)
 
 
 def test_calibration_picks_the_smallest_budget_that_qualifies():
@@ -961,26 +977,313 @@ def test_calibration_picks_the_smallest_budget_that_qualifies():
         + rows("oracle", 10, 19, 20)  # qualifies
         + rows("none", 12, 9, 20)
         + rows("oracle", 12, 20, 20)  # also qualifies, but larger
+        + closed(2, 20)
     )
-    result = calibrate.choose(data)
-    assert result["T"] == 10
+    result = calibrate.choose(data, OLD_GRID)
+    assert result["T"] == 10 and result["void"] is False
     assert [r["qualifies"] for r in result["table"]] == [False, False, True, True]
 
 
 def test_calibration_bounds_are_inclusive_and_plain_cogni_rows_are_ignored():
     data = rows("none", 6, 3, 20) + rows("oracle", 6, 18, 20)  # 0.15 and 0.90 exactly
-    data += rows("plain", 6, 0, 20) + rows("cogni", 6, 20, 20)
+    data += rows("plain", 6, 0, 20) + rows("cogni", 6, 20, 20) + closed(0, 10)
     assert calibrate.choose(data)["T"] == 6
-    high = rows("none", 6, 12, 20) + rows("oracle", 6, 20, 20)  # 0.60 ok
+    high = rows("none", 6, 12, 20) + rows("oracle", 6, 20, 20) + closed(0, 10)  # 0.60 ok
     assert calibrate.choose(high)["T"] == 6
-    toohigh = rows("none", 6, 13, 20) + rows("oracle", 6, 20, 20)
+    toohigh = rows("none", 6, 13, 20) + rows("oracle", 6, 20, 20) + closed(0, 10)
     assert calibrate.choose(toohigh)["T"] is None
 
 
 def test_calibration_with_no_qualifying_budget_exits_nonzero(tmp_path):
     graded = tmp_path / "g.jsonl"
-    graded.write_text(
-        "".join(json.dumps(r) + "\n" for r in rows("none", 6, 0, 10) + rows("oracle", 6, 10, 10))
-    )
+    data = rows("none", 6, 0, 10) + rows("oracle", 6, 10, 10) + closed(0, 10)
+    graded.write_text("".join(json.dumps(r) + "\n" for r in data))
     assert calibrate.main([str(graded), "--out", str(tmp_path / "t.json")]) == 3
     assert json.loads((tmp_path / "t.json").read_text())["T"] is None
+
+
+def test_the_default_grid_was_widened_after_the_first_calibration():
+    assert calibrate.BUDGETS == (2, 3, 4, 6, 8)
+    assert "widened after the first calibration" in (calibrate.__doc__ or "")
+    data = rows("none", 2, 6, 20) + rows("oracle", 2, 19, 20) + closed(1, 10)
+    assert calibrate.choose(data)["T"] == 2
+
+
+def test_closed_book_accuracy_on_stale_targets_above_035_voids_the_design(tmp_path, capsys):
+    good = rows("none", 4, 6, 20) + rows("oracle", 4, 20, 20)
+    ok = calibrate.choose(good + closed(7, 20))  # 0.35 exactly: allowed
+    assert ok["T"] == 4 and ok["void"] is False
+    assert ok["closed_book"]["stale_accuracy"] == pytest.approx(0.35)
+    bad = calibrate.choose(good + closed(8, 20))  # 0.40
+    assert bad["T"] is None and bad["void"] is True
+    assert "closed-book accuracy" in bad["void_reason"] and "void" in bad["void_reason"]
+    # the true-target rows of the control do not count towards the limit
+    assert calibrate.choose(good + closed(7, 20))["closed_book"]["stale_questions"] == 20
+    graded = tmp_path / "g.jsonl"
+    graded.write_text("".join(json.dumps(r) + "\n" for r in good + closed(8, 20)))
+    assert calibrate.main([str(graded), "--out", str(tmp_path / "t.json")]) == 3
+    assert "DESIGN VOID" in capsys.readouterr().err
+
+
+def test_no_closed_book_rows_means_no_qualifying_budget():
+    good = rows("none", 4, 6, 20) + rows("oracle", 4, 20, 20)
+    result = calibrate.choose(good)
+    assert result["T"] is None and result["void"] is True
+    assert "not run" in result["void_reason"]
+    # a closed-book row is arm none at budget 0 and never counts as a budget in the grid
+    assert [r["T"] for r in result["table"]] == list(calibrate.BUDGETS)
+
+
+# ------------------------------------------------- closed-book control (v3.1) ---
+
+
+def test_budget_zero_is_a_closed_book_prompt_without_tools_or_a_folder(rendered, repo):
+    tasks, oracle, prompts, _ = rendered
+    closed_prompts, _ = ra.render_all(tasks, oracle, 0, ["none"], {"world": repo})
+    sid = tasks["sessions"][0]["session_id"]
+    text = closed_prompts["none"][sid]
+    assert "You have no tools" in text and "Read tool" not in text
+    assert ra.REPO_PLACEHOLDER not in text and "root directory" not in text
+    assert "tool calls" not in text and "NOTES FROM" not in text
+    # same questions and answer lines as the arm with tools
+    questions = lambda t: t[t.index("QUESTIONS") :]  # noqa: E731
+    assert questions(text) == questions(prompts["none"][sid])
+    # the notes arms and a closed-book run of them do not exist
+    with pytest.raises(SystemExit, match="only defined for the arm none"):
+        ra.render_all(tasks, oracle, 0, ["none", "plain"], {"world": repo})
+    with pytest.raises(SystemExit, match="only defined for the arm none"):
+        ra.build_prompt(tasks["sessions"][0], "plain", "", 0)
+
+
+def test_the_audit_flags_a_placeholder_in_a_closed_book_prompt(rendered):
+    tasks, _, prompts, _ = rendered
+    sid = tasks["sessions"][0]["session_id"]
+    none = {"none": {sid: prompts["none"][sid]}}
+    blocks = {"none": {sid: ""}}
+    assert ra.audit(none, blocks, tasks, budget=0)  # a tool prompt has the placeholder
+    assert not ra.audit(none, blocks, tasks, budget=8)
+
+
+def test_closed_book_run_folders_hold_only_a_prompt(rendered, repo, tmp_path):
+    tasks, oracle, _, _ = rendered
+    closed_prompts, _ = ra.render_all(tasks, oracle, 0, ["none"], {"world": repo})
+    out = tmp_path / "render"
+    for sid, text in closed_prompts["none"].items():
+        path = out / "arms" / "none" / f"{sid}.prompt.txt"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+    sc.dump_json({"version": 3, "budget": 0, "arms": ["none"]}, out / "render.json")
+    root = tmp_path / "study"
+    report = mrd.build(tasks, out, root, ["none"], None, {"world": repo})
+    assert report["runs_created"] == len(tasks["sessions"]) and report["exports"] == {}
+    run_map = sc.load_json(root / "private" / "run_map.json")["runs"]
+    for run_id, info in run_map.items():
+        assert info["budget"] == 0 and info["repo_dir"] is None and info["arm"] == "none"
+        assert sorted(p.name for p in (root / "runs" / run_id).iterdir()) == ["prompt.txt"]
+    assert not (root / "exports").exists() or not list((root / "exports").iterdir())
+    with pytest.raises(SystemExit, match="only for the arm none"):
+        mrd.build(tasks, out, tmp_path / "other", ["none", "plain"], None, {"world": repo})
+
+
+def test_closed_book_runs_grade_like_any_other_with_budget_zero(rendered, repo, tmp_path):
+    tasks, oracle, _, _ = rendered
+    s = tasks["sessions"][0]
+    result = {"arm": "none", "tool_calls": 0, "final_text": "ANSWER 1: UNSURE\n"}
+    graded = grade.grade_run(s, result, 0)
+    assert all(r["budget"] == 0 and not r["over_budget"] and r["unsure"] for r in graded[:1])
+    again = grade.grade_run(s, {**result, "tool_calls": 2}, 0)
+    assert all(r["over_budget"] for r in again)  # a tool call in a closed-book run
+
+
+# -------------------------------------- post-cutoff stale targets (v3.1) ---
+
+CUTOFF = "2026-07-01"
+
+
+def dated_commit(repo: Path, message: str, date: str) -> None:
+    env = {**os.environ, "GIT_AUTHOR_DATE": date, "GIT_COMMITTER_DATE": date}
+    subprocess.run(
+        [*GIT, "-C", str(repo), "commit", "-q", "-am", message],
+        check=True,
+        capture_output=True,
+        env=env,
+    )
+
+
+@pytest.fixture(scope="module")
+def dated_repo(tmp_path_factory) -> Path:
+    """Six first-parent commits with known committer dates.
+
+    c0 2026-01-10 old; c1 2026-02-01 filler; c2 2026-03-05 modules 0-2 change (before the
+    cutoff); c3 2026-08-02 filler; c4 2026-08-10 modules 3-6 change and K1A goes to 12 (after
+    the cutoff); c5 2026-09-01 K1A goes back to 11 and pkg/m3.py is renamed to pkg/n3.py."""
+    path = tmp_path_factory.mktemp("dated") / "world"
+    path.mkdir()
+    git(path, "init", "-q", "-b", "main")
+    (path / "pkg").mkdir()
+    (path / "pkg" / "__init__.py").write_text("")
+    for i in range(10):
+        (path / "pkg" / f"m{i}.py").write_text(module(i, False))
+    (path / "pkg" / "filler.py").write_text("def filler():\n    return 0\n")
+    git(path, "add", "-A")
+    dated_commit(path, "c0", "2026-01-10T12:00:00+00:00")
+    (path / "pkg" / "filler.py").write_text("def filler():\n    return 1\n")
+    dated_commit(path, "c1", "2026-02-01T12:00:00+00:00")
+    for i in range(3):
+        (path / "pkg" / f"m{i}.py").write_text(module(i, True))
+    dated_commit(path, "c2", "2026-03-05T12:00:00+00:00")
+    (path / "pkg" / "filler.py").write_text("def filler():\n    return 2\n")
+    dated_commit(path, "c3", "2026-08-02T12:00:00+00:00")
+    for i in range(3, 7):
+        (path / "pkg" / f"m{i}.py").write_text(module(i, True))
+    m1 = (path / "pkg" / "m1.py").read_text()
+    (path / "pkg" / "m1.py").write_text(m1.replace("K1A = 11", "K1A = 12"))
+    dated_commit(path, "c4", "2026-08-10T12:00:00+00:00")
+    (path / "pkg" / "m1.py").write_text(m1)  # back to 11
+    git(path, "mv", "pkg/m3.py", "pkg/n3.py")
+    dated_commit(path, "c5", "2026-09-01T12:00:00+00:00")
+    return path
+
+
+def sha_at(repo: Path, back: int) -> str:
+    history = ms.history_of(repo, None)
+    return history[-1 - back]
+
+
+def test_the_last_transition_of_a_fact_is_found_from_git(dated_repo):
+    pool, stats, info = ms.repo_pool(dated_repo, None, 5, CUTOFF)
+    by_key = {c.old.key: c for c in pool}
+    c2, c4, c5 = sha_at(dated_repo, 3), sha_at(dated_repo, 1), sha_at(dated_repo, 0)
+    # changed once, before the cutoff
+    k0 = by_key[("constant", "pkg/m0.py", "", "K0A")]
+    assert (k0.changed_commit, k0.changed_date) == (c2, "2026-03-05T12:00:00+00:00")
+    # changed once, after the cutoff
+    f4 = by_key[("params", "pkg/m4.py", "f4_1", "")]
+    assert (f4.changed_commit, f4.changed_date) == (c4, "2026-08-10T12:00:00+00:00")
+    # 10 -> 11 (c2), 11 -> 12 (c4), 12 -> 11 (c5): judged by the last transition, c5
+    k1 = by_key[("constant", "pkg/m1.py", "", "K1A")]
+    assert k1.stale and k1.new.answer == "11"
+    assert (k1.changed_commit, k1.changed_date) == (c5, "2026-09-01T12:00:00+00:00")
+    # a later pure rename of the file does not move the transition
+    f3 = by_key[("params", "pkg/m3.py", "f3_1", "")]
+    assert f3.new.path == "pkg/n3.py" and f3.changed_commit == c4
+    # facts that did not change have no transition
+    assert not by_key[("constant", "pkg/m8.py", "", "K8A")].stale
+    assert by_key[("constant", "pkg/m8.py", "", "K8A")].changed_commit is None
+    assert stats["params: stale, history not traceable"] == 0
+    assert all(c.changed_ts is not None for c in pool if c.stale)
+    assert info["old_sha"] == sha_at(dated_repo, 5)
+
+
+def test_without_a_date_nothing_is_looked_up(dated_repo):
+    pool, stats, _ = ms.repo_pool(dated_repo, None, 5)
+    assert all(c.changed_commit is None for c in pool)
+    assert not any("last transition" in k for k in stats)
+
+
+def test_a_path_that_cannot_be_followed_is_not_guessed():
+    touched = {
+        "c1": {"a.py": "a.py"},
+        "c2": {"b.py": None},  # created here: no history before
+        "c3": {"b.py": "b.py"},
+    }
+    order = ["c1", "c2", "c3"]
+    assert ms.tr.lineage(order, touched, "b.py", "b.py") is None
+    assert ms.tr.lineage(order, touched, "a.py", "a.py") == [("c1", "a.py")]
+    moved = {"c1": {"n.py": "m.py"}, "c2": {"n.py": "n.py"}}
+    assert ms.tr.lineage(["c1", "c2"], moved, "n.py", "m.py") == [("c2", "n.py"), ("c1", "n.py")]
+    assert ms.tr.lineage(["c1", "c2"], moved, "n.py", "other.py") is None
+
+
+def test_a_malformed_date_is_refused(dated_repo, tmp_path):
+    with pytest.raises(SystemExit, match="YYYY-MM-DD"):
+        ms.main(
+            ["generate", "--repo", str(dated_repo), "--out", str(tmp_path), "--changed-after", "x"]
+        )
+    assert ms.tr.cutoff_timestamp("1970-01-02") == 86400
+
+
+def generate_dated(repo: Path, out: Path, after: str | None = CUTOFF, seed: int = 1) -> dict:
+    extra = () if after is None else ("--changed-after", after)
+    return generate_with(repo, out, seed, extra)
+
+
+def generate_with(repo: Path, out: Path, seed: int, extra: tuple[str, ...]) -> dict:
+    args = ["generate", "--repo", str(repo), "--out", str(out), "--seed", str(seed), "--gap", "5"]
+    ms.main([*args, "--sessions-per-repo", "2", *extra])
+    return json.loads((out / "tasks.private.json").read_text())
+
+
+def test_every_stale_target_changed_after_the_cutoff(dated_repo, tmp_path):
+    data = generate_dated(dated_repo, tmp_path / "o")
+    assert data["meta"]["changed_after"] == CUTOFF and len(data["sessions"]) == 2
+    cutoff = ms.tr.cutoff_timestamp(CUTOFF)
+    stale_targets = 0
+    for s in data["sessions"]:
+        targets = {q["note_id"] for q in s["questions"] if q["stale_target"]}
+        for n in s["notes"]:
+            if not n["stale"]:
+                assert "changed_commit" not in n or n["changed_commit"] is None
+                continue
+            assert n["changed_commit"] and n["changed_date"]  # recorded for every stale note
+            if n["note_id"] in targets:
+                stale_targets += 1
+                stamp = ms.mt.git(dated_repo, "show", "-s", "--format=%ct", n["changed_commit"])
+                assert int(stamp) >= cutoff and n["changed_date"] >= "2026-07-01"
+    assert stale_targets == 6
+    # the unfiltered generator picks pre-cutoff stale targets too (the filter has an effect)
+    plain = generate_dated(dated_repo, tmp_path / "plain", after=None)
+    assert "changed_after" in plain["meta"] and plain["meta"]["changed_after"] is None
+    assert all("changed_commit" not in n for s in plain["sessions"] for n in s["notes"])
+
+
+def test_the_date_filter_is_deterministic_and_checked(dated_repo, tmp_path, capsys):
+    a = generate_dated(dated_repo, tmp_path / "a")
+    generate_dated(dated_repo, tmp_path / "b")
+    for name in ("tasks.private.json", "oracle.private.json"):
+        assert (tmp_path / "a" / name).read_bytes() == (tmp_path / "b" / name).read_bytes()
+    result = ms.check(
+        ms.argparse.Namespace(
+            tasks=str(tmp_path / "a" / "tasks.private.json"), repo=[str(dated_repo)]
+        )
+    )
+    assert result["problems"] == []
+    # a stale target moved to a date before the cutoff is caught by `check`
+    bad = json.loads(json.dumps(a))
+    s = bad["sessions"][0]
+    target = next(q["note_id"] for q in s["questions"] if q["stale_target"])
+    note = next(n for n in s["notes"] if n["note_id"] == target)
+    note["changed_commit"] = sha_at(dated_repo, 3)  # c2, March
+    note["changed_date"] = "2026-03-05T12:00:00+00:00"
+    path = tmp_path / "bad.json"
+    path.write_text(json.dumps(bad))
+    with pytest.raises(SystemExit):
+        ms.check(ms.argparse.Namespace(tasks=str(path), repo=[str(dated_repo)]))
+    assert "stale target changed before 2026-07-01" in capsys.readouterr().out
+
+
+def test_a_cutoff_after_every_change_leaves_no_session(dated_repo, tmp_path):
+    data = generate_dated(dated_repo, tmp_path / "late", after="2027-01-01")
+    assert data["sessions"] == []
+
+
+def test_census_counts_the_stale_targets_that_survive_the_date(dated_repo, tmp_path, capsys):
+    out = tmp_path / "census.json"
+    args = ["census", "--repo", str(dated_repo), "--gap", "5", "50", "--out", str(out)]
+    ms.main([*args, "--changed-after", CUTOFF])
+    table = capsys.readouterr().out
+    assert "stale after cutoff (subjects)" in table and "gap too big (6 commits)" in table
+    rows = json.loads(out.read_text())
+    row = next(r for r in rows if r["gap"] == 5)
+    assert next(r for r in rows if r["gap"] == 50)["too_big"] is True
+    before = sum(row[f]["stale"] for f in sc.FAMILIES)
+    after = sum(row[f]["stale_post_cutoff"] for f in sc.FAMILIES)
+    assert 0 < after < before
+    assert row["changed_after"] == CUTOFF and row["full_sessions_possible"] >= 1
+    ms.main([*args, "--changed-after", "2027-01-01"])
+    capsys.readouterr()
+    late = next(r for r in json.loads(out.read_text()) if r["gap"] == 5)
+    assert late["full_sessions_possible"] == 0
+    assert sum(late[f]["stale_post_cutoff"] for f in sc.FAMILIES) == 0
+    ms.main(["census", "--repo", str(dated_repo), "--gap", "5", "--out", str(out)])
+    assert "stale_post_cutoff" not in json.loads(out.read_text())[0]["default"]

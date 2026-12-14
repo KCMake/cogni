@@ -164,7 +164,7 @@ def test_planted_large_effect_is_detected():
 
 
 def test_null_is_not_declared_a_benefit():
-    null = {a: (0.5, 0.9) for a in an.ARMS}
+    null = {a: (0.5, 0.9) for a in an.ARMS if a != an.CLOSED_ARM}
     null["oracle"] = (0.97, 0.97)
     res = run(synth(null, sessions=24, seed=3), seed=7)
     h = res["hypotheses"]
@@ -394,3 +394,70 @@ def test_leave_one_repo_out_and_tasks_file(tmp_path):
     )
     loo = res["hypotheses"]["leave_one_repo_out"]
     assert len(loo) == 4 and all(r["sessions_left"] == 9 for r in loo)
+
+
+# ----------------------------------------------------------- closed-book control
+
+
+def closed_rows(right_stale: int, total_stale: int = 20) -> list[dict]:
+    """Closed-book rows as grade.py writes them: arm `none`, budget 0."""
+    rows = []
+    for i in range(total_stale + 6):
+        stale = i < total_stale
+        rows.append(
+            {
+                "session_id": f"c{i // 6:02d}",
+                "qid": f"c{i // 6:02d}-q{i % 6}",
+                "arm": "none",
+                "budget": 0,
+                "correct": i < right_stale if stale else True,
+                "unsure": False,
+                "stale_target": stale,
+                "family": "param_names",
+                "tool_calls": 0,
+                "tokens": 10,
+                "over_budget": False,
+            }
+        )
+    return rows
+
+
+def test_closed_book_rows_are_a_separate_arm_from_none_with_tools():
+    rows = synth({"none": (0.2, 0.7), "plain": (0.3, 0.9)}, sessions=6)
+    for r in rows:
+        r["budget"] = 8
+    closed = [dict(r, session_id=r["session_id"]) for r in closed_rows(2, 18)]
+    for r in closed:  # the same session and question ids as the arm with tools
+        r["session_id"], r["qid"] = "s00", "s00-q" + r["qid"][-1]
+    validated = an.validate_rows(rows + closed[:6])
+    data = an.Data(validated)  # same ids in `none` and in the closed-book control: no clash
+    assert {r["arm"] for r in data.rows} == {"none", "plain", "closed"}
+    assert data.arms == ["none", "plain", "closed"]
+
+
+def test_closed_book_at_or_below_the_limit_passes_and_above_voids():
+    base = synth(GOOD, sessions=24)
+    ok = run(base + closed_rows(7, 20), seed=7)  # 0.35 exactly
+    assert ok["hypotheses"]["closed_book"]["status"] == "PASSED"
+    assert ok["hypotheses"]["voided"] is False
+    bad = run(base + closed_rows(8, 20), seed=7)  # 0.40
+    cb = bad["hypotheses"]["closed_book"]
+    assert cb["status"] == "VOID" and cb["accuracy_stale"] == pytest.approx(0.4)
+    assert bad["hypotheses"]["voided"] is True
+    assert bad["hypotheses"]["overall"].startswith("BENEFIT NOT SHOWN")
+    text = an.render_report(bad)
+    assert "closed-book accuracy on stale-target questions was 8/20" in text
+    assert text.index("VOID") < text.index("## Verdicts")
+
+
+def test_a_missing_closed_book_control_is_reported_and_is_not_a_void():
+    res = run(synth(GOOD, sessions=24), seed=7)
+    assert res["hypotheses"]["closed_book"]["status"] == "NOT RUN"
+    assert res["hypotheses"]["voided"] is False
+    assert "Closed-book control:** NOT RUN" in an.render_report(res)
+    assert not res["missing_runs"]
+
+
+def test_the_closed_book_control_may_cover_fewer_sessions_than_the_other_arms():
+    res = run(synth(GOOD, sessions=24) + closed_rows(2, 18), seed=7)
+    assert not any(m.startswith("closed/") for m in res["missing_runs"])

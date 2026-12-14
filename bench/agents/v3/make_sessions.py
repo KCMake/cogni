@@ -3,7 +3,9 @@
 
     make_sessions.py generate --repo PATH[@NEW_SHA] [--repo ...] --seed N --gap G --out DIR
                               [--sessions-per-repo K] [--dev-only] [--relaxed]
-    make_sessions.py census   --repo PATH[@NEW_SHA] [--repo ...] --gap 150 400
+                              [--changed-after YYYY-MM-DD]
+    make_sessions.py census   --repo PATH[@NEW_SHA] [--repo ...] --gap 150 400 800
+                              [--changed-after YYYY-MM-DD]
     make_sessions.py check    DIR/tasks.private.json --repo PATH [--repo ...]
 
 A session is one repository at a pinned new commit B, plus 16 notes written at the old
@@ -20,7 +22,17 @@ Output (DIR):
   tasks.private.json   sessions, notes, questions, salted sha256 of each gold answer
   oracle.private.json  the current value of every stale note (used only by the oracle arm)
 
-Deterministic: the same repos, seed and gap give byte-identical files.
+--changed-after DATE (v3.1; default: no filter). A model may remember the source of a famous
+library, so a stale-target question can be answered from memory. With the option, the value
+of every stale TARGET at B must have first taken effect, on the first-parent history from A
+to B, in a commit whose committer date is on or after DATE (UTC, start of day), so a model
+whose knowledge ends before DATE cannot know it. The date is found by following the fact
+back from B to its last transition (transitions.py: facts that changed back and forth are
+judged by their last change; a fact whose path cannot be followed is dropped, never
+guessed). `changed_commit` and `changed_date` are recorded in tasks.private.json for every
+stale note (targets and distractors). True targets and distractors are not filtered.
+
+Deterministic: the same repos, seed, gap and date give byte-identical files.
 """
 
 from __future__ import annotations
@@ -34,6 +46,7 @@ import subprocess
 import sys
 import tempfile
 from collections import Counter
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -48,9 +61,10 @@ sys.path[:0] = [
 import facts_v3 as fv  # noqa: E402
 import make_tasks_v2 as mt  # noqa: E402
 import study_common as sc  # noqa: E402
+import transitions as tr  # noqa: E402
 
 DEV_REPOS = ("click", "requests", "jinja")
-GENERATOR = "make_sessions v3"
+GENERATOR = "make_sessions v3.1"
 
 
 @dataclass(frozen=True)
@@ -194,8 +208,10 @@ class Picker:
         storable,
         used_targets: set[tuple[str, str]],
         index: int,
+        stale_ok: Callable[[fv.Candidate], bool] | None = None,
     ):
         self.shape, self.rng, self.storable, self.index = shape, rng, storable, index
+        self.stale_ok = stale_ok or (lambda c: True)  # extra condition on a stale TARGET
         self.pool = sorted(pool, key=lambda c: c.old.key)
         self.used_targets = used_targets
         self.subjects: set[tuple[str, str]] = set()
@@ -245,7 +261,9 @@ class Picker:
         sh = self.shape
         used: dict[str, Counter] = {role: Counter() for role in ("stale_target", "true_target")}
         for _ in range(sh.stale_targets):
-            if not self._take(lambda c: c.stale, "stale_target", used["stale_target"]):
+            if not self._take(
+                lambda c: c.stale and self.stale_ok(c), "stale_target", used["stale_target"]
+            ):
                 return None
         for i in range(sh.true_targets):
             changed = i < sh.true_targets_in_changed_file
@@ -274,12 +292,15 @@ def build_repo_sessions(
     seed: int,
     how_many: int,
     storable,
+    stale_ok: Callable[[fv.Candidate], bool] | None = None,
 ) -> tuple[list[list[tuple[fv.Candidate, str]]], Counter]:
     """Sessions with disjoint targets; stops at the first one that cannot be filled."""
     used: set[tuple[str, str]] = set()
     sessions, stats = [], Counter()
     for index in range(how_many):
-        picker = Picker(pool, shape, random.Random(f"{seed}:{name}:{index}"), storable, used, index)
+        picker = Picker(
+            pool, shape, random.Random(f"{seed}:{name}:{index}"), storable, used, index, stale_ok
+        )
         picked = picker.run()
         stats["skipped, Cogni cannot store the note at the old commit"] += picker.refused
         if picked is None:
@@ -302,6 +323,7 @@ def session_record(
     new_sha: str,
     gap: int,
     seed: int,
+    dated: bool = False,
 ) -> tuple[dict, dict]:
     order = picked[:]
     rng.shuffle(order)
@@ -330,6 +352,9 @@ def session_record(
                 },
             }
         )
+        if dated and c.stale:
+            notes[-1]["changed_commit"] = c.changed_commit
+            notes[-1]["changed_date"] = c.changed_date
         if c.stale:
             now[note_id] = b.display
     targets = [(c, role) for c, role in order if role.endswith("target")]
@@ -369,13 +394,32 @@ def session_record(
 
 
 def repo_pool(
-    repo: Path, new_sha: str | None, gap: int
+    repo: Path, new_sha: str | None, gap: int, changed_after: str | None = None
 ) -> tuple[list[fv.Candidate], Counter, dict]:
+    """The facts of one repository; with `changed_after`, every stale one also gets the
+    commit and date of its last transition (see transitions.py)."""
     old_sha, new_sha, length = commits(repo, new_sha, gap)
     old, new = mt.Snapshot(repo, old_sha), mt.Snapshot(repo, new_sha)
     moves = mt.follow_moves(old, new, mt.git_renames(repo, old_sha, new_sha))
     pool, stats = fv.build_pool(old, new, moves)
+    if changed_after:
+        tr.last_transitions(repo, old_sha, new_sha, history_of(repo, new_sha), pool, stats)
+        cutoff = tr.cutoff_timestamp(changed_after)
+        for c in pool:
+            if c.stale:
+                if c.changed_ts is None:
+                    continue
+                key = "post-cutoff" if c.changed_ts >= cutoff else "before the cutoff"
+                stats[f"{c.family}: stale, changed {key}"] += 1
     return pool, stats, {"old_sha": old_sha, "new_sha": new_sha, "first_parent_commits": length}
+
+
+def post_cutoff(changed_after: str | None) -> Callable[[fv.Candidate], bool] | None:
+    """The extra condition on a stale target: its value first took effect on or after the date."""
+    if not changed_after:
+        return None
+    cutoff = tr.cutoff_timestamp(changed_after)
+    return lambda c: c.changed_ts is not None and c.changed_ts >= cutoff
 
 
 def generate(args: argparse.Namespace) -> dict:
@@ -400,15 +444,24 @@ def generate(args: argparse.Namespace) -> dict:
             "a session has 6 questions (3 stale, 3 true); use --relaxed to change that"
         )
     work = Path(args.work) if args.work else None
+    changed_after = args.changed_after
+    if changed_after:
+        tr.cutoff_timestamp(changed_after)  # reject a malformed date before any work
     raw: list[tuple[str, dict, list]] = []
     meta_repos, all_stats = {}, {}
     for repo, pin in repos:
-        pool, stats, info = repo_pool(repo, pin, args.gap)
+        pool, stats, info = repo_pool(repo, pin, args.gap, changed_after)
         prober = None if args.no_probe else Prober(repo, info["old_sha"], work)
         try:
             storable = (lambda text, cite: True) if prober is None else prober.storable
             sessions, more = build_repo_sessions(
-                repo.name, pool, shape, args.seed, args.sessions_per_repo, storable
+                repo.name,
+                pool,
+                shape,
+                args.seed,
+                args.sessions_per_repo,
+                storable,
+                post_cutoff(changed_after),
             )
         finally:
             if prober:
@@ -435,6 +488,7 @@ def generate(args: argparse.Namespace) -> dict:
             info["new_sha"],
             args.gap,
             args.seed,
+            bool(changed_after),
         )
         sessions_out.append(record)
         oracle[session_id] = now
@@ -448,6 +502,7 @@ def generate(args: argparse.Namespace) -> dict:
             "dev_only": bool(args.dev_only),
             "relaxed": bool(args.relaxed),
             "gap": args.gap,
+            "changed_after": changed_after,
             "shape": shape.__dict__,
             "repos": meta_repos,
             "stats": all_stats,
@@ -471,12 +526,28 @@ def generate(args: argparse.Namespace) -> dict:
 
 
 def census(args: argparse.Namespace) -> None:
-    """How much each repository can yield at each gap. Selects nothing for a study."""
+    """How much each repository can yield at each gap. Selects nothing for a study.
+
+    With --changed-after, also how many stale targets survive the date filter and how many
+    full sessions (3 stale + 3 true targets, 16 notes) can still be formed."""
+    after = args.changed_after
+    stale_ok = post_cutoff(after)
     rows = []
     for gap in args.gap:
         for arg in args.repo:
             repo, pin = parse_repo_arg(arg)
-            pool, stats, info = repo_pool(repo, pin, gap)
+            length = len(history_of(repo, pin))
+            if gap >= length:
+                big = {
+                    "repo": repo.name,
+                    "gap": gap,
+                    "first_parent_commits": length,
+                    "too_big": True,
+                }
+                rows.append(big)
+                print(json.dumps(big), file=sys.stderr)
+                continue
+            pool, stats, info = repo_pool(repo, pin, gap, after)
             row: dict = {"repo": repo.name, "gap": gap, **info}
             for family in sc.FAMILIES:
                 stale = [c for c in pool if c.family == family and c.stale]
@@ -496,10 +567,25 @@ def census(args: argparse.Namespace) -> None:
                         1 for c in pool if c.family == family and not c.stale and c.file_changed
                     ),
                 }
+                if stale_ok:
+                    ok = [c for c in stale if stale_ok(c)]
+                    row[family].update(
+                        {
+                            "stale_post_cutoff": len(ok),
+                            "stale_post_cutoff_subjects": len({c.old.subject for c in ok}),
+                            "stale_post_cutoff_capped": sum(
+                                min(2, n) for n in Counter(c.old.path for c in ok).values()
+                            ),
+                            "stale_not_traceable": stats[f"{family}: stale, history not traceable"]
+                            + stats[f"{family}: stale, value at the new commit not reproduced"],
+                        }
+                    )
             sessions, more = build_repo_sessions(
-                repo.name, pool, Shape(), args.seed, args.max_sessions, lambda t, c: True
+                repo.name, pool, Shape(), args.seed, args.max_sessions, lambda t, c: True, stale_ok
             )
             row["full_sessions_possible"] = len(sessions)
+            if stale_ok:
+                row["changed_after"] = after
             rows.append(row)
             print(json.dumps(row), file=sys.stderr)
     text = json.dumps(rows, indent=1) + "\n"
@@ -509,21 +595,66 @@ def census(args: argparse.Namespace) -> None:
 
 
 def census_table(rows: list[dict]) -> str:
-    out = [
+    dated = any("changed_after" in r for r in rows)
+    head = (
         "repo | gap | stale default | stale constant | stale params | stale subjects "
-        "| true in changed file | full sessions"
-    ]
+        "| true in changed file"
+    )
+    if dated:
+        head += " | stale after cutoff (subjects) | not traceable"
+    out = [head + " | full sessions"]
     for r in rows:
+        if r.get("too_big"):
+            out.append(
+                f"{r['repo']} | {r['gap']} | gap too big ({r['first_parent_commits']} commits)"
+            )
+            continue
         subjects = sum(r[f]["stale_subjects"] for f in sc.FAMILIES)
         changed = sum(r[f]["true_in_changed_file"] for f in sc.FAMILIES)
-        out.append(
+        line = (
             f"{r['repo']} | {r['gap']} | {r['default']['stale']} | {r['constant']['stale']} | "
-            f"{r['params']['stale']} | {subjects} | {changed} | {r['full_sessions_possible']}"
+            f"{r['params']['stale']} | {subjects} | {changed}"
         )
+        if dated:
+            kept = sum(r[f]["stale_post_cutoff"] for f in sc.FAMILIES)
+            subj = sum(r[f]["stale_post_cutoff_subjects"] for f in sc.FAMILIES)
+            lost = sum(r[f]["stale_not_traceable"] for f in sc.FAMILIES)
+            line += f" | {kept} ({subj}) | {lost}"
+        out.append(f"{line} | {r['full_sessions_possible']}")
     return "\n".join(out)
 
 
 # ------------------------------------------------------------------- check ---
+
+
+def check_dates(session: dict, changed_after: str | None, repo: Path) -> list[str]:
+    """The recorded transition commits lie on the first-parent path between the two commits,
+    their dates are the committer dates, and every stale target is on or after the cutoff."""
+    if not changed_after:
+        return []
+    history = history_of(repo, session["new_sha"])
+    position = {sha: i for i, sha in enumerate(history)}
+    lo = position[session["old_sha"]]
+    cutoff = tr.cutoff_timestamp(changed_after)
+    problems = []
+    targets = {q["note_id"] for q in session["questions"] if q["stale_target"]}
+    for n in session["notes"]:
+        if not n["stale"]:
+            continue
+        sid, commit = f"{session['session_id']} {n['note_id']}", n.get("changed_commit")
+        if commit is None:
+            if n["note_id"] in targets:
+                problems.append(f"{sid}: stale target without a changed_commit")
+            continue
+        if commit not in position or not lo < position[commit]:
+            problems.append(f"{sid}: changed_commit is not on the path between the commits")
+            continue
+        stamp, iso = mt.git(repo, "show", "-s", "--format=%ct %cI", commit).split()
+        if iso != n["changed_date"]:
+            problems.append(f"{sid}: changed_date differs from the committer date")
+        if n["note_id"] in targets and int(stamp) < cutoff:
+            problems.append(f"{sid}: stale target changed before {changed_after}")
+    return problems
 
 
 def check(args: argparse.Namespace) -> dict:
@@ -574,6 +705,7 @@ def check(args: argparse.Namespace) -> dict:
                 problems.append(f"{q['qid']}: stale_target differs from its note")
         if len(s["notes"]) != 16 and not data["meta"].get("relaxed"):
             problems.append(f"{s['session_id']}: {len(s['notes'])} notes")
+        problems += check_dates(s, data["meta"].get("changed_after"), repos[s["repo"]])
     result = {"sessions": len(data["sessions"]), "values_rechecked": checked, "problems": problems}
     print(json.dumps(result))
     if problems:
@@ -596,11 +728,17 @@ def main(argv: list[str] | None = None) -> None:
     gen.add_argument("--true-targets", type=int, default=3)
     gen.add_argument("--true-changed", type=int, default=2)
     gen.add_argument("--stale-distractors", type=int, default=4)
+    gen.add_argument(
+        "--changed-after",
+        metavar="YYYY-MM-DD",
+        help="every stale target must have changed on or after this date (default: no filter)",
+    )
     gen.add_argument("--no-probe", action="store_true", help="skip the Cogni storability test")
     gen.add_argument("--work", help="folder for temporary checkouts (default: system temp)")
     cen = sub.add_parser("census")
     cen.add_argument("--repo", action="append", required=True)
-    cen.add_argument("--gap", type=int, nargs="+", default=[150, 400])
+    cen.add_argument("--gap", type=int, nargs="+", default=[150, 400, 800])
+    cen.add_argument("--changed-after", metavar="YYYY-MM-DD", help="as for generate")
     cen.add_argument("--seed", type=int, default=1)
     cen.add_argument("--max-sessions", type=int, default=50)
     cen.add_argument("--out")
