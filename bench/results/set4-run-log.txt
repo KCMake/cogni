@@ -1,0 +1,223 @@
+2026-12-14T07:53:22Z metadata huggingface/accelerate (py, drawn)
+2026-12-14T07:53:22Z   PASS | language=Python licence=Apache-2.0 stars=9900 size_kb=8636 pushed=2026-11-30 archived=False fork=False
+2026-12-14T07:53:22Z clone huggingface/accelerate
+2026-12-14T07:53:24Z pinned huggingface/accelerate bcc1fe6c8a53945effd3987caf6ee2069148ae84 first-parent-commits-in-2-years=480 size=14MB
+2026-12-14T07:53:24Z run huggingface/accelerate
+2026-12-14T07:55:01Z done huggingface/accelerate rc=0
+2026-12-14T07:55:01Z metadata ipython/ipython (py, drawn)
+2026-12-14T07:55:02Z   PASS | language=Python licence=BSD-3-Clause stars=16800 size_kb=88904 pushed=2026-12-02 archived=False fork=False
+2026-12-14T07:55:02Z clone ipython/ipython
+2026-12-14T07:55:11Z pinned ipython/ipython 65fa4887fa7ae76f87c958202f57b01d635aed61 first-parent-commits-in-2-years=711 size=96MB
+2026-12-14T07:55:11Z run ipython/ipython
+2026-12-14T07:57:00Z done ipython/ipython rc=0
+2026-12-14T07:57:00Z metadata explosion/spaCy (py, drawn)
+2026-12-14T07:57:00Z   PASS | language=Python licence=MIT stars=34100 size_kb=208424 pushed=2026-12-09 archived=False fork=False
+2026-12-14T07:57:00Z clone explosion/spaCy
+2026-12-14T07:57:12Z pinned explosion/spaCy cb8edd4394654eaa430ad217d5a6beed189e34cd first-parent-commits-in-2-years=125 size=229MB
+2026-12-14T07:57:12Z FILTER 4 failed: 125 < 300 first-parent commits
+2026-12-14T07:57:12Z metadata pytorch/vision (py, drawn)
+2026-12-14T07:57:12Z   FILTER 5 size 1340420 KB | language=Python licence=BSD-3-Clause stars=17900 size_kb=1340420 pushed=2026-12-13 archived=False fork=False
+2026-12-14T07:57:12Z metadata sympy/sympy (py, drawn)
+2026-12-14T07:57:12Z   PASS | language=Python licence=BSD-3-Clause stars=15000 size_kb=214236 pushed=2026-12-14 archived=False fork=False
+2026-12-14T07:57:12Z clone sympy/sympy
+2026-12-14T07:57:40Z pinned sympy/sympy 0e56a08d97dfbf19efe1c788a0aabe71c7a2fc25 first-parent-commits-in-2-years=1189 size=248MB
+2026-12-14T07:57:40Z run sympy/sympy
+2026-12-14T07:59:50Z done sympy/sympy rc=137
+2026-12-14T07:59:50Z metadata TanStack/router (ts, drawn)
+2026-12-14T07:59:50Z   PASS | language=TypeScript licence=MIT stars=15500 size_kb=162688 pushed=2026-12-14 archived=False fork=False
+2026-12-14T07:59:50Z clone TanStack/router
+2026-12-14T08:00:13Z pinned TanStack/router c2351a109fe78fcab167953cc1da15ba70600379 first-parent-commits-in-2-years=3022 size=256MB
+2026-12-14T08:00:13Z run TanStack/router
+2026-12-14T08:02:03Z done TanStack/router rc=0
+2026-12-14T08:02:10Z metadata nrwl/nx (ts, drawn)
+2026-12-14T08:02:10Z   FILTER 5 size 1064316 KB | language=TypeScript licence=MIT stars=29500 size_kb=1064316 pushed=2026-12-13 archived=False fork=False
+2026-12-14T08:02:10Z metadata facebook/lexical (ts, drawn)
+2026-12-14T08:02:10Z   PASS | language=TypeScript licence=MIT stars=24000 size_kb=162936 pushed=2026-12-14 archived=False fork=False
+2026-12-14T08:02:10Z clone facebook/lexical
+2026-12-14T08:02:27Z pinned facebook/lexical 7f9e67367896a0df4b2674a3cb5106452ec78287 first-parent-commits-in-2-years=1626 size=207MB
+2026-12-14T08:02:27Z run facebook/lexical
+2026-12-14T08:04:18Z done facebook/lexical rc=0
+2026-12-14T08:04:18Z metadata TanStack/form (ts, drawn)
+2026-12-14T08:04:18Z   PASS | language=TypeScript licence=MIT stars=6700 size_kb=53764 pushed=2026-12-13 archived=False fork=False
+2026-12-14T08:04:18Z clone TanStack/form
+2026-12-14T08:04:24Z pinned TanStack/form 13b841264162222ba3eea699a1d1714a571c0333 first-parent-commits-in-2-years=645 size=63MB
+2026-12-14T08:04:24Z run TanStack/form
+2026-12-14T08:04:54Z done TanStack/form rc=0
+2026-12-14T08:04:54Z metadata solidjs/solid (ts, drawn)
+2026-12-14T08:04:54Z   PASS | language=TypeScript licence=MIT stars=36100 size_kb=54108 pushed=2026-12-14 archived=False fork=False
+2026-12-14T08:04:54Z clone solidjs/solid
+2026-12-14T08:05:01Z pinned solidjs/solid 2fc31b02008abba7db0f8dda0b4138fbd928f82a first-parent-commits-in-2-years=2262 size=96MB
+2026-12-14T08:05:01Z run solidjs/solid
+2026-12-14T08:09:27Z done solidjs/solid rc=0
+2026-12-14T08:09:28Z metadata parcel-bundler/parcel (js, drawn)
+2026-12-14T08:09:28Z   FILTER 6 language Rust | language=Rust licence=MIT stars=44000 size_kb=65616 pushed=2026-12-14 archived=False fork=False
+2026-12-14T08:09:28Z metadata playcanvas/engine (js, drawn)
+2026-12-14T08:09:28Z   FILTER 5 size 737856 KB | language=JavaScript licence=MIT stars=17200 size_kb=737856 pushed=2026-12-14 archived=False fork=False
+2026-12-14T08:09:28Z metadata knex/knex (js, drawn)
+2026-12-14T08:09:28Z   FILTER 4 last push 2026-06-26 | language=JavaScript licence=MIT stars=20300 size_kb=20516 pushed=2026-06-26 archived=False fork=False
+2026-12-14T08:09:28Z metadata serverless/serverless (js, drawn)
+2026-12-14T08:09:28Z   FILTER 2 licence NOASSERTION | language=JavaScript licence=NOASSERTION stars=46900 size_kb=127336 pushed=2026-12-11 archived=False fork=False
+2026-12-14T08:09:28Z metadata eslint/eslint (js, drawn)
+2026-12-14T08:09:28Z   PASS | language=JavaScript licence=MIT stars=27500 size_kb=61168 pushed=2026-12-14 archived=False fork=False
+2026-12-14T08:09:28Z clone eslint/eslint
+2026-12-14T08:09:34Z pinned eslint/eslint 85e7286c7d20d2d0f04ea675ee69414259d70c90 first-parent-commits-in-2-years=1310 size=91MB
+2026-12-14T08:09:34Z run eslint/eslint
+2026-12-14T08:09:38Z done eslint/eslint rc=1
+2026-12-14T08:09:38Z metadata nats-io/nats-server (go, drawn)
+2026-12-14T08:09:38Z   PASS | language=Go licence=Apache-2.0 stars=21400 size_kb=73836 pushed=2026-12-13 archived=False fork=False
+2026-12-14T08:09:38Z clone nats-io/nats-server
+2026-12-14T08:09:51Z pinned nats-io/nats-server 01e4ab5704734c36329c98e4297ead38a6333da4 first-parent-commits-in-2-years=1721 size=90MB
+2026-12-14T08:09:51Z run nats-io/nats-server
+2026-12-14T08:17:43Z done nats-io/nats-server rc=1
+2026-12-14T08:17:44Z metadata gohugoio/hugo (go, drawn)
+2026-12-14T08:17:44Z   PASS | language=Go licence=Apache-2.0 stars=90600 size_kb=157700 pushed=2026-12-12 archived=False fork=False
+2026-12-14T08:17:44Z clone gohugoio/hugo
+2026-12-14T08:17:53Z pinned gohugoio/hugo f236948f925152e947bc4c64d1a8b92ab140da11 first-parent-commits-in-2-years=1444 size=192MB
+2026-12-14T08:17:53Z run gohugoio/hugo
+2026-12-14T08:17:56Z done gohugoio/hugo rc=1
+2026-12-14T08:17:56Z metadata gin-gonic/gin (go, drawn)
+2026-12-14T08:17:56Z   PASS | language=Go licence=MIT stars=89800 size_kb=11336 pushed=2026-12-14 archived=False fork=False
+2026-12-14T08:17:56Z clone gin-gonic/gin
+2026-12-14T08:17:57Z pinned gin-gonic/gin eb4d4b52e5a0cf794e915ac2a62f0b0e3c631fa8 first-parent-commits-in-2-years=226 size=13MB
+2026-12-14T08:17:57Z FILTER 4 failed: 226 < 300 first-parent commits
+2026-12-14T08:17:57Z metadata ent/ent (go, drawn)
+2026-12-14T08:17:57Z   PASS | language=Go licence=Apache-2.0 stars=17200 size_kb=36420 pushed=2026-12-01 archived=False fork=False
+2026-12-14T08:17:57Z clone ent/ent
+2026-12-14T08:18:02Z pinned ent/ent 45e5ec3dbb3cae573624114d1526891927f1c3b6 first-parent-commits-in-2-years=77 size=67MB
+2026-12-14T08:18:02Z FILTER 4 failed: 77 < 300 first-parent commits
+2026-12-14T08:18:02Z metadata gofiber/fiber (go, drawn)
+2026-12-14T08:18:03Z   PASS | language=Go licence=MIT stars=39964 size_kb=62600 pushed=2026-12-14 archived=False fork=False
+2026-12-14T08:18:03Z clone gofiber/fiber
+2026-12-14T08:18:10Z pinned gofiber/fiber 937950a26cdf05669fee8eb4e87d7d8c40de4728 first-parent-commits-in-2-years=1397 size=73MB
+2026-12-14T08:18:10Z run gofiber/fiber
+2026-12-14T08:18:14Z done gofiber/fiber rc=1
+2026-12-14T08:18:14Z ALL DONE
+2026-12-14T08:24:52Z metadata sympy/sympy (py, drawn)
+2026-12-14T08:24:52Z   PASS | language=Python licence=BSD-3-Clause stars=15000 size_kb=214236 pushed=2026-12-14 archived=False fork=False
+2026-12-14T08:24:52Z clone sympy/sympy
+2026-12-14T08:25:15Z pinned sympy/sympy 0e56a08d97dfbf19efe1c788a0aabe71c7a2fc25 first-parent-commits-in-2-years=1189 size=248MB
+2026-12-14T08:25:15Z run sympy/sympy
+2026-12-14T08:36:29Z done sympy/sympy rc=137
+2026-12-14T08:36:30Z metadata eslint/eslint (js, drawn)
+2026-12-14T08:36:30Z   PASS | language=JavaScript licence=MIT stars=27500 size_kb=61168 pushed=2026-12-14 archived=False fork=False
+2026-12-14T08:36:30Z clone eslint/eslint
+2026-12-14T08:36:37Z pinned eslint/eslint 85e7286c7d20d2d0f04ea675ee69414259d70c90 first-parent-commits-in-2-years=1310 size=91MB
+2026-12-14T08:36:37Z run eslint/eslint
+2026-12-14T08:38:08Z done eslint/eslint rc=0
+2026-12-14T08:38:08Z metadata nats-io/nats-server (go, drawn)
+2026-12-14T08:38:08Z   PASS | language=Go licence=Apache-2.0 stars=21400 size_kb=73836 pushed=2026-12-13 archived=False fork=False
+2026-12-14T08:38:08Z clone nats-io/nats-server
+2026-12-14T08:38:21Z pinned nats-io/nats-server 01e4ab5704734c36329c98e4297ead38a6333da4 first-parent-commits-in-2-years=1721 size=90MB
+2026-12-14T08:38:21Z run nats-io/nats-server
+2026-12-14T18:35:30Z metadata nats-io/nats-server (go, drawn)
+2026-12-14T18:35:30Z   PASS | language=Go licence=Apache-2.0 stars=21400 size_kb=73836 pushed=2026-12-13 archived=False fork=False
+2026-12-14T18:35:30Z clone nats-io/nats-server
+2026-12-14T18:35:45Z pinned nats-io/nats-server 01e4ab5704734c36329c98e4297ead38a6333da4 first-parent-commits-in-2-years=1719 size=90MB
+2026-12-14T18:35:45Z run nats-io/nats-server
+2026-12-14T18:53:02Z done nats-io/nats-server rc=0
+2026-12-14T18:53:02Z metadata gohugoio/hugo (go, drawn)
+2026-12-14T18:53:02Z   PASS | language=Go licence=Apache-2.0 stars=90600 size_kb=157700 pushed=2026-12-12 archived=False fork=False
+2026-12-14T18:53:02Z clone gohugoio/hugo
+2026-12-14T18:53:11Z pinned gohugoio/hugo f236948f925152e947bc4c64d1a8b92ab140da11 first-parent-commits-in-2-years=1437 size=192MB
+2026-12-14T18:53:11Z run gohugoio/hugo
+2026-12-14T18:55:22Z done gohugoio/hugo rc=0
+2026-12-14T18:55:23Z metadata gofiber/fiber (go, drawn)
+2026-12-14T18:55:23Z   PASS | language=Go licence=MIT stars=39964 size_kb=62600 pushed=2026-12-14 archived=False fork=False
+2026-12-14T18:55:23Z clone gofiber/fiber
+2026-12-14T18:55:30Z pinned gofiber/fiber 937950a26cdf05669fee8eb4e87d7d8c40de4728 first-parent-commits-in-2-years=1396 size=71MB
+2026-12-14T18:55:30Z run gofiber/fiber
+2026-12-14T18:57:01Z done gofiber/fiber rc=0
+2026-12-14T18:57:01Z ALL DONE
+2026-12-14T19:02:56Z metadata sympy/sympy (py, drawn)
+2026-12-14T19:02:56Z   PASS | language=Python licence=BSD-3-Clause stars=15000 size_kb=214236 pushed=2026-12-14 archived=False fork=False
+2026-12-14T19:02:56Z clone sympy/sympy
+2026-12-14T19:03:19Z pinned sympy/sympy 0e56a08d97dfbf19efe1c788a0aabe71c7a2fc25 first-parent-commits-in-2-years=1189 size=248MB
+2026-12-14T19:03:19Z run sympy/sympy
+2026-12-14T19:16:48Z done sympy/sympy rc=137
+2026-12-14T19:16:49Z ALL DONE
+2026-12-14T19:18:00Z sympy/sympy rc=137 third OOM; recorded as failed; starting --reserve py
+2026-12-14T19:18:00Z reserve for py: pyca/cryptography
+2026-12-14T19:18:00Z metadata pyca/cryptography (py, reserve1)
+2026-12-14T19:18:00Z   FILTER 2 licence NOASSERTION | language=Python licence=NOASSERTION stars=7800 size_kb=95428 pushed=2026-12-13 archived=False fork=False
+2026-12-14T19:19:18Z reserve for py: pypa/pipenv
+2026-12-14T19:19:18Z metadata pypa/pipenv (py, reserve2)
+2026-12-14T19:19:18Z   PASS | language=Python licence=MIT stars=25000 size_kb=245224 pushed=2026-12-14 archived=False fork=False
+2026-12-14T19:19:18Z clone pypa/pipenv
+2026-12-14T19:19:30Z pinned pypa/pipenv 69a9791ebfb6f2b1645bb0961880da6340f90564 first-parent-commits-in-2-years=546 size=270MB
+2026-12-14T19:19:30Z run pypa/pipenv
+2026-12-14T19:31:11Z done pypa/pipenv rc=0
+2026-12-14T19:38:02Z reserve for py: dbt-labs/dbt-core
+2026-12-14T19:38:02Z metadata dbt-labs/dbt-core (py, reserve3)
+2026-12-14T19:38:02Z   FILTER 6 language Rust | language=Rust licence=Apache-2.0 stars=14300 size_kb=156908 pushed=2026-12-11 archived=False fork=False
+2026-12-14T19:38:03Z reserve for ts: chakra-ui/chakra-ui
+2026-12-14T19:38:03Z metadata chakra-ui/chakra-ui (ts, reserve1)
+2026-12-14T19:38:03Z   PASS | language=TypeScript licence=MIT stars=40700 size_kb=305512 pushed=2026-12-14 archived=False fork=False
+2026-12-14T19:38:03Z clone chakra-ui/chakra-ui
+2026-12-14T19:38:23Z pinned chakra-ui/chakra-ui 44edc6de216f7076125a8a02c2c8059d5d3ec180 first-parent-commits-in-2-years=1224 size=466MB
+2026-12-14T19:38:23Z run chakra-ui/chakra-ui
+2026-12-14T19:40:15Z done chakra-ui/chakra-ui rc=0
+2026-12-14T19:40:17Z reserve for js: sveltejs/kit
+2026-12-14T19:40:17Z metadata sveltejs/kit (js, reserve1)
+2026-12-14T19:40:17Z   PASS | language=JavaScript licence=MIT stars=20800 size_kb=53460 pushed=2026-12-13 archived=False fork=False
+2026-12-14T19:40:17Z clone sveltejs/kit
+2026-12-14T19:40:24Z pinned sveltejs/kit 7fc7ee18c372d10488760a63f760c02a056da574 first-parent-commits-in-2-years=1513 size=79MB
+2026-12-14T19:40:24Z run sveltejs/kit
+2026-12-14T19:42:05Z done sveltejs/kit rc=0
+2026-12-14T19:42:06Z reserve for go: etcd-io/etcd
+2026-12-14T19:42:06Z metadata etcd-io/etcd (go, reserve1)
+2026-12-14T19:42:06Z   PASS | language=Go licence=Apache-2.0 stars=52500 size_kb=109732 pushed=2026-12-13 archived=False fork=False
+2026-12-14T19:42:06Z clone etcd-io/etcd
+2026-12-14T19:42:15Z pinned etcd-io/etcd 175b34a94ac1af47ca00c2bdac1f81a7bc120b98 first-parent-commits-in-2-years=1447 size=127MB
+2026-12-14T19:42:15Z run etcd-io/etcd
+2026-12-14T19:45:15Z done etcd-io/etcd rc=0
+2026-12-14T19:47:43Z reserve for py: huggingface/peft
+2026-12-14T19:47:43Z metadata huggingface/peft (py, reserve4)
+2026-12-14T19:47:43Z   PASS | language=Python licence=Apache-2.0 stars=21900 size_kb=37608 pushed=2026-12-11 archived=False fork=False
+2026-12-14T19:47:43Z clone huggingface/peft
+2026-12-14T19:47:48Z pinned huggingface/peft 4461435226634ddd12b788d5a28cad6cb0f9c412 first-parent-commits-in-2-years=945 size=67MB
+2026-12-14T19:47:48Z run huggingface/peft
+2026-12-14T19:50:00Z done huggingface/peft rc=0
+2026-12-14T19:50:01Z reserve for js: prettier/prettier
+2026-12-14T19:50:01Z metadata prettier/prettier (js, reserve2)
+2026-12-14T19:50:02Z   PASS | language=JavaScript licence=MIT stars=52300 size_kb=190864 pushed=2026-12-14 archived=False fork=False
+2026-12-14T19:50:02Z clone prettier/prettier
+2026-12-14T19:50:19Z pinned prettier/prettier acd7b3e2aaa6b66a7326d57c57f3f2057ab027b4 first-parent-commits-in-2-years=2125 size=259MB
+2026-12-14T19:50:19Z run prettier/prettier
+2026-12-14T19:51:24Z done prettier/prettier rc=0
+2026-12-14T19:51:27Z reserve for js: node-red/node-red
+2026-12-14T19:51:27Z metadata node-red/node-red (js, reserve3)
+2026-12-14T19:51:27Z   PASS | language=JavaScript licence=Apache-2.0 stars=23900 size_kb=80576 pushed=2026-12-11 archived=False fork=False
+2026-12-14T19:51:27Z clone node-red/node-red
+2026-12-14T19:51:33Z pinned node-red/node-red 192187747d34042c9405b30bf093bca0c03706f1 first-parent-commits-in-2-years=350 size=119MB
+2026-12-14T19:51:33Z run node-red/node-red
+2026-12-14T19:51:42Z done node-red/node-red rc=0
+2026-12-14T19:51:43Z reserve for js: nodejs/undici
+2026-12-14T19:51:43Z metadata nodejs/undici (js, reserve4)
+2026-12-14T19:51:43Z   PASS | language=JavaScript licence=MIT stars=7700 size_kb=21288 pushed=2026-12-13 archived=False fork=False
+2026-12-14T19:51:43Z clone nodejs/undici
+2026-12-14T19:51:45Z pinned nodejs/undici 64f00d62816b1a5fa4c831d62317124b3a1da982 first-parent-commits-in-2-years=1233 size=33MB
+2026-12-14T19:51:45Z run nodejs/undici
+2026-12-14T19:53:00Z done nodejs/undici rc=0
+2026-12-14T19:53:00Z reserve for go: stretchr/testify
+2026-12-14T19:53:00Z metadata stretchr/testify (go, reserve2)
+2026-12-14T19:53:00Z   PASS | language=Go licence=MIT stars=26300 size_kb=2452 pushed=2026-11-20 archived=False fork=False
+2026-12-14T19:53:00Z clone stretchr/testify
+2026-12-14T19:53:01Z pinned stretchr/testify 87a7b9d57689f6579db2da795ab8deeab29cb724 first-parent-commits-in-2-years=84 size=4MB
+2026-12-14T19:53:01Z FILTER 4 failed: 84 < 300 first-parent commits
+2026-12-14T19:53:02Z no reserve of ts may be used now (no unreplaced filter failure, or none left)
+2026-12-14T19:54:47Z reserve for go: uber-go/zap
+2026-12-14T19:54:47Z metadata uber-go/zap (go, reserve3)
+2026-12-14T19:54:47Z   FILTER 4 last push 2026-09-16 | language=Go licence=MIT stars=24600 size_kb=2312 pushed=2026-09-16 archived=False fork=False
+2026-12-14T19:54:51Z reserve for go: spf13/viper
+2026-12-14T19:54:51Z metadata spf13/viper (go, reserve4)
+2026-12-14T19:54:51Z   PASS | language=Go licence=MIT stars=30266 size_kb=1984 pushed=2026-12-12 archived=False fork=False
+2026-12-14T19:54:51Z clone spf13/viper
+2026-12-14T19:54:52Z pinned spf13/viper e4b6dba70383c830df1845d05e5b3b24303cd227 first-parent-commits-in-2-years=77 size=3MB
+2026-12-14T19:54:52Z FILTER 4 failed: 77 < 300 first-parent commits
+2026-12-14T19:54:57Z reserve for go: jesseduffield/lazygit
+2026-12-14T19:54:57Z metadata jesseduffield/lazygit (go, reserve5)
+2026-12-14T19:54:57Z   PASS | language=Go licence=MIT stars=84100 size_kb=174492 pushed=2026-12-13 archived=False fork=False
+2026-12-14T19:54:57Z clone jesseduffield/lazygit
+2026-12-14T19:55:06Z pinned jesseduffield/lazygit 3cabfd90fd2eef7dac055785277f80218f880cd4 first-parent-commits-in-2-years=823 size=204MB
+2026-12-14T19:55:06Z run jesseduffield/lazygit
+2026-12-14T19:57:00Z done jesseduffield/lazygit rc=0

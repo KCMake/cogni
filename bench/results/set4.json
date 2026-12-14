@@ -1,0 +1,128 @@
+{
+  "hypotheses": [
+    {
+      "id": "H1",
+      "claim": "Python caught >= 97.1% (strict key, exact, old kinds)",
+      "status": "supported",
+      "detail": "97.3% on old kinds (97.5% on all kinds)"
+    },
+    {
+      "id": "H2",
+      "claim": "Python false alarms <= 2.7% (strict key, exact, old kinds)",
+      "status": "supported",
+      "detail": "1.9% on old kinds (1.7% on all kinds)"
+    },
+    {
+      "id": "H3",
+      "claim": "TypeScript caught >= 96.1% (strict key, exact, old kinds)",
+      "status": "supported",
+      "detail": "96.2% on old kinds (96.2% on all kinds)"
+    },
+    {
+      "id": "H4",
+      "claim": "TypeScript false alarms <= 4.0% (strict key, exact, old kinds)",
+      "status": "supported",
+      "detail": "1.3% on old kinds (1.3% on all kinds)"
+    },
+    {
+      "id": "H5",
+      "claim": "Python rename following costs at most 2.5 points of strict-key catch",
+      "status": "supported",
+      "detail": "cogni 97.5% against cogni-no-renames 98.6% (drop 1.14 points)"
+    },
+    {
+      "id": "H6",
+      "claim": "Python rename following adds at most 0.1 points of false alarms",
+      "status": "supported",
+      "detail": "cogni 1.67% against cogni-no-renames 2.11% (change -0.44 points)"
+    },
+    {
+      "id": "H7",
+      "claim": "Python rename following lowers false alarms by at least 0.1 points",
+      "status": "supported",
+      "detail": "cogni 1.67% against cogni-no-renames 2.11% (change -0.44 points)"
+    },
+    {
+      "id": "H8",
+      "claim": "Python at least 95% of followed renames are right",
+      "status": "not testable",
+      "detail": "only 19 followed rows (at least 20 needed)"
+    },
+    {
+      "id": "H5",
+      "claim": "TypeScript rename following costs at most 2.5 points of strict-key catch",
+      "status": "NOT SUPPORTED",
+      "detail": "cogni 96.2% against cogni-no-renames 99.0% (drop 2.79 points)"
+    },
+    {
+      "id": "H6",
+      "claim": "TypeScript rename following adds at most 0.1 points of false alarms",
+      "status": "supported",
+      "detail": "cogni 1.33% against cogni-no-renames 1.68% (change -0.36 points)"
+    },
+    {
+      "id": "H7",
+      "claim": "TypeScript rename following lowers false alarms by at least 0.1 points",
+      "status": "supported",
+      "detail": "cogni 1.33% against cogni-no-renames 1.68% (change -0.36 points)"
+    },
+    {
+      "id": "H8",
+      "claim": "TypeScript at least 95% of followed renames are right",
+      "status": "supported",
+      "detail": "78 of 78 followed rows hold at the named place (100.0%); three widths together"
+    },
+    {
+      "id": "H9",
+      "claim": "Python `signature` kind: caught >= 95% and 5 points above the control",
+      "status": "supported",
+      "detail": "cogni 99.1%, cogni-no-signatures 76.1% (gain 22.9 points), 109 outdated rows"
+    },
+    {
+      "id": "H10",
+      "claim": "Python old kinds: the parameter list adds at most 0.5 points of false alarms",
+      "status": "supported",
+      "detail": "cogni 1.86% against cogni-no-signatures 1.48% (change +0.38 points)"
+    },
+    {
+      "id": "H11",
+      "claim": "Python `signature` kind: false alarms <= 1.0%",
+      "status": "supported",
+      "detail": "0.10%"
+    },
+    {
+      "id": "H12",
+      "claim": "JavaScript caught >= 95% and false alarms <= 5.0% (strict key, exact, all kinds)",
+      "status": "supported",
+      "detail": "caught 97.3% (ok), false alarms 3.1% (ok)"
+    },
+    {
+      "id": "H13",
+      "claim": "Go caught >= 95% and false alarms <= 5.0% (strict key, exact, all kinds)",
+      "status": "supported",
+      "detail": "caught 98.2% (ok), false alarms 1.3% (ok)"
+    },
+    {
+      "id": "H14",
+      "claim": "more caught (and, in Python and TypeScript, fewer false alarms) than line-search, per language",
+      "status": "supported",
+      "detail": "Python caught 97.5% vs 92.2%, false alarms 1.7% vs 3.4%: yes; TypeScript caught 96.2% vs 92.0%, false alarms 1.3% vs 6.4%: yes; JavaScript caught 97.3% vs 89.0% (false alarms 3.1% vs 6.8%, not part of the hypothesis): yes; Go caught 98.2% vs 84.2% (false alarms 1.3% vs 1.5%, not part of the hypothesis): yes"
+    },
+    {
+      "id": "H15",
+      "claim": "the answer key is wrong in at most 10% of the sampled disagreements, per language",
+      "status": "not testable",
+      "detail": "no labels yet"
+    }
+  ],
+  "audit_totals": {
+    "py:miss": 22,
+    "py:false-alarm": 308,
+    "ts:miss": 56,
+    "ts:false-alarm": 271,
+    "js:miss": 17,
+    "js:false-alarm": 509,
+    "go:miss": 34,
+    "go:false-alarm": 442
+  }
+}
